@@ -1,0 +1,33 @@
+{% extends "web/cuenta/base_tarjeta.html" %}
+{% load static %}
+
+{% block titulo %}ESTUGUIA - Elegir contraseña nueva{% endblock %}
+
+{% block tarjeta %}
+  {% if validlink %}
+    <div class="mb-6">
+      <h1 class="text-2xl font-black text-gray-900 tracking-tight">Elegí tu contraseña nueva</h1>
+      <p class="text-xs text-gray-400 font-medium mt-1">Al menos 8 caracteres, no solo números.</p>
+    </div>
+    <form method="post" class="space-y-4" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="p-3 text-xs font-semibold rounded-xl bg-red-50 border border-red-200 text-red-600" role="alert">⚠️ {{ form.non_field_errors|join:" " }}</div>
+      {% endif %}
+      {% include "web/parciales/campo_contrasena.html" with campo=form.new_password1 %}
+      {% include "web/parciales/campo_contrasena.html" with campo=form.new_password2 %}
+      <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">Guardar contraseña</button>
+    </form>
+  {% else %}
+    <div class="text-center space-y-3">
+      <span class="text-4xl block" aria-hidden="true">⏰</span>
+      <h1 class="text-xl font-black text-gray-900 tracking-tight">El enlace no es válido o ya venció</h1>
+      <p class="text-xs text-gray-400">Los enlaces valen por una hora y se pueden usar una sola vez.</p>
+      <a href="{% url 'web:recuperar_contrasena' %}" class="inline-block bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-6 rounded-xl transition text-xs shadow-md">Pedir un enlace nuevo</a>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/cuenta.js' %}" defer></script>
+{% endblock %}

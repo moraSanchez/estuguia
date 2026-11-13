@@ -1,0 +1,55 @@
+{% extends "web/base.html" %}
+
+{% block titulo %}ESTUGUIA - Test vocacional{% endblock %}
+
+{% block contenido %}
+<main class="flex-1 max-w-3xl w-full mx-auto px-6 py-10 flex flex-col justify-center">
+  <section class="bg-white border border-gray-200 rounded-3xl p-8 md:p-12 shadow-xl shadow-gray-100 space-y-8 text-center">
+    <div class="inline-flex items-center gap-2 bg-blue-50 border border-blue-100 text-blue-700 text-xs font-bold px-3 py-1 rounded-full mx-auto">
+      ⚡ Test de orientación vocacional
+    </div>
+    <div class="space-y-3">
+      <h1 class="text-3xl md:text-4xl font-black text-gray-900 tracking-tight leading-tight">
+        Descubrí la carrera que hace match con tu <span class="text-blue-600">personalidad</span>
+      </h1>
+      <p class="text-sm text-gray-500 max-w-xl mx-auto leading-relaxed">
+        El test analiza tus intereses con el modelo RIASEC y te recomienda áreas de estudio y carreras terciarias disponibles en tu zona, con una devolución personalizada.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left pt-2">
+      <div class="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex items-start gap-3">
+        <span class="text-xl" aria-hidden="true">⏱️</span>
+        <div>
+          <h2 class="font-bold text-xs text-gray-800">Corto y preciso</h2>
+          <p class="text-[11px] text-gray-400">Te va a llevar pocos minutos completarlo.</p>
+        </div>
+      </div>
+      <div class="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex items-start gap-3">
+        <span class="text-xl" aria-hidden="true">📊</span>
+        <div>
+          <h2 class="font-bold text-xs text-gray-800">Perfil RIASEC</h2>
+          <p class="text-[11px] text-gray-400">Puntaje con reglas fijas, siempre igual para las mismas respuestas.</p>
+        </div>
+      </div>
+      <div class="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex items-start gap-3">
+        <span class="text-xl" aria-hidden="true">🎓</span>
+        <div>
+          <h2 class="font-bold text-xs text-gray-800">Sugerencias reales</h2>
+          <p class="text-[11px] text-gray-400">Solo carreras publicadas en ESTUGUIA.</p>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-[11px] text-gray-400 max-w-xl mx-auto leading-relaxed">
+      El test es una orientación inicial: no reemplaza el acompañamiento de un/a profesional de la orientación vocacional.
+    </p>
+
+    <div class="pt-2">
+      <span class="inline-flex items-center gap-2 bg-gray-100 text-gray-500 font-bold text-sm px-8 py-3.5 rounded-2xl w-full sm:w-auto justify-center cursor-not-allowed" aria-disabled="true">
+        Disponible muy pronto
+      </span>
+    </div>
+  </section>
+</main>
+{% endblock %}

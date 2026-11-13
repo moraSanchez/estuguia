@@ -1,0 +1,18 @@
+{% extends "web/cuenta/base_tarjeta.html" %}
+
+{% block titulo %}ESTUGUIA - Recuperar contraseña{% endblock %}
+
+{% block tarjeta %}
+  <div class="mb-6">
+    <h1 class="text-2xl font-black text-gray-900 tracking-tight">Recuperá tu contraseña</h1>
+    <p class="text-xs text-gray-400 font-medium mt-1">Te enviamos un enlace por email para elegir una contraseña nueva.</p>
+  </div>
+  <form method="post" class="space-y-4" novalidate>
+    {% csrf_token %}
+    {% include "web/parciales/campo.html" with campo=form.email %}
+    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">Enviar enlace</button>
+    <div class="text-center">
+      <a href="{% url 'web:ingresar' %}" class="text-xs font-semibold text-gray-400 hover:text-gray-600 transition">← Volver a iniciar sesión</a>
+    </div>
+  </form>
+{% endblock %}

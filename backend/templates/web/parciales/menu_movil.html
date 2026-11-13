@@ -1,0 +1,12 @@
+{% with activo="text-blue-600" normal="hover:text-gray-700" %}
+<div class="menu-movil border-t border-gray-200 bg-white h-16 flex justify-around items-center text-[11px] font-bold text-gray-400 sticky bottom-0 z-50">
+  <a href="{% url 'web:inicio' %}" class="flex flex-col items-center gap-0.5 {% if seccion == 'inicio' %}{{ activo }}{% else %}{{ normal }}{% endif %}"><span>🏠</span>Inicio</a>
+  <a href="{% url 'web:buscar' %}" class="flex flex-col items-center gap-0.5 {% if seccion == 'buscar' or seccion == 'ficha_carrera' or seccion == 'ficha_instituto' %}{{ activo }}{% else %}{{ normal }}{% endif %}"><span>🔍</span>Buscar</a>
+  <a href="{% url 'web:test_vocacional' %}" class="flex flex-col items-center gap-0.5 {% if seccion == 'test_vocacional' %}{{ activo }}{% else %}{{ normal }}{% endif %}"><span>🧠</span>Test</a>
+  {% if user.is_authenticated %}
+    <a href="{% url 'web:perfil' %}" class="flex flex-col items-center gap-0.5 {% if seccion == 'perfil' %}{{ activo }}{% else %}{{ normal }}{% endif %}"><span>👤</span>Perfil</a>
+  {% else %}
+    <a href="{% url 'web:ingresar' %}" class="flex flex-col items-center gap-0.5 {% if seccion == 'ingresar' or seccion == 'registrarse' %}{{ activo }}{% else %}{{ normal }}{% endif %}"><span>👤</span>Ingresar</a>
+  {% endif %}
+</div>
+{% endwith %}

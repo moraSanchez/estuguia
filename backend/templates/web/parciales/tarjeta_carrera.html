@@ -1,0 +1,24 @@
+<div class="border border-gray-200 rounded-2xl p-4 flex flex-col justify-between hover:border-blue-500 transition shadow-sm group bg-white">
+  <div class="space-y-2">
+    <div class="flex justify-between items-start gap-2">
+      <span class="bg-blue-50 text-blue-700 text-[10px] font-extrabold px-2 py-0.5 rounded uppercase tracking-wider">{{ carrera.instituto.get_gestion_display }}</span>
+      <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">{{ carrera.area.nombre }}</span>
+    </div>
+    <h4 class="font-bold text-base text-gray-900 group-hover:text-blue-600 transition tracking-tight">
+      <a href="{% url 'web:ficha_carrera' carrera.pk %}">{{ carrera.nombre }}</a>
+    </h4>
+    <p class="text-xs text-gray-500 font-semibold">{{ carrera.instituto.nombre }}</p>
+    {% regroup carrera.ofertas.all|dictsort:"sede.localidad.nombre" by sede.localidad.nombre as localidades %}
+    <p class="text-xs text-gray-400 font-medium">Ubicación: {% for l in localidades %}{{ l.grouper }}{% if not forloop.last %} · {% endif %}{% empty %}A confirmar{% endfor %}</p>
+    {% regroup carrera.ofertas.all|dictsort:"modalidad" by get_modalidad_display as modalidades %}
+    <p class="text-xs text-gray-400 font-medium">Modalidad: {% for m in modalidades %}{{ m.grouper }}{% if not forloop.last %}, {% endif %}{% empty %}A confirmar{% endfor %} ({{ carrera.duracion_anios|floatformat:"-1" }} años)</p>
+  </div>
+  <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+    {% if carrera.pendiente_de_actualizacion %}
+      <span class="text-[10px] font-semibold text-amber-700">⏳ Pendiente de actualización</span>
+    {% else %}
+      <span></span>
+    {% endif %}
+    <a href="{% url 'web:ficha_carrera' carrera.pk %}" class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-xl hover:bg-blue-600 hover:text-white transition shadow-sm">Ver ficha ➔</a>
+  </div>
+</div>

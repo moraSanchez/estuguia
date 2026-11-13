@@ -1,0 +1,10 @@
+{% extends "web/base.html" %}
+{# Tarjeta centrada de las pantallas de cuenta (login, registro, etc.). #}
+
+{% block contenido %}
+<main class="flex-1 flex items-center justify-center p-6">
+  <div class="w-full {% block ancho %}max-w-md{% endblock %} bg-white rounded-3xl p-6 md:p-8 border border-gray-200 shadow-xl shadow-gray-100/50">
+    {% block tarjeta %}{% endblock %}
+  </div>
+</main>
+{% endblock %}

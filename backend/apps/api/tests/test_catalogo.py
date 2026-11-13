@@ -265,3 +265,22 @@ def test_localidades_y_areas_sin_paginar(api, localidad, area):
          "provincia": "CABA"}
     ]
     assert areas.data[0]["nombre"] == "Tecnología"
+
+
+@pytest.mark.parametrize(
+    "params, esperadas",
+    [
+        ({"modalidad": ["presencial", "a_distancia"]}, 2),
+        ({"gestion": ["privada", "estatal"]}, 2),
+        ({"turno": ["noche", "tarde"]}, 2),
+        ({"provincia": ["CABA"]}, 1),
+        # Duraciones: 3 años (publicada) y 2,5 años (otra_publicada).
+        ({"duracion": ["2_a_3"]}, 2),
+        ({"duracion": ["hasta_2", "mas_de_3"]}, 0),
+        ({"provincia": ["CABA", "Buenos Aires"]}, 2),
+    ],
+)
+def test_filtros_con_varios_valores(
+    api, publicada, otra_publicada, params, esperadas
+):
+    assert len(_ids(api.get(CARRERAS, params))) == esperadas

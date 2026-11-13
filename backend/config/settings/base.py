@@ -77,6 +77,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.web.context_processors.sitio",
             ],
         },
     },
@@ -245,6 +246,19 @@ IA_LIMITE_TESTS_DIARIOS = env.int("IA_LIMITE_TESTS_DIARIOS", default=3)
 # Google Sign-In (OAuth 2.0)
 # ---------------------------------------------------------------------
 GOOGLE_OAUTH_CLIENT_IDS = env.list("GOOGLE_OAUTH_CLIENT_IDS", default=[])
+# Client ID que usa el botón de Google del sitio web. Por defecto, el
+# primero de GOOGLE_OAUTH_CLIENT_IDS.
+GOOGLE_OAUTH_WEB_CLIENT_ID = env(
+    "GOOGLE_OAUTH_WEB_CLIENT_ID",
+    default=GOOGLE_OAUTH_CLIENT_IDS[0] if GOOGLE_OAUTH_CLIENT_IDS else "",
+)
+
+# ---------------------------------------------------------------------
+# Sitio web (sesión de Django)
+# ---------------------------------------------------------------------
+LOGIN_URL = "web:ingresar"
+LOGIN_REDIRECT_URL = "web:buscar"
+CONTACTO_EMAIL = env("CONTACTO_EMAIL", default="soporte@estuguia.com")
 
 # ---------------------------------------------------------------------
 # Monitoreo de fuentes (RNF12: uso ético)
