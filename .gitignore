@@ -177,3 +177,8 @@ $RECYCLE.BIN/
 *.swp
 *.swo
 ~$*
+
+# ---------------------------------------------------------------------
+# Reglas internas del equipo para Claude Code (solo local, no se sube)
+# ---------------------------------------------------------------------
+CLAUDE.md
