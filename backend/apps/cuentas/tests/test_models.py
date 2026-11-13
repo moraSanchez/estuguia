@@ -21,6 +21,18 @@ def test_crear_superusuario_es_administradora():
     assert admin.es_administradora
     assert admin.is_staff and admin.is_superuser
     assert admin.declara_mayor_18
+    assert admin.acepto_terminos
+
+
+def test_estudiante_sin_terminos_aceptados_por_defecto(estudiante):
+    assert estudiante.acepta_terminos_en is None
+    assert not estudiante.acepto_terminos
+
+
+def test_get_by_natural_key_no_distingue_mayusculas(estudiante):
+    assert Usuario.objects.get_by_natural_key(
+        "ESTUDIANTE@example.com"
+    ) == estudiante
 
 
 def test_usuario_google_sin_contrasena_y_google_sub_unico():

@@ -34,6 +34,8 @@ DJANGO_APPS = [
 THIRD_PARTY_APPS = [
     "rest_framework",
     "rest_framework_simplejwt",
+    # Lista negra de refresh tokens: permite cerrar sesión en la API.
+    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
 ]
 
@@ -172,12 +174,28 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticatedOrReadOnly",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_PAGINATION_CLASS": "apps.api.paginacion.PaginacionEstandar",
+    # RNF03: limita los intentos en los endpoints de autenticación
+    # (registro, login, Google y recuperación de contraseña).
+    "DEFAULT_THROTTLE_RATES": {
+        "autenticacion": env("API_LIMITE_AUTENTICACION", default="10/min"),
+    },
 }
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    # Cada refresh entrega un refresh token nuevo y anula el anterior.
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
 }
+
+# URL pública del sitio web. Se usa para armar el enlace del correo de
+# recuperación de contraseña.
+SITIO_URL = env("SITIO_URL", default="http://localhost:8000").rstrip("/")
+
+# Validez del enlace de recuperación de contraseña (segundos): 1 hora.
+PASSWORD_RESET_TIMEOUT = env.int("PASSWORD_RESET_TIMEOUT", default=3600)
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "ESTUGUIA API",

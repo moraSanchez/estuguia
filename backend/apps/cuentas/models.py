@@ -1,7 +1,8 @@
 """Usuario de ESTUGUIA (estudiantes y administradoras).
 
 DER (Sección 14): USUARIO.
-Ajustes: ver docs/decisiones/01-extensiones-der.md (A, B, C1).
+Ajustes: ver docs/decisiones/01-extensiones-der.md (A, B, C1) y
+docs/decisiones/02-aceptacion-terminos.md (C7).
 """
 from django.contrib.auth.models import (
     AbstractBaseUser,
@@ -16,6 +17,11 @@ class UsuarioManager(BaseUserManager):
     """Manager con el correo como identificador de inicio de sesión."""
 
     use_in_migrations = True
+
+    def get_by_natural_key(self, email):
+        # Los correos se guardan en minúsculas; el login no distingue
+        # mayúsculas (ej. "Luna@Mail.com" entra como "luna@mail.com").
+        return self.get(email__iexact=email)
 
     def _crear(self, email, password, **campos):
         if not email:
@@ -38,6 +44,7 @@ class UsuarioManager(BaseUserManager):
     def create_superuser(self, email, password=None, **campos):
         campos.setdefault("rol", Usuario.Rol.ADMINISTRADORA)
         campos.setdefault("declara_mayor_18", True)
+        campos.setdefault("acepta_terminos_en", timezone.now())
         campos["is_staff"] = True
         campos["is_superuser"] = True
         return self._crear(email, password, **campos)
@@ -68,6 +75,13 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     )
     declara_mayor_18 = models.BooleanField(
         "declara ser mayor de 18 años", default=False
+    )
+    # Extensión C7 (RF01, Sección 6.5): fecha en que aceptó los Términos
+    # y Condiciones. NULL = no los aceptó (ej. cuentas creadas a mano).
+    acepta_terminos_en = models.DateTimeField(
+        "aceptó los Términos y Condiciones el",
+        null=True,
+        blank=True,
     )
     localidad = models.ForeignKey(
         "catalogo.Localidad",
@@ -109,6 +123,10 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     @property
     def es_administradora(self):
         return self.rol == self.Rol.ADMINISTRADORA
+
+    @property
+    def acepto_terminos(self):
+        return self.acepta_terminos_en is not None
 
 
 class UsuarioAreaInteres(models.Model):
