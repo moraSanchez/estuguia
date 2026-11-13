@@ -1,0 +1,23 @@
+# Normaliza finales de línea: el repo guarda LF aunque se trabaje en Windows.
+* text=auto eol=lf
+
+# Scripts de Windows necesitan CRLF
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# Scripts de shell y wrapper de Gradle necesitan LF
+*.sh    text eol=lf
+gradlew text eol=lf
+
+# Binarios
+*.pdf   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.webp  binary
+*.ico   binary
+*.jar   binary
+*.ttf   binary
+*.woff  binary
+*.woff2 binary

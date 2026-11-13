@@ -1,0 +1,179 @@
+# =====================================================================
+# ESTUGUIA — .gitignore del monorepo (backend Django + app Android)
+# Entornos: Windows (desarrollo), Linux (CI / Render)
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# Secretos y configuración local (NUNCA subir)
+# ---------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+client_secret*.json
+credentials*.json
+service-account*.json
+
+# ---------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# Empaquetado
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Tests y cobertura (pytest-django)
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.cover
+.tox/
+.nox/
+.hypothesis/
+
+# Linters / type checkers
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ---------------------------------------------------------------------
+# Django
+# ---------------------------------------------------------------------
+*.log
+*.pot
+db.sqlite3
+db.sqlite3-journal
+backend/media/
+backend/staticfiles/
+local_settings.py
+
+# Volcados de base de datos (PostgreSQL)
+*.dump
+*.backup
+*.sql.gz
+
+# ---------------------------------------------------------------------
+# Tailwind CSS (CLI standalone) y Node
+# ---------------------------------------------------------------------
+# El CSS compilado se genera en cada build (dev y Render)
+backend/static/dist/
+# Binario del CLI standalone de Tailwind (se descarga, no se versiona)
+tailwindcss
+tailwindcss.exe
+tailwindcss-*
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ---------------------------------------------------------------------
+# Scraping / monitoreo (Playwright)
+# ---------------------------------------------------------------------
+test-results/
+playwright-report/
+playwright/.cache/
+# Capturas y HTML descargados durante pruebas locales de scrapers
+backend/apps/monitoreo/_snapshots/
+
+# ---------------------------------------------------------------------
+# Android (Kotlin + Jetpack Compose + Gradle)
+# ---------------------------------------------------------------------
+.gradle/
+**/build/
+!**/src/**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+output-metadata.json
+lint/intermediates/
+lint/generated/
+lint/outputs/
+lint/tmp/
+# Claves de firma (NUNCA subir)
+*.jks
+*.keystore
+keystore.properties
+# Firebase / Google services (Fase 2, contienen claves)
+google-services.json
+
+# ---------------------------------------------------------------------
+# IDEs: Android Studio / PyCharm (JetBrains), VS Code
+# ---------------------------------------------------------------------
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.vscode/*
+!.vscode/settings.json.example
+!.vscode/extensions.json
+*.code-workspace
+.history/
+
+# ---------------------------------------------------------------------
+# Windows
+# ---------------------------------------------------------------------
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# ---------------------------------------------------------------------
+# macOS / Linux (por si alguien usa otra máquina)
+# ---------------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+*~
+.directory
+.Trash-*
+
+# ---------------------------------------------------------------------
+# Varios
+# ---------------------------------------------------------------------
+*.tmp
+*.bak
+*.swp
+*.swo
+~$*
