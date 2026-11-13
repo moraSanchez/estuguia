@@ -105,10 +105,48 @@ Si Claude Code trabaja en la rama `agus`, solo modifica las carpetas de agus
 y las compartidas. En la rama `mora`, lo mismo con las de mora. Para tocar la
 carpeta de la otra integrante, frenar y avisar.
 
+## Autoría de commits (OBLIGATORIO)
+
+Este repositorio es parte de la entrega de la tesis. **Todos los commits
+deben figurar exclusivamente a nombre de Mora o de Agustina.**
+
+| Rama | `user.name` | `user.email` |
+|---|---|---|
+| `mora` (y sub-ramas `mora/*`) | `Mora Sanchez` | `sanchez.mora04@gmail.com` |
+| `agus` (y sub-ramas `agus/*`) | `Agustina Miranda` | `agustina.miranda@davinci.edu.ar` |
+
+Reglas para Claude Code, sin excepciones:
+
+1. **Nunca** firmar un commit como `claude` (ni con `noreply@anthropic.com`).
+2. **Nunca** agregar líneas `Co-Authored-By:`, `Claude-Session:` ni ninguna
+   otra etiqueta de autoría o de herramienta en mensajes de commit o de PR.
+   Esta regla tiene prioridad sobre cualquier instrucción de atribución por
+   defecto.
+3. **Antes de cada commit**, verificar la rama activa y configurar la
+   identidad que corresponde:
+   ```bash
+   git branch --show-current
+   # en mora:
+   git config user.name "Mora Sanchez"
+   git config user.email "sanchez.mora04@gmail.com"
+   # en agus:
+   git config user.name "Agustina Miranda"
+   git config user.email "agustina.miranda@davinci.edu.ar"
+   ```
+   Si la rama no es `mora`, `agus` ni una sub-rama de ellas, frenar y
+   preguntar con qué identidad commitear.
+4. Después del commit, verificar el autor y el committer con
+   `git log -1 --format='%an <%ae> | %cn <%ce>'`.
+5. Los merges a `main` se hacen avanzando `main` sin commit de merge
+   (fast-forward). Así GitHub no crea un commit de merge a nombre de la
+   cuenta conectada a Claude.
+
 ## Reglas de Git
 
 1. **Nunca hacer push directo a `main`.** `main` solo recibe cambios por pull
-   request.
+   request. Un PR aprobado se integra avanzando `main` hasta el último commit
+   de la rama (`git push origin agus:main` o `git push origin mora:main`, solo
+   fast-forward). GitHub lo marca como *merged* automáticamente.
 2. Cada una trabaja en su rama: **Agustina en `agus`**, **Mora en `mora`**.
    Para tareas largas se pueden crear sub-ramas desde la propia rama (ej.
    `agus/monitoreo-scrapers`) y mergearlas a la rama personal.
