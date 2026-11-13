@@ -1,0 +1,132 @@
+"""Usuario de ESTUGUIA (estudiantes y administradoras).
+
+DER (Sección 14): USUARIO.
+Ajustes: ver docs/decisiones/01-extensiones-der.md (A, B, C1).
+"""
+from django.contrib.auth.models import (
+    AbstractBaseUser,
+    BaseUserManager,
+    PermissionsMixin,
+)
+from django.db import models
+from django.utils import timezone
+
+
+class UsuarioManager(BaseUserManager):
+    """Manager con el correo como identificador de inicio de sesión."""
+
+    use_in_migrations = True
+
+    def _crear(self, email, password, **campos):
+        if not email:
+            raise ValueError("El correo electrónico es obligatorio.")
+        email = self.normalize_email(email).lower()
+        usuario = self.model(email=email, **campos)
+        if password:
+            usuario.set_password(password)
+        else:
+            # Cuentas creadas con Google no tienen contraseña local.
+            usuario.set_unusable_password()
+        usuario.save(using=self._db)
+        return usuario
+
+    def create_user(self, email, password=None, **campos):
+        campos.setdefault("is_staff", False)
+        campos.setdefault("is_superuser", False)
+        return self._crear(email, password, **campos)
+
+    def create_superuser(self, email, password=None, **campos):
+        campos.setdefault("rol", Usuario.Rol.ADMINISTRADORA)
+        campos.setdefault("declara_mayor_18", True)
+        campos["is_staff"] = True
+        campos["is_superuser"] = True
+        return self._crear(email, password, **campos)
+
+
+class Usuario(AbstractBaseUser, PermissionsMixin):
+    """Estudiante o administradora. El rol define los permisos (RNF03)."""
+
+    class Rol(models.TextChoices):
+        ESTUDIANTE = "estudiante", "Estudiante"
+        ADMINISTRADORA = "administradora", "Administradora"
+        # Reservado para la Fase 2 (panel institucional de solo lectura).
+        LECTOR_INSTITUCIONAL = "lector_institucional", "Lector institucional"
+
+    # Decisión A: reemplaza a firebase_uid del DER.
+    google_sub = models.CharField(
+        "identificador de Google",
+        max_length=255,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="Claim 'sub' del ID token de Google Sign-In.",
+    )
+    nombre = models.CharField(max_length=150)
+    email = models.EmailField("correo electrónico", unique=True)
+    rol = models.CharField(
+        max_length=25, choices=Rol.choices, default=Rol.ESTUDIANTE
+    )
+    declara_mayor_18 = models.BooleanField(
+        "declara ser mayor de 18 años", default=False
+    )
+    localidad = models.ForeignKey(
+        "catalogo.Localidad",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="usuarios",
+        help_text="Zona del usuario, usada para recomendaciones y cercanía.",
+    )
+    fecha_alta = models.DateTimeField(default=timezone.now)
+    # Extensión C1 (RF03): áreas de interés del perfil.
+    areas_interes = models.ManyToManyField(
+        "catalogo.AreaEstudio",
+        through="UsuarioAreaInteres",
+        blank=True,
+        related_name="usuarios_interesados",
+        verbose_name="áreas de interés",
+    )
+
+    # Campos técnicos que requiere Django para sesión y panel de admin.
+    is_active = models.BooleanField("activo", default=True)
+    is_staff = models.BooleanField("acceso al panel", default=False)
+
+    objects = UsuarioManager()
+
+    USERNAME_FIELD = "email"
+    EMAIL_FIELD = "email"
+    REQUIRED_FIELDS = ["nombre"]
+
+    class Meta:
+        db_table = "usuario"
+        verbose_name = "usuario"
+        verbose_name_plural = "usuarios"
+        ordering = ["-fecha_alta"]
+
+    def __str__(self):
+        return f"{self.nombre} <{self.email}>"
+
+    @property
+    def es_administradora(self):
+        return self.rol == self.Rol.ADMINISTRADORA
+
+
+class UsuarioAreaInteres(models.Model):
+    """Extensión C1: relación N:M entre Usuario y AreaEstudio."""
+
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE)
+    area = models.ForeignKey("catalogo.AreaEstudio", on_delete=models.CASCADE)
+
+    class Meta:
+        db_table = "usuario_area_interes"
+        verbose_name = "área de interés del usuario"
+        verbose_name_plural = "áreas de interés de usuarios"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["usuario", "area"],
+                name="usuario_area_interes_unica",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.usuario} — {self.area}"

@@ -155,6 +155,34 @@ académico no dependa del proveedor de IA (capa de abstracción, RNF14). La
 dimensión 768 se puede configurar (el modelo de embeddings de Gemini permite
 reducir la dimensión de salida).
 
+### C6. Prioridad y motivo de descarte de las alertas — CU13, Sección 5.3.4
+
+**Nuevos campos en `ALERTA_CAMBIO`** (aprobados después de la primera
+revisión).
+
+| Campo | Tipo | Nota |
+|---|---|---|
+| `prioridad` | enum (`alta`, `media`, `baja`) | Valor por defecto: `media` |
+| `motivo_descarte` | text, opcional | Se completa al pasar la alerta a `descartada` |
+
+**Motivo.** La Sección 5.3.4 dice: *"Las alertas que afectan fechas de
+inscripción o bajas de carreras se marcan como prioritarias"*. El CU13
+(paso 1) dice: *"La administradora abre la bandeja de alertas, ordenada por
+prioridad"*. El flujo 3a dice: *"la administradora descarta la alerta con un
+motivo"*. El DER no tenía dónde guardar ninguno de los dos datos.
+
+Criterio sugerido para asignar la prioridad desde el monitoreo:
+
+- `alta`: cambios en páginas de inscripción o desaparición de una carrera.
+- `media`: cambios en la oferta académica.
+- `baja`: cambios menores o de formato.
+
+La administradora puede corregir la prioridad desde el panel.
+
+Como `prioridad` se guarda como texto, el orden alfabético no coincide con
+el orden de importancia. Para ordenar la bandeja hay que usar una expresión
+`Case/When` en el selector (`alta` → `media` → `baja`).
+
 ---
 
 ## D. Valores de los `enum`
@@ -179,19 +207,22 @@ español.
 | `FUENTE_DATO.tipo` | `institucion_convenio`, `datos_abiertos`, `sitio_web_oficial`, `otro_canal_oficial` | Sección 5.2, en orden de prioridad del 1 al 4. Ante una contradicción prevalece la fuente de mayor prioridad. |
 | `MONITOR_FUENTE.estado` | `activo`, `pausado`, `con_error`, `excluido` | Sección 5.3.6: *"si el monitoreo de un sitio falla… se notifica al equipo"* (`con_error`). Sección 5.3: *"atiende cualquier pedido de exclusión de la institución"* (`excluido`). |
 | `ALERTA_CAMBIO.estado` | `pendiente`, `revisada`, `descartada`, `error_fuente` | CU13: paso 5 *"marca la alerta como revisada"*, flujo 3a *"descarta la alerta con un motivo"*, flujo 3b *"la alerta queda como 'error de fuente'"*. |
+| `ALERTA_CAMBIO.prioridad` *(extensión C6)* | `alta`, `media`, `baja` | Sección 5.3.4 y CU13, paso 1. |
 
 ---
 
-## Observaciones pendientes (no incluidas en esta decisión)
+## Resumen de cambios respecto del DER original
 
-Estas observaciones aparecieron durante el análisis y **no** se aprobaron
-como extensión. Quedan registradas para decidirlas más adelante:
+| Tabla | Cambio | Decisión |
+|---|---|---|
+| `USUARIO` | `firebase_uid` → `google_sub` | A |
+| `USUARIO_AREA_INTERES` | Tabla nueva (N:M) | C1 |
+| `INSTITUTO` | + `email_contacto`, `telefono`, `redes_sociales` | C2 |
+| `OFERTA_SEDE`, `FAVORITO`, `TEST_RESPUESTA` | `id` propio + `UNIQUE` sobre el par original | B |
+| `TEST_RESULTADO` | + `respuestas_abiertas`, `devolucion_ia`, `estado` | C3, C4 |
+| `CARRERA_EMBEDDING` | Tabla nueva (pgvector) | C5 |
+| `ALERTA_CAMBIO` | + `prioridad`, `motivo_descarte` | C6 |
 
-- **Prioridad de las alertas.** La Sección 5.3.4 y el CU13 hablan de alertas
-  *"prioritarias"* y de una *"bandeja ordenada por prioridad"*, pero
-  `ALERTA_CAMBIO` no tiene un campo de prioridad. Se puede agregar
-  `prioritaria bool`, o derivar la prioridad del tipo de página que se
-  monitorea.
-- **Motivo del descarte.** El CU13 (3a) pide descartar la alerta *"con un
-  motivo"*. Se podría guardar en `resumen_diff` o en un campo nuevo
-  `motivo_descarte`.
+Implementación: `backend/apps/*/models.py`, migraciones `0001_initial` (y
+`catalogo/0002_initial`). La migración de `vocacional` crea la extensión
+`vector` de PostgreSQL antes de la tabla `carrera_embedding`.

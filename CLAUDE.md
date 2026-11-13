@@ -135,6 +135,45 @@ carpeta de la otra integrante, frenar y avisar.
    las genera. Si dos PR generan migraciones en la misma app, la segunda en
    mergearse se rebasea y regenera la suya.
 
+## Comandos del backend
+
+Desde `backend/`, con el entorno virtual activado.
+
+Instalación inicial en Windows:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements/dev.txt
+copy .env.example .env      # completar DJANGO_SECRET_KEY y DATABASE_URL
+```
+
+Uso diario:
+
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+pytest                                  # pruebas (PostgreSQL con pgvector)
+flake8 && isort --check-only apps config
+python manage.py makemigrations --check --dry-run
+```
+
+Settings por entorno:
+- `config.settings.dev`: valor por defecto de `manage.py`.
+- `config.settings.test`: lo usa pytest.
+- `config.settings.prod`: lo usan wsgi y asgi (Render).
+
+PostgreSQL necesita la extensión **pgvector** instalada en el servidor. La
+migración `vocacional/0001` ejecuta `CREATE EXTENSION vector`, así que el
+usuario de la base tiene que poder crear extensiones; en desarrollo local
+alcanza con usar `postgres`. El usuario también necesita `CREATEDB` para que
+pytest pueda crear la base de pruebas.
+
+Convenciones de modelos: `db_table` con el nombre del DER en snake_case,
+`TextChoices` para los enum y `AutoField` (int) como PK por defecto. Solo
+`EventoUso` usa `BigAutoField`, igual que el DER.
+
 ## Estándares de código
 
 ### Python (PEP 8)
@@ -148,8 +187,11 @@ carpeta de la otra integrante, frenar y avisar.
   quedan en inglés (`models`, `views`, `serializers`).
 - Docstrings y comentarios en español.
 - Los enums se definen con `models.TextChoices`.
-- Pruebas con pytest-django en `apps/<app>/tests/`. Todo servicio nuevo lleva
-  su prueba.
+- Pruebas con pytest-django en `apps/<app>/tests/test_*.py`. Las fixtures
+  compartidas están en `apps/conftest.py`. Si se agrupan pruebas en clases,
+  el nombre termina en `Tests` (ej. `LeadServiceTests`), para que pytest no
+  confunda modelos como `TestResultado` con clases de prueba. Todo servicio
+  nuevo lleva su prueba.
 - Configuración sensible siempre desde variables de entorno.
 
 ### Kotlin (Android)
@@ -222,7 +264,9 @@ autoincremental como clave primaria.
 - **MonitorFuente**: `instituto` FK, `url`, `hash_ultimo`, `ultimo_chequeo`,
   `estado`.
 - **AlertaCambio**: `monitor` FK, `detectada_en`, `resumen_diff`, `estado`,
-  `revisada_por` FK (Usuario).
+  ★`prioridad`, ★`motivo_descarte`, `revisada_por` FK (Usuario). La bandeja
+  se ordena por prioridad (`alta` → `media` → `baja`) con `Case/When`, no
+  alfabéticamente.
 
 ### Valores de los enum
 
@@ -241,6 +285,7 @@ autoincremental como clave primaria.
 | `FuenteDato.tipo` | `institucion_convenio`, `datos_abiertos`, `sitio_web_oficial`, `otro_canal_oficial` (en orden de prioridad) |
 | `MonitorFuente.estado` | `activo`, `pausado`, `con_error`, `excluido` |
 | `AlertaCambio.estado` | `pendiente`, `revisada`, `descartada`, `error_fuente` |
+| `AlertaCambio.prioridad` ★ | `alta`, `media`, `baja` (por defecto `media`) |
 
 Regla derivada: la leyenda *"Información pendiente de actualización"* se
 muestra cuando `verificado_en` tiene más de 6 meses. No es un estado guardado

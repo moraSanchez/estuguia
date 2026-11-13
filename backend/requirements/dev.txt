@@ -1,0 +1,6 @@
+-r base.txt
+
+pytest==9.2.0
+pytest-django==4.14.0
+flake8==7.5.0
+isort==9.0.2

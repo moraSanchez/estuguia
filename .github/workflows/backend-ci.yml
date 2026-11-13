@@ -1,0 +1,61 @@
+name: Backend CI
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  push:
+    branches: [main, agus, mora]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: estuguia
+          POSTGRES_PASSWORD: estuguia
+          POSTGRES_DB: estuguia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U estuguia"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DJANGO_SECRET_KEY: ci-no-es-secreta
+      DATABASE_URL: postgres://estuguia:estuguia@localhost:5432/estuguia
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements/*.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements/dev.txt
+
+      - name: PEP 8 (flake8) e imports (isort)
+        run: |
+          flake8
+          isort --check-only apps config
+
+      - name: Migraciones al día
+        run: python manage.py makemigrations --check --dry-run --settings=config.settings.test
+
+      - name: Pruebas (pytest-django)
+        run: pytest --create-db

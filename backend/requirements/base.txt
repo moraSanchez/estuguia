@@ -1,0 +1,18 @@
+# Núcleo: Django + API REST
+Django==5.2.19
+djangorestframework==3.18.3
+djangorestframework-simplejwt==5.5.1
+drf-spectacular==0.30.0
+django-environ==0.14.0
+
+# Base de datos: PostgreSQL + pgvector
+psycopg[binary]==3.3.9
+pgvector==0.5.1
+
+# IA (Gemini detrás de la capa de abstracción)
+google-genai==3.3.0
+
+# Monitoreo de fuentes / scraping
+requests==2.34.2
+beautifulsoup4==4.15.0
+playwright==1.65.1

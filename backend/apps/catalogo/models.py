@@ -1,0 +1,288 @@
+"""Catálogo académico: institutos, sedes, carreras e inscripciones.
+
+DER (Sección 14): LOCALIDAD, INSTITUTO, SEDE, AREA_ESTUDIO, CARRERA,
+OFERTA_SEDE, PERIODO_INSCRIPCION, CONVENIO.
+Extensiones: ver docs/decisiones/01-extensiones-der.md (B, C2).
+"""
+from datetime import timedelta
+
+from django.core.validators import (
+    MinValueValidator,
+    RegexValidator,
+)
+from django.db import models
+from django.utils import timezone
+
+# RF18 / Sección 5.3.5: un dato sin verificar en 6 meses se muestra como
+# "Información pendiente de actualización".
+PLAZO_VERIFICACION = timedelta(days=183)
+
+
+class Localidad(models.Model):
+    """Localidad y partido, usados para los filtros por zona."""
+
+    nombre = models.CharField(max_length=120)
+    partido = models.CharField(max_length=120)
+    provincia = models.CharField(max_length=120)
+
+    class Meta:
+        db_table = "localidad"
+        verbose_name = "localidad"
+        verbose_name_plural = "localidades"
+        ordering = ["provincia", "partido", "nombre"]
+
+    def __str__(self):
+        return f"{self.nombre} ({self.partido}, {self.provincia})"
+
+
+class Instituto(models.Model):
+    """Institución de educación superior terciaria."""
+
+    class Gestion(models.TextChoices):
+        PRIVADA = "privada", "Privada"
+        ESTATAL = "estatal", "Estatal"
+
+    nombre = models.CharField(max_length=200)
+    cue = models.CharField(
+        "CUE",
+        max_length=20,
+        blank=True,
+        help_text="Código Único de Establecimiento (código oficial).",
+    )
+    gestion = models.CharField(
+        "tipo de gestión", max_length=10, choices=Gestion.choices
+    )
+    sitio_web = models.URLField(max_length=300, blank=True)
+    convenio_activo = models.BooleanField(default=False)
+    verificado_en = models.DateTimeField(null=True, blank=True)
+    # Extensión C2 (RF11): canales oficiales públicos de contacto.
+    email_contacto = models.EmailField(blank=True)
+    telefono = models.CharField(max_length=50, blank=True)
+    redes_sociales = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text='Ej.: {"instagram": "https://...", "facebook": "..."}',
+    )
+
+    class Meta:
+        db_table = "instituto"
+        verbose_name = "instituto"
+        verbose_name_plural = "institutos"
+        ordering = ["nombre"]
+
+    def __str__(self):
+        return self.nombre
+
+
+class Sede(models.Model):
+    """Sede geolocalizada de un instituto."""
+
+    instituto = models.ForeignKey(
+        Instituto, on_delete=models.CASCADE, related_name="sedes"
+    )
+    direccion = models.CharField("dirección", max_length=255)
+    localidad = models.ForeignKey(
+        Localidad, on_delete=models.PROTECT, related_name="sedes"
+    )
+    lat = models.DecimalField(
+        "latitud", max_digits=9, decimal_places=6, null=True, blank=True
+    )
+    lng = models.DecimalField(
+        "longitud", max_digits=9, decimal_places=6, null=True, blank=True
+    )
+
+    class Meta:
+        db_table = "sede"
+        verbose_name = "sede"
+        verbose_name_plural = "sedes"
+        ordering = ["instituto", "direccion"]
+
+    def __str__(self):
+        return f"{self.instituto} — {self.direccion}"
+
+
+class AreaEstudio(models.Model):
+    """Área de estudio vinculada a las dimensiones RIASEC del test."""
+
+    nombre = models.CharField(max_length=120, unique=True)
+    codigo_riasec = models.CharField(
+        "código RIASEC",
+        max_length=3,
+        validators=[
+            RegexValidator(
+                r"^[RIASEC]{1,3}$",
+                "Combinación de 1 a 3 letras RIASEC (R, I, A, S, E, C).",
+            )
+        ],
+    )
+
+    class Meta:
+        db_table = "area_estudio"
+        verbose_name = "área de estudio"
+        verbose_name_plural = "áreas de estudio"
+        ordering = ["nombre"]
+
+    def __str__(self):
+        return f"{self.nombre} ({self.codigo_riasec})"
+
+
+class Carrera(models.Model):
+    """Carrera que dicta un instituto."""
+
+    class Estado(models.TextChoices):
+        BORRADOR = "borrador", "Borrador (sin publicar)"
+        PUBLICADA = "publicada", "Publicada"
+        DADA_DE_BAJA = "dada_de_baja", "Dada de baja"
+
+    instituto = models.ForeignKey(
+        Instituto, on_delete=models.CASCADE, related_name="carreras"
+    )
+    area = models.ForeignKey(
+        AreaEstudio,
+        on_delete=models.PROTECT,
+        related_name="carreras",
+        verbose_name="área de estudio",
+    )
+    nombre = models.CharField(max_length=200)
+    titulo = models.CharField("título", max_length=200)
+    duracion_anios = models.DecimalField(
+        "duración (años)",
+        max_digits=3,
+        decimal_places=1,
+        validators=[MinValueValidator(0)],
+    )
+    requisitos = models.TextField(blank=True)
+    estado = models.CharField(
+        max_length=15, choices=Estado.choices, default=Estado.BORRADOR
+    )
+    fuente = models.ForeignKey(
+        "trazabilidad.FuenteDato",
+        on_delete=models.PROTECT,
+        related_name="carreras",
+    )
+    verificado_en = models.DateTimeField(null=True, blank=True)
+    sedes = models.ManyToManyField(
+        Sede, through="OfertaSede", related_name="carreras"
+    )
+
+    class Meta:
+        db_table = "carrera"
+        verbose_name = "carrera"
+        verbose_name_plural = "carreras"
+        ordering = ["nombre"]
+
+    def __str__(self):
+        return f"{self.nombre} — {self.instituto}"
+
+    @property
+    def pendiente_de_actualizacion(self):
+        """True si el dato superó el plazo de verificación (RF18)."""
+        if self.verificado_en is None:
+            return True
+        return timezone.now() - self.verificado_en > PLAZO_VERIFICACION
+
+
+class OfertaSede(models.Model):
+    """En qué sede, modalidad y turnos se dicta una carrera."""
+
+    class Modalidad(models.TextChoices):
+        PRESENCIAL = "presencial", "Presencial"
+        SEMIPRESENCIAL = "semipresencial", "Semipresencial"
+        A_DISTANCIA = "a_distancia", "A distancia"
+
+    carrera = models.ForeignKey(
+        Carrera, on_delete=models.CASCADE, related_name="ofertas"
+    )
+    sede = models.ForeignKey(
+        Sede, on_delete=models.CASCADE, related_name="ofertas"
+    )
+    modalidad = models.CharField(max_length=15, choices=Modalidad.choices)
+    turnos = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Ej.: mañana, tarde, noche.",
+    )
+
+    class Meta:
+        db_table = "oferta_sede"
+        verbose_name = "oferta por sede"
+        verbose_name_plural = "ofertas por sede"
+        # Decisión B: id propio + unicidad del par del DER.
+        constraints = [
+            models.UniqueConstraint(
+                fields=["carrera", "sede"],
+                name="oferta_sede_carrera_sede_unica",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.carrera.nombre} en {self.sede}"
+
+
+class PeriodoInscripcion(models.Model):
+    """Fechas de inscripción de una carrera por ciclo lectivo."""
+
+    carrera = models.ForeignKey(
+        Carrera, on_delete=models.CASCADE, related_name="periodos_inscripcion"
+    )
+    ciclo_lectivo = models.PositiveSmallIntegerField()
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+    fuente = models.ForeignKey(
+        "trazabilidad.FuenteDato",
+        on_delete=models.PROTECT,
+        related_name="periodos_inscripcion",
+    )
+
+    class Meta:
+        db_table = "periodo_inscripcion"
+        verbose_name = "período de inscripción"
+        verbose_name_plural = "períodos de inscripción"
+        ordering = ["-ciclo_lectivo", "fecha_inicio"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(fecha_fin__gte=models.F("fecha_inicio")),
+                name="periodo_inscripcion_fechas_validas",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.carrera.nombre} {self.ciclo_lectivo}"
+
+
+class Convenio(models.Model):
+    """Acuerdo con un instituto (información, captación o piloto)."""
+
+    class Tipo(models.TextChoices):
+        INFORMACION = "informacion", "Información"
+        CAPTACION = "captacion", "Captación"
+        PILOTO = "piloto", "Piloto (información y leads, sin costo)"
+
+    class Estado(models.TextChoices):
+        VIGENTE = "vigente", "Vigente"
+        VENCIDO = "vencido", "Vencido"
+        RESCINDIDO = "rescindido", "Rescindido"
+
+    instituto = models.ForeignKey(
+        Instituto, on_delete=models.CASCADE, related_name="convenios"
+    )
+    tipo = models.CharField(max_length=15, choices=Tipo.choices)
+    email_contacto = models.EmailField(
+        help_text="Contacto designado por el instituto (recibe los leads)."
+    )
+    fecha_inicio = models.DateField()
+    estado = models.CharField(
+        max_length=15, choices=Estado.choices, default=Estado.VIGENTE
+    )
+
+    # Tipos de convenio que habilitan el envío de leads (CU08, paso 2).
+    TIPOS_CON_LEADS = (Tipo.CAPTACION, Tipo.PILOTO)
+
+    class Meta:
+        db_table = "convenio"
+        verbose_name = "convenio"
+        verbose_name_plural = "convenios"
+        ordering = ["-fecha_inicio"]
+
+    def __str__(self):
+        return f"{self.instituto} — {self.get_tipo_display()}"
