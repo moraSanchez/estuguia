@@ -84,12 +84,61 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # ---------------------------------------------------------------------
 # Base de datos: PostgreSQL + pgvector
-# DATABASE_URL=postgres://usuario:clave@host:5432/estuguia
+#
+# Dos formas de configurarla (gana DATABASE_URL si está definida):
+#   1. DATABASE_URL=postgres://usuario:clave@host:5432/base  (CI, Render)
+#   2. DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT   (Supabase, local)
+#
+# SSL: DB_SSLMODE (disable, prefer, require, verify-full...). Si no se
+# define, se usa "require" para servidores externos (ej. Supabase) y no
+# se fuerza nada para localhost.
+#
+# Pooler en modo transacción (Supabase Shared Transaction Pooler, puerto
+# 6543): DB_TRANSACTION_POOLER=True. Si no se define, se activa solo
+# cuando el puerto es 6543.
 # ---------------------------------------------------------------------
-DATABASES = {
-    "default": env.db("DATABASE_URL"),
-}
+HOSTS_LOCALES = {"", "localhost", "127.0.0.1", "::1"}
+
+if env("DATABASE_URL", default=""):
+    DATABASES = {"default": env.db("DATABASE_URL")}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("DB_NAME"),
+            "USER": env("DB_USER"),
+            "PASSWORD": env("DB_PASSWORD"),
+            "HOST": env("DB_HOST", default="localhost"),
+            "PORT": env("DB_PORT", default="5432"),
+        }
+    }
+
+_db_host = DATABASES["default"].get("HOST", "")
+_db_sslmode = env(
+    "DB_SSLMODE",
+    default="" if _db_host in HOSTS_LOCALES else "require",
+)
+if _db_sslmode:
+    DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = _db_sslmode
+
+# En modo transacción el pooler puede asignar otra conexión del servidor
+# en cada transacción, así que no sirven los prepared statements ni los
+# cursores del lado del servidor:
+# - prepare_threshold=None: psycopg 3 nunca prepara sentencias.
+# - DISABLE_SERVER_SIDE_CURSORS: QuerySet.iterator() usa cursores
+#   del cliente.
+DB_TRANSACTION_POOLER = env.bool(
+    "DB_TRANSACTION_POOLER",
+    default=str(DATABASES["default"].get("PORT", "")) == "6543",
+)
+if DB_TRANSACTION_POOLER:
+    DATABASES["default"].setdefault("OPTIONS", {})["prepare_threshold"] = None
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
+# Verifica la conexión antes de reutilizarla: el pooler o el servidor
+# pueden cerrar conexiones inactivas.
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 # El DER usa "int PK": claves autoincrementales de 32 bits.
 # EventoUso declara su propio BigAutoField (bigint PK en el DER).

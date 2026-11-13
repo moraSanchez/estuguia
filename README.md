@@ -14,8 +14,8 @@ Autoras: Agustina Miranda y Mora Sanchez.
 | `android/` | App Android nativa (Kotlin + Jetpack Compose + Retrofit) |
 | `docs/` | Propuesta, DER, contrato de la API y decisiones técnicas |
 
-Para las reglas de trabajo (ramas, estándares, responsabilidades y modelo de
-datos), ver [`CLAUDE.md`](CLAUDE.md).
+El modelo de datos y sus ajustes están documentados en
+[`docs/decisiones/01-extensiones-der.md`](docs/decisiones/01-extensiones-der.md).
 
 ## Ramas
 
