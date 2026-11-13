@@ -10,6 +10,12 @@ def api():
     return APIClient()
 
 
+@pytest.fixture
+def api_logueada(api, estudiante):
+    api.force_authenticate(user=estudiante)
+    return api
+
+
 @pytest.fixture(autouse=True)
 def limpiar_limite_de_intentos():
     # El throttling guarda los intentos en la caché: se limpia entre

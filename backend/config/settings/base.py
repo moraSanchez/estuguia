@@ -174,6 +174,7 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticatedOrReadOnly",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_PAGINATION_CLASS": "apps.api.paginacion.PaginacionEstandar",
     # RNF03: limita los intentos en los endpoints de autenticación
     # (registro, login, Google y recuperación de contraseña).
     "DEFAULT_THROTTLE_RATES": {
