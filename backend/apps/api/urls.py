@@ -1,11 +1,12 @@
 """Rutas de la API REST v1 (las completa mora)."""
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from django.urls import path
+from django.urls import include, path
 
 app_name = "api"
 
 urlpatterns = [
+    path("auth/", include("apps.api.autenticacion.urls")),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         "docs/",

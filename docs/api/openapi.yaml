@@ -1,0 +1,523 @@
+openapi: 3.0.3
+info:
+  title: ESTUGUIA API
+  version: 1.0.0
+  description: API REST de ESTUGUIA consumida por la app Android.
+paths:
+  /api/v1/auth/contrasena/recuperar/:
+    post:
+      operationId: auth_contrasena_recuperar_create
+      description: Siempre responde 200, exista o no la cuenta, para no revelar qué
+        correos están registrados.
+      summary: Pedir el correo de recuperación de contraseña
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecuperarContrasena'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RecuperarContrasena'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RecuperarContrasena'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          description: Pedido recibido.
+  /api/v1/auth/contrasena/restablecer/:
+    post:
+      operationId: auth_contrasena_restablecer_create
+      description: 'Base: endpoints públicos con límite de intentos (RNF03).'
+      summary: Restablecer la contraseña con el enlace del correo
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestablecerContrasena'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestablecerContrasena'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestablecerContrasena'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          description: Contraseña actualizada.
+  /api/v1/auth/google/:
+    post:
+      operationId: auth_google_create
+      description: 'Recibe el ID token de Google Sign-In. Si la cuenta no existe,
+        se crea solo si `declara_mayor_18` y `acepta_terminos` son `true`; si faltan,
+        responde 400 con `code: faltan_declaraciones` para que el cliente las pida
+        y reintente.'
+      summary: Iniciar sesión o registrarse con Google
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Google'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Google'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Google'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tokens'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tokens'
+          description: ''
+        '400':
+          description: Token inválido o faltan datos.
+        '403':
+          description: Cuenta desactivada.
+        '409':
+          description: Correo vinculado a otro Google.
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      summary: Iniciar sesión con correo y contraseña
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Login'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Login'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tokens'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: Invalida el refresh token (queda en la lista negra).
+      summary: Cerrar sesión
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Logout'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Logout'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Logout'
+        required: true
+      security:
+      - {}
+      responses:
+        '205':
+          description: No response body
+        '400':
+          description: Token inválido
+  /api/v1/auth/registro/:
+    post:
+      operationId: auth_registro_create
+      description: 'Base: endpoints públicos con límite de intentos (RNF03).'
+      summary: Registrarse con correo y contraseña
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registro'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Registro'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Registro'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tokens'
+          description: ''
+  /api/v1/auth/token/refrescar/:
+    post:
+      operationId: auth_token_refrescar_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/schema/:
+    get:
+      operationId: schema_retrieve
+      description: |-
+        OpenApi3 schema for this API. Format can be selected via content negotiation.
+
+        - YAML: application/vnd.oai.openapi
+        - JSON: application/vnd.oai.openapi+json
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - json
+          - yaml
+      - in: query
+        name: lang
+        schema:
+          type: string
+          enum:
+          - af
+          - ar
+          - ar-dz
+          - ast
+          - az
+          - be
+          - bg
+          - bn
+          - br
+          - bs
+          - ca
+          - ckb
+          - cs
+          - cy
+          - da
+          - de
+          - dsb
+          - el
+          - en
+          - en-au
+          - en-gb
+          - eo
+          - es
+          - es-ar
+          - es-co
+          - es-mx
+          - es-ni
+          - es-ve
+          - et
+          - eu
+          - fa
+          - fi
+          - fr
+          - fy
+          - ga
+          - gd
+          - gl
+          - he
+          - hi
+          - hr
+          - hsb
+          - hu
+          - hy
+          - ia
+          - id
+          - ig
+          - io
+          - is
+          - it
+          - ja
+          - ka
+          - kab
+          - kk
+          - km
+          - kn
+          - ko
+          - ky
+          - lb
+          - lt
+          - lv
+          - mk
+          - ml
+          - mn
+          - mr
+          - ms
+          - my
+          - nb
+          - ne
+          - nl
+          - nn
+          - os
+          - pa
+          - pl
+          - pt
+          - pt-br
+          - ro
+          - ru
+          - sk
+          - sl
+          - sq
+          - sr
+          - sr-latn
+          - sv
+          - sw
+          - ta
+          - te
+          - tg
+          - th
+          - tk
+          - tr
+          - tt
+          - udm
+          - ug
+          - uk
+          - ur
+          - uz
+          - vi
+          - zh-hans
+          - zh-hant
+      tags:
+      - schema
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/vnd.oai.openapi:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/yaml:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/vnd.oai.openapi+json:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+components:
+  schemas:
+    Google:
+      type: object
+      properties:
+        id_token:
+          type: string
+          description: ID token que devuelve Google Sign-In en la app o la web.
+        declara_mayor_18:
+          type: boolean
+          default: false
+          description: Obligatorio (true) solo si la cuenta todavía no existe.
+        acepta_terminos:
+          type: boolean
+          default: false
+          description: Obligatorio (true) solo si la cuenta todavía no existe.
+      required:
+      - id_token
+    Login:
+      type: object
+      description: Login con correo y contraseña; agrega el usuario a la respuesta.
+      properties:
+        email:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - email
+      - password
+    Logout:
+      type: object
+      properties:
+        refresh:
+          type: string
+          description: Refresh token a invalidar.
+      required:
+      - refresh
+    RecuperarContrasena:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    Registro:
+      type: object
+      properties:
+        declara_mayor_18:
+          type: boolean
+          description: Declaración de tener 18 años cumplidos.
+        acepta_terminos:
+          type: boolean
+          description: Aceptación de los Términos y Condiciones.
+        email:
+          type: string
+          format: email
+        nombre:
+          type: string
+          maxLength: 150
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - acepta_terminos
+      - declara_mayor_18
+      - email
+      - nombre
+      - password
+    RestablecerContrasena:
+      type: object
+      properties:
+        uid:
+          type: string
+        token:
+          type: string
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - password
+      - token
+      - uid
+    RolEnum:
+      enum:
+      - estudiante
+      - administradora
+      - lector_institucional
+      type: string
+      description: |-
+        * `estudiante` - Estudiante
+        * `administradora` - Administradora
+        * `lector_institucional` - Lector institucional
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    Tokens:
+      type: object
+      description: Respuesta de registro, login y Google (solo para la documentación).
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        usuario:
+          $ref: '#/components/schemas/UsuarioResumen'
+      required:
+      - access
+      - refresh
+      - usuario
+    UsuarioResumen:
+      type: object
+      description: Datos del usuario que se devuelven al iniciar sesión.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Correo electrónico
+        nombre:
+          type: string
+          readOnly: true
+        rol:
+          allOf:
+          - $ref: '#/components/schemas/RolEnum'
+          readOnly: true
+        declara_mayor_18:
+          type: boolean
+          readOnly: true
+          title: Declara ser mayor de 18 años
+        acepta_terminos_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Aceptó los Términos y Condiciones el
+        fecha_alta:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - acepta_terminos_en
+      - declara_mayor_18
+      - email
+      - fecha_alta
+      - id
+      - nombre
+      - rol
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,0 +1,13 @@
+{% autoescape off %}Hola, {{ usuario.nombre }}:
+
+Recibimos un pedido para restablecer la contraseña de tu cuenta de ESTUGUIA.
+Para elegir una contraseña nueva, entrá a este enlace:
+
+{{ enlace }}
+
+El enlace vale por {{ validez_minutos }} minutos y se puede usar una sola vez.
+
+Si no pediste el cambio, ignorá este correo: tu contraseña sigue igual.
+
+El equipo de ESTUGUIA
+{% endautoescape %}

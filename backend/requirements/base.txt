@@ -5,6 +5,10 @@ djangorestframework-simplejwt==5.5.1
 drf-spectacular==0.30.0
 django-environ==0.14.0
 
+# Google Sign-In: verificación del ID token (ya la instala google-genai;
+# se declara porque cuentas.google la usa directamente)
+google-auth==2.62.2
+
 # Base de datos: PostgreSQL + pgvector
 psycopg[binary]==3.3.9
 pgvector==0.5.1
