@@ -84,12 +84,43 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # ---------------------------------------------------------------------
 # Base de datos: PostgreSQL + pgvector
-# DATABASE_URL=postgres://usuario:clave@host:5432/estuguia
+#
+# Dos formas de configurarla (gana DATABASE_URL si está definida):
+#   1. DATABASE_URL=postgres://usuario:clave@host:5432/base  (CI, Render)
+#   2. DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT        (Neon, local)
+#
+# SSL: DB_SSLMODE (disable, prefer, require, verify-full...). Si no se
+# define, se usa "require" para servidores externos (ej. Neon, que exige
+# SSL) y no se fuerza nada para localhost.
 # ---------------------------------------------------------------------
-DATABASES = {
-    "default": env.db("DATABASE_URL"),
-}
+HOSTS_LOCALES = {"", "localhost", "127.0.0.1", "::1"}
+
+if env("DATABASE_URL", default=""):
+    DATABASES = {"default": env.db("DATABASE_URL")}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("DB_NAME"),
+            "USER": env("DB_USER"),
+            "PASSWORD": env("DB_PASSWORD"),
+            "HOST": env("DB_HOST", default="localhost"),
+            "PORT": env("DB_PORT", default="5432"),
+        }
+    }
+
+_db_host = DATABASES["default"].get("HOST", "")
+_db_sslmode = env(
+    "DB_SSLMODE",
+    default="" if _db_host in HOSTS_LOCALES else "require",
+)
+if _db_sslmode:
+    DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = _db_sslmode
+
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
+# Verifica la conexión antes de reutilizarla: Neon suspende el cómputo
+# cuando está inactivo y corta las conexiones abiertas.
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 # El DER usa "int PK": claves autoincrementales de 32 bits.
 # EventoUso declara su propio BigAutoField (bigint PK en el DER).
