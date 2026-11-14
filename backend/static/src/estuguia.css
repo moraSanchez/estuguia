@@ -1,28 +1,170 @@
 /* ==========================================
    ESTILOS CENTRALIZADOS - ESTUGUIA
    Entrada de Tailwind: se compila a static/dist/estuguia.css
+   Sistema visual del wireframe (docs/diseno/wireframe/).
    ========================================== */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Reglas por defecto: pensadas para celular / pantallas chicas */
-.menu-movil {
+/* ---- Fondo atmosférico ("cielo") del hero ---- */
+.hero-sky-bg {
+  background:
+    radial-gradient(circle at 18% 15%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 42%),
+    radial-gradient(circle at 82% 20%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0) 45%),
+    radial-gradient(circle at 50% 0%, #60a5fa 0%, #93c5fd 32%, #dbeafe 68%, #ffffff 100%);
+}
+
+/* Nubes suaves difuminadas */
+.cloud-puff {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.5) 55%, rgba(255, 255, 255, 0) 75%);
+  filter: blur(18px);
+}
+
+/* ---- Navegación de vidrio ---- */
+.glass-nav {
+  background: rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+}
+.barra-vidrio {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+}
+.nav-pestana {
+  padding: 0.375rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #334155;
+  transition: all 0.2s ease;
+}
+.nav-pestana:hover { color: #0f172a; background: rgba(255, 255, 255, 0.55); }
+.nav-pestana.activa {
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.nav-movil {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.55rem 0 0.65rem;
+  color: #64748b;
+}
+.nav-movil.activa { color: #2563eb; }
+
+/* ---- Burbujas de carreras del hero ---- */
+.career-pill {
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 30px -8px rgba(37, 99, 235, 0.16), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.career-pill:hover {
+  transform: translateY(-4px) scale(1.04) !important;
+  box-shadow: 0 18px 36px -8px rgba(37, 99, 235, 0.28);
+  border-color: #bfdbfe;
 }
 
-/* Esconder las barras de scroll en los filtros horizontales */
-.de-deslizamiento {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+/* ---- Botón principal con degradé ---- */
+.btn-gradient-primary {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.45);
+  transition: all 0.25s ease;
 }
-.de-deslizamiento::-webkit-scrollbar {
-  display: none;
+.btn-gradient-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -6px rgba(37, 99, 235, 0.58);
+  filter: brightness(1.05);
+}
+.btn-gradient-primary:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
 }
 
-/* Desaparece la botonera mobile en tablet o PC */
-@media (min-width: 768px) {
-  .menu-movil {
-    display: none !important;
-  }
+/* ---- Filtros y chips ---- */
+.filtro-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  color: #334155;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.filtro-check:hover { background: #f8fafc; }
+.filtro-check input { accent-color: #4f46e5; width: 1rem; height: 1rem; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.95rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #475569;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+.chip:hover { border-color: #bfdbfe; color: #1d4ed8; }
+.chip.activo {
+  background: #eef2ff;
+  border-color: #e0e7ff;
+  color: #4f46e5;
+}
+
+/* ---- Test vocacional: escala 1 a 5 ---- */
+.opcion-escala {
+  flex: 1;
+  padding: 0.85rem 0.25rem;
+  border-radius: 1rem;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.opcion-escala:hover { border-color: #3b82f6; background: rgba(239, 246, 255, 0.5); }
+.opcion-escala.elegida {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.45);
+}
+
+/* ---- Barras horizontales sin scrollbar ---- */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.de-deslizamiento { -ms-overflow-style: none; scrollbar-width: none; }
+.de-deslizamiento::-webkit-scrollbar { display: none; }
+
+/* ---- Aparición suave al hacer scroll ---- */
+.reveal-on-scroll {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+.reveal-on-scroll.is-visible { opacity: 1; transform: translateY(0); }
+
+/* Sin JavaScript, todo visible. */
+.sin-js .reveal-on-scroll { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-on-scroll { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .career-pill, .btn-gradient-primary { transition: none; }
+  [class*="animate-"] { animation: none !important; }
 }

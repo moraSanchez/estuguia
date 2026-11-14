@@ -1,0 +1,174 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block titulo %}Panel de revisión | EstuGuia{% endblock %}
+
+{% block contenido %}
+<main id="admin" class="flex-1 bg-slate-50">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-28 md:pb-16 space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+          <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Panel de administración
+        </span>
+        <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Revisión del catálogo</h1>
+        <p class="mt-2 text-sm text-slate-600 max-w-xl">Nada se publica sin revisión. Completá los datos que faltan y publicá: la fecha de verificación se actualiza y el cambio queda auditado.</p>
+      </div>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        <a href="{% url 'admin:index' %}" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600 hover:text-brand-600">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i> Django Admin
+        </a>
+        <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> {{ user.nombre|default:user.email }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Tarjetas resumen -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <a href="?estado=borrador" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">Borradores por revisar</span>
+          <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="file-pen-line" class="w-4 h-4"></i></span>
+        </div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ resumen.borradores }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">detectados por la ingesta</p>
+      </a>
+      <a href="?estado=publicada" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">Carreras publicadas</span>
+          <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="badge-check" class="w-4 h-4"></i></span>
+        </div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ resumen.publicadas }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">visibles en el sitio y la app</p>
+      </a>
+      <a href="?estado=borrador&incompletas=1" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">Faltan datos</span>
+          <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center"><i data-lucide="circle-alert" class="w-4 h-4"></i></span>
+        </div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ resumen.incompletas }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">sin área, título o duración</p>
+      </a>
+      <a href="{% url 'admin:monitoreo_alertacambio_changelist' %}" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">Alertas de cambio</span>
+          <span class="w-9 h-9 rounded-xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center"><i data-lucide="bell-ring" class="w-4 h-4"></i></span>
+        </div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ alertas.abiertas }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">{{ alertas.altas }} de prioridad alta</p>
+      </a>
+    </div>
+
+    <!-- Filtros + tabla -->
+    <div class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10">
+      <form method="get" class="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <nav class="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Filtrar por estado">
+          {% for valor, etiqueta, cantidad in estados %}
+            <a href="?estado={{ valor }}&q={{ q|urlencode }}{% if solo_incompletas %}&incompletas=1{% endif %}" class="chip{% if valor == estado %} activo{% endif %}"{% if valor == estado %} aria-current="page"{% endif %}>
+              {{ etiqueta }} <span class="ml-1 text-[11px] opacity-70">{{ cantidad }}</span>
+            </a>
+          {% endfor %}
+        </nav>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="hidden" name="estado" value="{{ estado }}">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <label for="panel-texto" class="sr-only">Buscar en el catálogo</label>
+            <input id="panel-texto" name="q" type="search" value="{{ q }}" placeholder="Carrera o instituto…" class="w-full sm:w-56 pl-9 pr-4 py-2 rounded-full bg-slate-50 border border-slate-200/80 text-sm focus:outline-none focus:border-brand-500 focus:bg-white">
+          </div>
+          <label class="filtro-check whitespace-nowrap"><input type="checkbox" name="incompletas" value="1" onchange="this.form.submit()" {% if solo_incompletas %}checked{% endif %}> Solo faltan datos</label>
+        </div>
+      </form>
+
+      <form method="post" data-panel>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ volver }}">
+        <div class="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 border-b border-slate-100">
+          <span class="text-xs font-semibold text-slate-500" data-contador-seleccion>0 seleccionadas</span>
+          <button type="submit" class="btn-gradient-primary px-4 py-2 rounded-full text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i> Publicar y marcar verificadas hoy
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[820px]">
+            <thead>
+              <tr class="text-left text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/70">
+                <th class="px-4 py-3 w-10"><input type="checkbox" data-seleccionar-todas aria-label="Seleccionar todas" class="accent-indigoSoft-600"></th>
+                <th class="px-2 py-3">Carrera</th>
+                <th class="px-2 py-3">Instituto</th>
+                <th class="px-2 py-3">Fuente</th>
+                <th class="px-2 py-3">Estado</th>
+                <th class="px-2 py-3">Datos</th>
+                <th class="px-4 py-3 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              {% for carrera in pagina %}
+                {% with faltan=carrera.campos_faltantes_para_publicar %}
+                <tr class="hover:bg-brand-50/30 transition">
+                  <td class="px-4 py-3">
+                    {% if carrera.estado == 'borrador' %}<input type="checkbox" name="carreras" value="{{ carrera.pk }}" aria-label="Seleccionar {{ carrera.nombre }}" class="accent-indigoSoft-600" data-fila>{% endif %}
+                  </td>
+                  <td class="px-2 py-3">
+                    <p class="font-semibold text-slate-900">{{ carrera.nombre }}</p>
+                    {% if carrera.titulo %}<p class="text-[11px] text-slate-400">{{ carrera.titulo }}</p>{% endif %}
+                  </td>
+                  <td class="px-2 py-3 text-slate-600">{{ carrera.instituto.nombre }}</td>
+                  <td class="px-2 py-3 max-w-[12rem]">
+                    {% if carrera.fuente.url_o_documento|slice:":4" == "http" %}
+                      <a href="{{ carrera.fuente.url_o_documento }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs text-brand-600 font-medium hover:underline truncate max-w-full"><i data-lucide="link" class="w-3 h-3 shrink-0"></i><span class="truncate">{{ carrera.fuente.url_o_documento|cut:"https://"|cut:"http://"|truncatechars:32 }}</span></a>
+                    {% else %}
+                      <span class="text-xs text-slate-500">{{ carrera.fuente.url_o_documento|truncatechars:32 }}</span>
+                    {% endif %}
+                  </td>
+                  <td class="px-2 py-3">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold {% if carrera.estado == 'publicada' %}bg-emerald-50 text-emerald-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+                      <span class="w-1.5 h-1.5 rounded-full {% if carrera.estado == 'publicada' %}bg-emerald-500{% else %}bg-slate-400{% endif %}"></span>{{ carrera.get_estado_display|cut:" (sin publicar)" }}
+                    </span>
+                  </td>
+                  <td class="px-2 py-3">
+                    {% if faltan %}
+                      <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700">Falta {{ faltan|join:", " }}</span>
+                    {% else %}
+                      <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">Completa</span>
+                    {% endif %}
+                  </td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                    {% if carrera.estado == 'publicada' %}
+                      <a href="{% url 'admin:catalogo_carrera_change' carrera.pk %}" class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Revisar</a>
+                    {% elif faltan %}
+                      <a href="{% url 'admin:catalogo_carrera_change' carrera.pk %}" class="px-3 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-700 hover:bg-amber-100">Completar datos</a>
+                    {% else %}
+                      <button type="submit" name="carreras" value="{{ carrera.pk }}" class="btn-gradient-primary px-3.5 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer">Publicar</button>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endwith %}
+              {% empty %}
+                <tr><td colspan="7" class="px-5 py-10 text-center text-sm text-slate-500">No hay carreras con estos filtros.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </form>
+
+      <div class="px-5 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-400">
+        <span>Las carreras incompletas no se publican. Para editarlas, usá "Completar datos" (Django Admin).</span>
+        {% if pagina.has_other_pages %}
+          <nav class="flex items-center gap-2" aria-label="Paginación">
+            {% if pagina.has_previous %}<a href="?{{ querystring }}{% if querystring %}&{% endif %}page={{ pagina.previous_page_number }}" class="chip">←</a>{% endif %}
+            <span class="text-xs text-slate-500">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            {% if pagina.has_next %}<a href="?{{ querystring }}{% if querystring %}&{% endif %}page={{ pagina.next_page_number }}" class="chip">→</a>{% endif %}
+          </nav>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/panel.js' %}" defer></script>
+{% endblock %}

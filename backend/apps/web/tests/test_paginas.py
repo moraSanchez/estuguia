@@ -9,7 +9,9 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.parametrize(
-    "nombre", ["inicio", "buscar", "test_vocacional", "terminos", "privacidad"]
+    "nombre",
+    ["inicio", "buscar", "test_vocacional", "comunidad", "terminos",
+     "privacidad"],
 )
 def test_paginas_publicas(client, nombre):
     respuesta = client.get(reverse(f"web:{nombre}"))
@@ -17,10 +19,69 @@ def test_paginas_publicas(client, nombre):
     assert b"dist/estuguia.css" in respuesta.content
 
 
-def test_inicio_sin_funciones_fuera_del_mvp(client):
+def test_barra_de_pestanas_del_wireframe(client):
+    """Pestañas del wireframe (decisión 04: Comunidad incluida).
+
+    El panel solo se muestra al equipo, y siguen fuera de alcance el
+    asistente con IA (chatbot) y los apuntes (Fase 3).
+    """
     contenido = client.get(reverse("web:inicio")).content.decode()
-    for texto in ["Comunidad", "Chatbot", "Parciales", "reseña"]:
+    for texto in ["Inicio", "Buscar carreras", "Test vocacional",
+                  "Comunidad"]:
+        assert texto in contenido
+    assert reverse("web:panel") not in contenido
+    for texto in ["Chatbot", "Parciales", "Apuntes"]:
         assert texto not in contenido
+
+
+def test_pestana_activa(client):
+    respuesta = client.get(reverse("web:comunidad"))
+    assert respuesta.context["pestana"] == "comunidad"
+    assert 'class="nav-pestana activa" aria-current="page"' in (
+        respuesta.content.decode()
+    )
+
+
+def test_inicio_con_carreras_reales(client, publicada):
+    respuesta = client.get(reverse("web:inicio"))
+    contenido = respuesta.content.decode()
+    assert respuesta.context["total_publicadas"] == 1
+    assert "Analista de Sistemas" in contenido
+    assert reverse("web:ficha_carrera", args=[publicada.pk]) in contenido
+
+
+def test_buscar_agrupa_por_instituto_y_filtra_por_area(
+    client, publicada, instituto, area
+):
+    respuesta = client.get(reverse("web:buscar"), {"area": area.pk})
+    [grupo] = respuesta.context["institutos"]
+    assert grupo["instituto"] == instituto
+    assert grupo["carreras"] == [publicada]
+    assert respuesta.context["area_elegida"] == area.pk
+
+
+def test_buscar_zona_caba_incluye_nombre_oficial(client, publicada, sede):
+    # El padrón guarda CABA como "Ciudad Autónoma de Buenos Aires".
+    sede.localidad.provincia = "Ciudad Autónoma de Buenos Aires"
+    sede.localidad.save()
+    respuesta = client.get(reverse("web:buscar"), {"provincia": "CABA"})
+    assert respuesta.context["total"] == 1
+
+
+def test_test_vocacional_con_areas_reales(client, publicada, area):
+    respuesta = client.get(reverse("web:test_vocacional"))
+    datos = respuesta.context["datos_test"]
+    assert len(datos["preguntas"]) == 12
+    [area_test] = datos["areas"]
+    assert area_test["riasec"] == "IR"
+    assert area_test["carreras"][0]["nombre"] == "Analista de Sistemas"
+    assert b'id="datos-test"' in respuesta.content
+
+
+def test_test_vocacional_sin_areas_usa_referencia(client):
+    datos = client.get(reverse("web:test_vocacional")).context["datos_test"]
+    assert len(datos["areas"]) == 6
+    assert all(a["carreras"] == [] for a in datos["areas"])
 
 
 def test_buscar_muestra_solo_publicadas(client, publicada, instituto, area,

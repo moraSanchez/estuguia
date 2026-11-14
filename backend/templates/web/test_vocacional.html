@@ -1,55 +1,103 @@
 {% extends "web/base.html" %}
+{% load static %}
 
-{% block titulo %}ESTUGUIA - Test vocacional{% endblock %}
+{% block titulo %}Test vocacional | EstuGuia{% endblock %}
 
 {% block contenido %}
-<main class="flex-1 max-w-3xl w-full mx-auto px-6 py-10 flex flex-col justify-center">
-  <section class="bg-white border border-gray-200 rounded-3xl p-8 md:p-12 shadow-xl shadow-gray-100 space-y-8 text-center">
-    <div class="inline-flex items-center gap-2 bg-blue-50 border border-blue-100 text-blue-700 text-xs font-bold px-3 py-1 rounded-full mx-auto">
-      ⚡ Test de orientación vocacional
-    </div>
-    <div class="space-y-3">
-      <h1 class="text-3xl md:text-4xl font-black text-gray-900 tracking-tight leading-tight">
-        Descubrí la carrera que hace match con tu <span class="text-blue-600">personalidad</span>
-      </h1>
-      <p class="text-sm text-gray-500 max-w-xl mx-auto leading-relaxed">
-        El test analiza tus intereses con el modelo RIASEC y te recomienda áreas de estudio y carreras terciarias disponibles en tu zona, con una devolución personalizada.
+<main id="test" class="flex-1 hero-sky-bg">
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 py-10 pb-28 md:pb-16">
+
+    <!-- Presentación -->
+    <section id="test-intro" class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10 text-center">
+      <div class="w-16 h-16 rounded-2xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mx-auto mb-5"><i data-lucide="compass" class="w-8 h-8"></i></div>
+      <span class="text-xs font-bold uppercase tracking-wider text-indigoSoft-600">Test vocacional RIASEC</span>
+      <h1 class="mt-1 font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Descubrí qué áreas van con vos</h1>
+      <p class="mt-3 text-slate-600 max-w-xl mx-auto">
+        Vas a ver <strong class="text-slate-800">{{ total_preguntas }}</strong> actividades. Indicá cuánto te gustaría hacer cada una, del 1 (nada) al 5 (mucho). Te lleva unos 3 minutos.
       </p>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left pt-2">
-      <div class="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex items-start gap-3">
-        <span class="text-xl" aria-hidden="true">⏱️</span>
-        <div>
-          <h2 class="font-bold text-xs text-gray-800">Corto y preciso</h2>
-          <p class="text-[11px] text-gray-400">Te va a llevar pocos minutos completarlo.</p>
+      <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+          <i data-lucide="list-checks" class="w-4 h-4 text-brand-600"></i>
+          <p class="mt-1.5 text-xs text-slate-600"><strong class="text-slate-800">Reglas fijas:</strong> a iguales respuestas, igual resultado.</p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+          <i data-lucide="pie-chart" class="w-4 h-4 text-indigoSoft-600"></i>
+          <p class="mt-1.5 text-xs text-slate-600"><strong class="text-slate-800">Afinidad por áreas,</strong> nunca "la carrera que tenés que estudiar".</p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+          <i data-lucide="lock" class="w-4 h-4 text-emerald-600"></i>
+          <p class="mt-1.5 text-xs text-slate-600"><strong class="text-slate-800">Tu resultado es tuyo:</strong> no se comparte con institutos.</p>
         </div>
       </div>
-      <div class="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex items-start gap-3">
-        <span class="text-xl" aria-hidden="true">📊</span>
-        <div>
-          <h2 class="font-bold text-xs text-gray-800">Perfil RIASEC</h2>
-          <p class="text-[11px] text-gray-400">Puntaje con reglas fijas, siempre igual para las mismas respuestas.</p>
+      <div class="mt-6 p-3 rounded-xl bg-amber-50 border border-amber-100 text-[11px] sm:text-xs text-amber-800 leading-snug text-left">
+        <strong>Aviso importante:</strong> los resultados son orientativos y surgen de un cuestionario con puntaje automático. No constituyen un diagnóstico psicológico ni reemplazan el asesoramiento de un orientador vocacional profesional.
+      </div>
+      <button type="button" data-test-iniciar class="mt-7 btn-gradient-primary px-8 py-3.5 rounded-full text-white font-semibold inline-flex items-center gap-2 cursor-pointer">
+        Comenzar test <i data-lucide="arrow-right" class="w-4 h-4"></i>
+      </button>
+      <noscript><p class="mt-4 text-xs text-rose-600">El test necesita JavaScript activado.</p></noscript>
+    </section>
+
+    <!-- Preguntas -->
+    <section id="test-preguntas" hidden class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10">
+      <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+        <span id="test-paso"></span>
+        <span id="test-porcentaje">0%</span>
+      </div>
+      <div id="test-barra-contenedor" class="mt-2 h-2.5 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="test-barra" class="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-brand-600 to-indigoSoft-600" style="width:0%"></div>
+      </div>
+      <p class="mt-8 text-xs font-bold uppercase tracking-wider text-indigoSoft-600">¿Cuánto te gustaría…?</p>
+      <h2 id="test-enunciado" class="mt-2 font-display font-extrabold text-2xl sm:text-3xl text-slate-900 leading-snug min-h-[4.5rem]"></h2>
+      <div id="test-escala" class="mt-7 flex gap-2 sm:gap-3" role="radiogroup" aria-label="Respuesta de 1 a 5"></div>
+      <div class="mt-2 flex justify-between text-[11px] font-medium text-slate-400"><span>Nada</span><span>Mucho</span></div>
+      <div class="mt-9 flex items-center justify-between">
+        <button type="button" id="test-anterior" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i> Anterior
+        </button>
+        <button type="button" id="test-siguiente" disabled class="btn-gradient-primary inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full text-sm font-semibold text-white cursor-pointer">
+          Siguiente
+        </button>
+      </div>
+    </section>
+
+    <!-- Resultado -->
+    <section id="test-resultado" hidden class="space-y-5">
+      <div class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10">
+        <span class="text-xs font-bold uppercase tracking-wider text-indigoSoft-600">Tu perfil RIASEC</span>
+        <h1 class="mt-1 font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">
+          Código <span id="res-codigo" class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 to-indigoSoft-600"></span>
+        </h1>
+        <p id="res-resumen" class="mt-2 text-slate-600 max-w-xl"></p>
+        <div id="res-barras" class="mt-7 space-y-3"></div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6">
+          <h2 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2"><i data-lucide="sparkles" class="w-5 h-5 text-indigoSoft-600"></i> Áreas recomendadas</h2>
+          <div id="res-areas" class="mt-4 space-y-2.5"></div>
+        </div>
+        <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6">
+          <h2 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2"><i data-lucide="graduation-cap" class="w-5 h-5 text-brand-600"></i> Carreras afines en CABA y GBA</h2>
+          <div id="res-carreras" class="mt-4 space-y-2.5"></div>
         </div>
       </div>
-      <div class="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex items-start gap-3">
-        <span class="text-xl" aria-hidden="true">🎓</span>
-        <div>
-          <h2 class="font-bold text-xs text-gray-800">Sugerencias reales</h2>
-          <p class="text-[11px] text-gray-400">Solo carreras publicadas en ESTUGUIA.</p>
-        </div>
+      <div class="p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-[11px] sm:text-xs text-slate-500 leading-snug">
+        <strong>Aviso importante:</strong> el puntaje surge de reglas fijas RIASEC. Es orientativo y no reemplaza la consulta con un/a orientador/a vocacional. Verificá planes, costos y fechas directamente con cada instituto.
       </div>
-    </div>
-
-    <p class="text-[11px] text-gray-400 max-w-xl mx-auto leading-relaxed">
-      El test es una orientación inicial: no reemplaza el acompañamiento de un/a profesional de la orientación vocacional.
-    </p>
-
-    <div class="pt-2">
-      <span class="inline-flex items-center gap-2 bg-gray-100 text-gray-500 font-bold text-sm px-8 py-3.5 rounded-2xl w-full sm:w-auto justify-center cursor-not-allowed" aria-disabled="true">
-        Disponible muy pronto
-      </span>
-    </div>
-  </section>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <a id="res-ver-afines" href="{% url 'web:buscar' %}" class="flex-1 btn-gradient-primary py-3.5 rounded-full text-white font-semibold inline-flex items-center justify-center gap-2">
+          Ver carreras afines <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </a>
+        <button type="button" data-test-reiniciar class="flex-1 py-3.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer inline-flex items-center justify-center gap-2">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Repetir test
+        </button>
+      </div>
+    </section>
+  </div>
 </main>
+{{ datos_test|json_script:"datos-test" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/test.js' %}" defer></script>
 {% endblock %}

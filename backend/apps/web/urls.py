@@ -15,6 +15,30 @@ urlpatterns = [
         name="ficha_instituto",
     ),
     path("test-vocacional/", views.test_vocacional, name="test_vocacional"),
+    # Comunidad: consultas y reseñas (decisión 04)
+    path("comunidad/", views.comunidad, name="comunidad"),
+    path(
+        "comunidad/publicar/",
+        views.comunidad_publicar,
+        name="comunidad_publicar",
+    ),
+    path(
+        "comunidad/<int:pk>/votar/",
+        views.comunidad_votar,
+        name="comunidad_votar",
+    ),
+    path(
+        "comunidad/<int:pk>/responder/",
+        views.comunidad_responder,
+        name="comunidad_responder",
+    ),
+    path(
+        "comunidad/<int:pk>/denunciar/",
+        views.comunidad_denunciar,
+        name="comunidad_denunciar",
+    ),
+    # Panel de revisión del catálogo (solo equipo)
+    path("panel/", views.panel, name="panel"),
     path("terminos/", views.terminos, name="terminos"),
     path("privacidad/", views.privacidad, name="privacidad"),
     # Cuenta

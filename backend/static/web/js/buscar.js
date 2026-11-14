@@ -1,10 +1,12 @@
-// Buscador: modal de filtros en celular y orden automático.
+// Buscador: panel de filtros desplegable en celular, filtros que se
+// aplican al marcarlos (en escritorio) y orden automático.
 (function () {
   const form = document.getElementById("form-buscar");
   const sidebar = document.getElementById("sidebar-filtros");
   const btnAbrir = document.getElementById("btn-abrir-modal");
   const btnCerrar = document.getElementById("btn-cerrar-modal");
   const selectOrden = document.getElementById("ordenar-resultados");
+  const escritorio = () => window.matchMedia("(min-width: 1024px)").matches;
 
   function abrirModal() {
     sidebar.classList.remove("hidden");
@@ -13,11 +15,10 @@
   }
 
   function cerrarModal() {
-    if (window.innerWidth < 768) {
-      sidebar.classList.add("hidden");
-      sidebar.classList.remove("flex");
-      document.body.classList.remove("overflow-hidden");
-    }
+    if (escritorio()) return;
+    sidebar.classList.add("hidden");
+    sidebar.classList.remove("flex");
+    document.body.classList.remove("overflow-hidden");
   }
 
   if (btnAbrir) btnAbrir.addEventListener("click", abrirModal);
@@ -27,9 +28,20 @@
       if (e.target === sidebar) cerrarModal();
     });
   }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") cerrarModal();
+  });
+
+  if (!form) return;
+
+  // En escritorio, cada filtro aplica la búsqueda al marcarlo; en celular
+  // se elige todo y se toca "Aplicar filtros".
+  form.querySelectorAll("[data-autoenviar]").forEach((campo) => {
+    campo.addEventListener("change", () => {
+      if (escritorio()) form.submit();
+    });
+  });
 
   // Cambiar el orden vuelve a buscar sin tener que tocar "Aplicar".
-  if (selectOrden && form) {
-    selectOrden.addEventListener("change", () => form.submit());
-  }
+  if (selectOrden) selectOrden.addEventListener("change", () => form.submit());
 })();

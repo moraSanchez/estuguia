@@ -1,23 +1,31 @@
-{% with activo="text-blue-600 font-semibold" normal="hover:text-blue-600 transition" %}
-<nav class="bg-white border-b border-gray-200 sticky top-0 z-50">
-  <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+<div id="barra-superior" class="sticky top-0 z-40 barra-vidrio">
+  <nav class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3" aria-label="Navegación principal">
     {% include "web/parciales/logo.html" %}
-    <div class="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600">
-      <a href="{% url 'web:inicio' %}" class="{% if seccion == 'inicio' %}{{ activo }}{% else %}{{ normal }}{% endif %}">Inicio</a>
-      <a href="{% url 'web:buscar' %}" class="{% if seccion == 'buscar' or seccion == 'ficha_carrera' or seccion == 'ficha_instituto' %}{{ activo }}{% else %}{{ normal }}{% endif %}">Buscar carreras</a>
-      <a href="{% url 'web:test_vocacional' %}" class="{% if seccion == 'test_vocacional' %}{{ activo }}{% else %}{{ normal }}{% endif %}">Test vocacional</a>
-    </div>
-    <div class="flex items-center gap-4">
-      {% if user.is_authenticated %}
-        <a href="{% url 'web:perfil' %}" class="hidden sm:inline text-sm font-semibold {% if seccion == 'perfil' %}text-blue-600{% else %}text-gray-600 hover:text-blue-600{% endif %} transition">Mi perfil</a>
-        <form method="post" action="{% url 'web:salir' %}">
-          {% csrf_token %}
-          <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-600 text-sm font-semibold px-4 py-2 rounded-xl transition">Salir</button>
-        </form>
-      {% else %}
-        <a href="{% url 'web:ingresar' %}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition shadow-sm shadow-blue-200">Ingresar</a>
+
+    <div class="hidden md:flex items-center gap-1 p-1.5 rounded-full glass-nav shadow-sm">
+      <a href="{% url 'web:inicio' %}" class="nav-pestana{% if pestana == 'inicio' %} activa" aria-current="page{% endif %}">Inicio</a>
+      <a href="{% url 'web:buscar' %}" class="nav-pestana{% if pestana == 'buscar' %} activa" aria-current="page{% endif %}">Buscar carreras</a>
+      <a href="{% url 'web:test_vocacional' %}" class="nav-pestana{% if pestana == 'test' %} activa" aria-current="page{% endif %}">Test vocacional</a>
+      <a href="{% url 'web:comunidad' %}" class="nav-pestana{% if pestana == 'comunidad' %} activa" aria-current="page{% endif %}">Comunidad</a>
+      {% if user.is_staff %}
+        <a href="{% url 'web:panel' %}" class="nav-pestana{% if pestana == 'panel' %} activa" aria-current="page{% endif %}">Panel admin</a>
       {% endif %}
     </div>
-  </div>
-</nav>
-{% endwith %}
+
+    <div class="flex items-center gap-2">
+      {% if user.is_authenticated %}
+        <a href="{% url 'web:perfil' %}" class="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white text-slate-800 hover:text-brand-600 font-semibold text-sm shadow-sm border border-white/80 transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Mi perfil
+        </a>
+        <form method="post" action="{% url 'web:salir' %}">
+          {% csrf_token %}
+          <button type="submit" class="px-4 py-2.5 rounded-full text-slate-600 hover:text-slate-900 hover:bg-white/60 font-semibold text-sm transition cursor-pointer">Salir</button>
+        </form>
+      {% else %}
+        <a href="{% url 'web:ingresar' %}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white text-slate-800 hover:text-brand-600 font-semibold text-sm shadow-sm border border-white/80 hover:shadow transition">
+          <span class="w-2 h-2 rounded-full bg-brand-500"></span> Ingresar
+        </a>
+      {% endif %}
+    </div>
+  </nav>
+</div>
