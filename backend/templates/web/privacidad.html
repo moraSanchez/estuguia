@@ -1,0 +1,18 @@
+{% extends "web/parciales/pagina_legal.html" %}
+
+{% block titulo %}ESTUGUIA - Política de privacidad{% endblock %}
+
+{% block legal %}
+<h1 class="text-2xl font-black text-gray-900 tracking-tight">Política de privacidad</h1>
+
+<p>El tratamiento de tus datos personales se ajusta a la Ley 25.326 de Protección de los Datos Personales.</p>
+
+<h2 class="text-sm font-black uppercase text-blue-900">Qué datos guardamos</h2>
+<p>Tu nombre, email, zona y áreas de interés; tus carreras favoritas; los resultados de tu test vocacional; y las solicitudes de información que hagas.</p>
+
+<h2 class="text-sm font-black uppercase text-blue-900">Con quién los compartimos</h2>
+<p>Solo con los institutos a los que vos les pedís información, con tu consentimiento expreso, informado y revocable. Compartimos lo mínimo: nombre, medio de contacto y carrera de interés.</p>
+
+<h2 class="text-sm font-black uppercase text-blue-900">Tus derechos</h2>
+<p>Podés acceder a tus datos, rectificarlos, revocar consentimientos y eliminar tu cuenta. Para consultas, escribinos a <a href="mailto:{{ contacto_email }}" class="text-blue-600 font-semibold hover:underline">{{ contacto_email }}</a>.</p>
+{% endblock %}

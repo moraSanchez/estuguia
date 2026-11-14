@@ -1,0 +1,108 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block contenido %}
+<header class="max-w-7xl mx-auto px-6 pt-12 pb-16 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+  <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
+    <div class="inline-flex items-center gap-2 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold px-3 py-1 rounded-full">
+      ✨ Tu futuro terciario empieza acá
+    </div>
+    <h1 class="text-4xl md:text-5xl lg:text-6xl font-black text-gray-900 leading-tight">
+      Encontrá tu carrera ideal en <span class="text-blue-600">un solo lugar</span>.
+    </h1>
+    <p class="text-lg text-gray-600 max-w-2xl mx-auto lg:mx-0">
+      Descubrí institutos terciarios de CABA y GBA, compará carreras con información verificada y hacé un test vocacional con devolución personalizada.
+    </p>
+
+    <div class="relative max-w-xl mx-auto lg:mx-0">
+      <form method="get" action="{% url 'web:buscar' %}" id="search-box-home"
+            class="bg-white p-2 rounded-2xl shadow-xl shadow-gray-200/80 border border-gray-200 flex flex-col sm:flex-row gap-2"
+            data-api-carreras="{% url 'api:catalogo:carrera-list' %}"
+            data-url-buscar="{% url 'web:buscar' %}"
+            data-url-ficha="{% url 'web:ficha_carrera' 0 %}">
+        <div class="flex-1 flex items-center gap-2 px-3">
+          <span class="text-gray-400" aria-hidden="true">🔍</span>
+          <label for="home-search-input" class="sr-only">¿Qué carrera o instituto buscás?</label>
+          <input type="text" id="home-search-input" name="q"
+                 placeholder="¿Qué carrera o instituto buscás? Ej: Enfermería"
+                 class="w-full text-sm outline-none bg-transparent text-gray-800 placeholder-gray-400 py-2"
+                 autocomplete="off">
+        </div>
+        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-6 py-3 rounded-xl transition whitespace-nowrap text-center">
+          Buscar carreras
+        </button>
+      </form>
+
+      <!-- Sugerencias (las completa static/web/js/inicio.js con la API) -->
+      <div id="home-search-dropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white border border-gray-200 rounded-2xl shadow-xl z-50 overflow-hidden text-left"></div>
+    </div>
+  </div>
+
+  <div class="lg:col-span-5 justify-center hidden lg:flex" aria-hidden="true">
+    <div class="w-72 h-[550px] bg-white rounded-[40px] shadow-2xl border-[10px] border-gray-900 overflow-hidden relative flex flex-col">
+      <div class="absolute top-0 inset-x-0 h-4 bg-gray-900 rounded-b-xl mx-auto w-28 z-20"></div>
+      <div class="bg-blue-600 pt-6 pb-4 px-4 text-white text-center font-bold text-sm shadow-sm">EstuGuia</div>
+      <div class="p-4 flex-1 bg-gray-50 space-y-4 overflow-y-auto text-xs">
+        <div class="bg-white p-2.5 rounded-xl border border-gray-200 text-gray-400">🔍 Buscar carrera...</div>
+        <div class="bg-white p-3 rounded-xl border border-gray-200 shadow-sm space-y-2">
+          <span class="bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded text-[9px]">Estatal</span>
+          <h4 class="font-bold text-gray-800">Enfermería Profesional</h4>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-gray-200 shadow-sm space-y-2">
+          <span class="bg-blue-50 text-blue-700 font-bold px-1.5 py-0.5 rounded text-[9px]">Privada</span>
+          <h4 class="font-bold text-gray-800">Analista de Sistemas</h4>
+        </div>
+      </div>
+      <div class="bg-white border-t border-gray-200 h-12 flex justify-around items-center text-[10px] text-gray-400 font-medium">
+        <span>Inicio</span><span class="text-blue-600 font-bold">Buscar</span><span>Perfil</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="bg-white border-t border-gray-200 py-16">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center max-w-xl mx-auto mb-12 space-y-2">
+      <h2 class="text-3xl font-extrabold text-gray-900 tracking-tight">Todo lo que necesitás para elegir tu carrera</h2>
+      <p class="text-gray-500 text-sm">Información verificada por el equipo de ESTUGUIA.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div class="p-6 rounded-2xl border border-gray-200 bg-gray-50/50 space-y-3">
+        <div class="text-2xl">🔎</div>
+        <h3 class="text-lg font-bold text-gray-800">Búsqueda avanzada</h3>
+        <p class="text-sm text-gray-600 leading-relaxed">Filtros por zona, modalidad, turno, duración, tipo de gestión y área de estudio, sin necesidad de registrarte.</p>
+      </div>
+      <div class="p-6 rounded-2xl border border-gray-200 bg-gray-50/50 space-y-3">
+        <div class="text-2xl">✅</div>
+        <h3 class="text-lg font-bold text-gray-800">Fichas verificadas</h3>
+        <p class="text-sm text-gray-600 leading-relaxed">Sedes, título, duración, requisitos y fechas de inscripción, con la fuente de cada dato y la fecha de su última verificación.</p>
+      </div>
+      <div class="p-6 rounded-2xl border border-gray-200 bg-gray-50/50 space-y-3">
+        <div class="text-2xl">📝</div>
+        <h3 class="text-lg font-bold text-gray-800">Test vocacional con IA</h3>
+        <p class="text-sm text-gray-600 leading-relaxed">Cuestionario basado en el modelo RIASEC con una devolución personalizada y carreras afines disponibles en tu zona.</p>
+      </div>
+      <div class="p-6 rounded-2xl border border-gray-200 bg-gray-50/50 space-y-3">
+        <div class="text-2xl">❤️</div>
+        <h3 class="text-lg font-bold text-gray-800">Favoritos</h3>
+        <p class="text-sm text-gray-600 leading-relaxed">Guardá las carreras que te interesan para compararlas y volver a verlas cuando quieras.</p>
+      </div>
+      <div class="p-6 rounded-2xl border border-gray-200 bg-gray-50/50 space-y-3">
+        <div class="text-2xl">✉️</div>
+        <h3 class="text-lg font-bold text-gray-800">Pedí información</h3>
+        <p class="text-sm text-gray-600 leading-relaxed">Contactá a los institutos con tu consentimiento expreso. Vos decidís quién recibe tus datos.</p>
+      </div>
+      <div class="p-6 rounded-2xl border border-gray-200 bg-gray-50/50 space-y-3">
+        <div class="text-2xl">📈</div>
+        <h3 class="text-lg font-bold text-gray-800">Tendencias</h3>
+        <p class="text-sm text-gray-600 leading-relaxed">Descubrí las carreras más guardadas y las tendencias de tu zona.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/inicio.js' %}" defer></script>
+{% endblock %}

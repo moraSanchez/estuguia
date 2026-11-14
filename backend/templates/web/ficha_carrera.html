@@ -1,0 +1,124 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block titulo %}{{ carrera.nombre }} — {{ carrera.instituto.nombre }} | ESTUGUIA{% endblock %}
+{% block descripcion %}{{ carrera.nombre }} ({{ carrera.titulo }}) en {{ carrera.instituto.nombre }}: sedes, modalidad, turnos, requisitos y fechas de inscripción.{% endblock %}
+
+{% block contenido %}
+<main class="flex-1 max-w-5xl w-full mx-auto p-4 md:p-8 space-y-6">
+
+  <!-- Encabezado -->
+  <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div class="flex items-center gap-4">
+      {% include "web/parciales/iniciales.html" with nombre=carrera.instituto.nombre %}
+      <div>
+        <span class="bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md">{{ carrera.instituto.get_gestion_display }} · {{ carrera.area.nombre }}</span>
+        <h1 class="text-xl md:text-2xl font-black text-gray-900 tracking-tight mt-1">{{ carrera.nombre }}</h1>
+        <p class="text-xs text-gray-500 font-semibold">
+          <a href="{% url 'web:ficha_instituto' carrera.instituto.pk %}" class="hover:text-blue-600 transition">{{ carrera.instituto.nombre }}</a>
+        </p>
+        <p class="text-xs text-gray-400 font-medium mt-0.5">Título: {{ carrera.titulo }} · {{ carrera.duracion_anios|floatformat:"-1" }} años</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+      <button type="button" id="btn-share" data-url="{{ request.build_absolute_uri }}" class="p-2 px-3 bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-200 rounded-xl text-xs font-bold text-gray-600 hover:text-blue-600 transition flex items-center justify-center gap-1.5" title="Copiar link">
+        🔗 <span>Compartir</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="toast-notification" class="hidden p-3 text-xs font-semibold rounded-xl items-center gap-2 transition shadow-md bg-emerald-50 border border-emerald-200 text-emerald-700" role="status"></div>
+
+  {% if carrera.pendiente_de_actualizacion %}
+    <div class="p-3 text-xs font-semibold rounded-xl flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-800">
+      ⏳ Información pendiente de actualización. Confirmá los datos con el instituto.
+    </div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="md:col-span-2 space-y-6">
+
+      <!-- Modalidad y turnos por sede -->
+      <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50">
+        <h2 class="text-sm font-black tracking-tight uppercase mb-4 text-blue-900">Sedes, modalidad y turnos</h2>
+        <div class="space-y-3">
+          {% for oferta in carrera.ofertas.all %}
+            <div class="p-3 bg-gray-50 rounded-2xl border border-gray-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <p class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Sede</p>
+                <p class="text-sm font-bold text-gray-700 mt-0.5">{{ oferta.sede.direccion }}</p>
+                <p class="text-[11px] text-gray-400 font-medium">{{ oferta.sede.localidad.nombre }}, {{ oferta.sede.localidad.partido }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Cursada</p>
+                <p class="text-sm font-bold text-gray-700 mt-0.5">{{ oferta.get_modalidad_display }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Turnos disponibles</p>
+                <p class="text-sm font-bold text-gray-700 mt-0.5 capitalize">{{ oferta.turnos|default:"A confirmar" }}</p>
+              </div>
+            </div>
+          {% empty %}
+            <p class="text-xs text-gray-400">Todavía no hay sedes cargadas para esta carrera.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Fechas de inscripción -->
+      <div class="bg-amber-50/60 rounded-3xl p-6 border border-amber-200/70">
+        <div class="flex items-center gap-2 text-amber-800 mb-3">
+          <span class="text-lg" aria-hidden="true">📢</span>
+          <h2 class="text-sm font-black tracking-tight uppercase">Fechas de inscripción</h2>
+        </div>
+        {% now "Y-m-d" as hoy %}
+        <ul class="space-y-2">
+          {% for periodo in carrera.periodos_inscripcion.all %}
+            <li class="text-xs text-amber-900 font-medium leading-relaxed flex flex-wrap items-center gap-2">
+              <strong>Ciclo {{ periodo.ciclo_lectivo }}:</strong>
+              del {{ periodo.fecha_inicio|date:"j \d\e F" }} al {{ periodo.fecha_fin|date:"j \d\e F \d\e Y" }}
+              {% if periodo.fecha_inicio|date:"Y-m-d" <= hoy and hoy <= periodo.fecha_fin|date:"Y-m-d" %}
+                <span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold uppercase px-2 py-0.5 rounded-md">Abierta</span>
+              {% elif hoy < periodo.fecha_inicio|date:"Y-m-d" %}
+                <span class="bg-white text-amber-700 border border-amber-200 text-[10px] font-bold uppercase px-2 py-0.5 rounded-md">Próximamente</span>
+              {% endif %}
+              <span class="text-[10px] text-amber-700/80">Fuente: {{ periodo.fuente.get_tipo_display }}</span>
+            </li>
+          {% empty %}
+            <li class="text-xs text-amber-900 font-medium">Todavía no hay fechas confirmadas. Consultá con el instituto.</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <!-- Requisitos -->
+      <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50">
+        <h2 class="text-sm font-black tracking-tight uppercase mb-4 text-blue-900">Requisitos de ingreso</h2>
+        <p class="text-xs text-gray-600 font-medium leading-relaxed whitespace-pre-line">{{ carrera.requisitos|default:"Consultá los requisitos con el instituto." }}</p>
+      </div>
+    </div>
+
+    <div class="space-y-6">
+      {% include "web/parciales/contacto_instituto.html" with instituto=carrera.instituto %}
+
+      <!-- Fuente y verificación (RF05) -->
+      <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50 space-y-3">
+        <h3 class="text-xs font-black text-gray-400 uppercase tracking-wider">Fuente del dato</h3>
+        <p class="text-xs text-gray-600 font-medium">{{ carrera.fuente.get_tipo_display }}</p>
+        {% if carrera.fuente.url_o_documento|slice:":4" == "http" %}
+          <a href="{{ carrera.fuente.url_o_documento }}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-blue-600 font-bold hover:underline break-all">{{ carrera.fuente.url_o_documento }}</a>
+        {% else %}
+          <p class="text-[11px] text-gray-400 break-all">{{ carrera.fuente.url_o_documento }}</p>
+        {% endif %}
+        <p class="text-[11px] text-gray-400">Obtenido el {{ carrera.fuente.fecha_obtencion|date:"j/n/Y" }}</p>
+        <p class="text-[11px] font-semibold {% if carrera.pendiente_de_actualizacion %}text-amber-700{% else %}text-emerald-700{% endif %}">
+          {% if carrera.verificado_en %}Última verificación: {{ carrera.verificado_en|date:"j/n/Y" }}{% else %}Sin verificar todavía{% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/ficha.js' %}" defer></script>
+{% endblock %}

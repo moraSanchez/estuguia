@@ -1,0 +1,28 @@
+/* ==========================================
+   ESTILOS CENTRALIZADOS - ESTUGUIA
+   Entrada de Tailwind: se compila a static/dist/estuguia.css
+   ========================================== */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Reglas por defecto: pensadas para celular / pantallas chicas */
+.menu-movil {
+  display: flex;
+}
+
+/* Esconder las barras de scroll en los filtros horizontales */
+.de-deslizamiento {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.de-deslizamiento::-webkit-scrollbar {
+  display: none;
+}
+
+/* Desaparece la botonera mobile en tablet o PC */
+@media (min-width: 768px) {
+  .menu-movil {
+    display: none !important;
+  }
+}

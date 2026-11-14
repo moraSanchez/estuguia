@@ -1,0 +1,8 @@
+{# Campo de formulario con el estilo del maquetado. Recibe "campo". #}
+<div>
+  <label for="{{ campo.id_for_label }}" class="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">{{ campo.label }}</label>
+  {{ campo }}
+  {% for error in campo.errors %}
+    <p class="text-[11px] text-red-500 font-semibold mt-1">⚠️ {{ error }}</p>
+  {% endfor %}
+</div>

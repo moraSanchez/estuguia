@@ -1,0 +1,24 @@
+{# Canales oficiales de contacto del instituto (RF11). Recibe "instituto". #}
+<div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50 space-y-4">
+  <h2 class="text-sm font-black tracking-tight uppercase text-blue-900">Contacto del instituto</h2>
+  {% if instituto.convenio_activo %}
+    <p class="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 font-semibold">🤝 Instituto con convenio: pronto vas a poder pedir información desde acá.</p>
+  {% endif %}
+  <ul class="space-y-2 text-xs font-medium text-gray-600">
+    {% if instituto.sitio_web %}
+      <li><a href="{{ instituto.sitio_web }}" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-bold hover:underline break-all">🌐 Sitio web oficial</a></li>
+    {% endif %}
+    {% if instituto.email_contacto %}
+      <li><a href="mailto:{{ instituto.email_contacto }}" class="text-blue-600 font-bold hover:underline break-all">✉️ {{ instituto.email_contacto }}</a></li>
+    {% endif %}
+    {% if instituto.telefono %}
+      <li>📞 {{ instituto.telefono }}</li>
+    {% endif %}
+    {% for red, url in instituto.redes_sociales.items %}
+      <li><a href="{{ url }}" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-bold hover:underline capitalize">🔗 {{ red }}</a></li>
+    {% endfor %}
+    {% if not instituto.sitio_web and not instituto.email_contacto and not instituto.telefono and not instituto.redes_sociales %}
+      <li class="text-gray-400">Todavía no tenemos canales de contacto verificados.</li>
+    {% endif %}
+  </ul>
+</div>

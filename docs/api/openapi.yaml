@@ -260,6 +260,21 @@ paths:
           minimum: 1
         description: ID del área de estudio.
       - in: query
+        name: duracion
+        schema:
+          type: array
+          items:
+            enum:
+            - hasta_2
+            - 2_a_3
+            - mas_de_3
+            type: string
+            description: |-
+              * `hasta_2` - hasta_2
+              * `2_a_3` - 2_a_3
+              * `mas_de_3` - mas_de_3
+        description: 'Uno o más rangos de duración: hasta_2, 2_a_3, mas_de_3.'
+      - in: query
         name: duracion_max
         schema:
           type: string
@@ -269,14 +284,16 @@ paths:
       - in: query
         name: gestion
         schema:
-          enum:
-          - privada
-          - estatal
-          type: string
-          minLength: 1
-        description: |-
-          * `privada` - Privada
-          * `estatal` - Estatal
+          type: array
+          items:
+            enum:
+            - privada
+            - estatal
+            type: string
+            description: |-
+              * `privada` - Privada
+              * `estatal` - Estatal
+        description: Uno o más tipos de gestión.
       - in: query
         name: instituto
         schema:
@@ -292,16 +309,18 @@ paths:
       - in: query
         name: modalidad
         schema:
-          enum:
-          - presencial
-          - semipresencial
-          - a_distancia
-          type: string
-          minLength: 1
-        description: |-
-          * `presencial` - Presencial
-          * `semipresencial` - Semipresencial
-          * `a_distancia` - A distancia
+          type: array
+          items:
+            enum:
+            - presencial
+            - semipresencial
+            - a_distancia
+            type: string
+            description: |-
+              * `presencial` - Presencial
+              * `semipresencial` - Semipresencial
+              * `a_distancia` - A distancia
+        description: Una o más modalidades.
       - in: query
         name: orden
         schema:
@@ -338,6 +357,14 @@ paths:
           minLength: 1
         description: 'Ej.: CABA, Morón.'
       - in: query
+        name: provincia
+        schema:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+        description: 'Una o más provincias. Ej.: CABA, Buenos Aires.'
+      - in: query
         name: q
         schema:
           type: string
@@ -348,10 +375,11 @@ paths:
       - in: query
         name: turno
         schema:
-          type: string
-          maxLength: 30
-          minLength: 1
-        description: 'Ej.: mañana, tarde, noche.'
+          type: array
+          items:
+            type: string
+            maxLength: 30
+        description: 'Uno o más turnos. Ej.: mañana, tarde, noche.'
       tags:
       - Catálogo
       security:

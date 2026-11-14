@@ -1,0 +1,13 @@
+{% if messages %}
+<div class="max-w-5xl w-full mx-auto px-4 md:px-8 pt-4 space-y-2" role="status">
+  {% for mensaje in messages %}
+    <div class="p-3 text-xs font-semibold rounded-xl flex items-center gap-2 border
+      {% if mensaje.tags == 'error' %}bg-red-50 border-red-200 text-red-600
+      {% elif mensaje.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-700
+      {% else %}bg-blue-50 border-blue-200 text-blue-700{% endif %}">
+      <span>{% if mensaje.tags == 'error' %}⚠️{% elif mensaje.tags == 'success' %}✨{% else %}ℹ️{% endif %}</span>
+      <span>{{ mensaje }}</span>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}

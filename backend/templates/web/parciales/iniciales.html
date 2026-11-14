@@ -1,0 +1,1 @@
+{# Logo con iniciales del instituto (como el maquetado). Recibe "nombre". #}<div class="w-16 h-16 bg-blue-50 rounded-2xl border border-blue-100 flex items-center justify-center text-sm font-black text-blue-600 shrink-0" aria-hidden="true">{{ nombre|slice:":1"|upper }}{% for palabra in nombre.split|slice:"1:3" %}{{ palabra|slice:":1"|upper }}{% endfor %}</div>

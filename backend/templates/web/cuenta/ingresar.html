@@ -1,0 +1,83 @@
+{% extends "web/cuenta/base_tarjeta.html" %}
+{% load static %}
+
+{% block titulo %}ESTUGUIA - {% if modo == "registro" %}Registrarse{% else %}Iniciar sesión{% endif %}{% endblock %}
+
+{% block head %}
+  {% if modo == "login" and google_client_id %}
+    <script src="https://accounts.google.com/gsi/client" async></script>
+  {% endif %}
+{% endblock %}
+
+{% block tarjeta %}
+  <div class="mb-6">
+    {% if modo == "registro" %}
+      <h1 class="text-2xl font-black text-gray-900 tracking-tight">Creá tu cuenta</h1>
+      <p class="text-xs text-gray-400 font-medium mt-1">Registrate para hacer el test vocacional y guardar tus carreras favoritas.</p>
+    {% else %}
+      <h1 class="text-2xl font-black text-gray-900 tracking-tight">Bienvenido/a de nuevo</h1>
+      <p class="text-xs text-gray-400 font-medium mt-1">Ingresá a tu cuenta de ESTUGUIA</p>
+    {% endif %}
+  </div>
+
+  <div class="flex border-b border-gray-200 mb-6 text-sm font-bold">
+    <a href="{% url 'web:ingresar' %}" class="pb-3 mr-6 border-b-2 transition-all duration-200 {% if modo == 'login' %}text-blue-600 border-blue-600{% else %}text-gray-400 border-transparent hover:text-gray-600{% endif %}">Iniciar sesión</a>
+    <a href="{% url 'web:registrarse' %}" class="pb-3 border-b-2 transition-all duration-200 {% if modo == 'registro' %}text-blue-600 border-blue-600{% else %}text-gray-400 border-transparent hover:text-gray-600{% endif %}">Registrarse</a>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div class="mb-4 p-3 text-xs font-semibold rounded-xl flex items-center gap-2 bg-red-50 border border-red-200 text-red-600" role="alert">
+      <span>⚠️</span> <span>{{ form.non_field_errors|join:" " }}</span>
+    </div>
+  {% endif %}
+
+  <form method="post" class="space-y-4" novalidate>
+    {% csrf_token %}
+    {% if modo == "registro" %}
+      <div class="flex flex-col sm:flex-row gap-4">
+        <div class="flex-1">{% include "web/parciales/campo.html" with campo=form.nombre %}</div>
+        <div class="flex-1">{% include "web/parciales/campo.html" with campo=form.apellido %}</div>
+      </div>
+      {% include "web/parciales/campo.html" with campo=form.email %}
+      {% include "web/parciales/campo_contrasena.html" with campo=form.password %}
+      <div class="flex flex-col gap-2 pt-1">
+        {% include "web/parciales/casilla.html" with campo=form.declara_mayor_18 %}
+        {% include "web/parciales/casilla.html" with campo=form.acepta_terminos %}
+      </div>
+    {% else %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {% include "web/parciales/campo.html" with campo=form.email %}
+      {% include "web/parciales/campo_contrasena.html" with campo=form.password olvido=True %}
+      <div class="flex flex-col gap-2 pt-1">
+        {% include "web/parciales/casilla.html" with campo=form.recordar %}
+      </div>
+    {% endif %}
+
+    <div class="pt-2">
+      <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md text-center block">
+        {% if modo == "registro" %}Registrarme y comenzar{% else %}Ingresar{% endif %}
+      </button>
+    </div>
+  </form>
+
+  {% if modo == "login" and google_client_id %}
+    <div class="relative py-4 flex items-center justify-center text-[11px] uppercase font-bold text-gray-400">
+      <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-200"></div></div>
+      <span class="relative bg-white px-3">o continuá con</span>
+    </div>
+    {# Google Identity Services: envía el ID token por POST a login_uri. #}
+    <div id="g_id_onload"
+         data-client_id="{{ google_client_id }}"
+         data-login_uri="{{ request.scheme }}://{{ request.get_host }}{% url 'web:ingresar_google' %}"
+         data-ux_mode="redirect"
+         data-auto_prompt="false"
+         data-locale="es-419"></div>
+    <div class="flex justify-center">
+      <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large" data-text="continue_with" data-shape="pill" data-logo_alignment="center" data-width="320"></div>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/cuenta.js' %}" defer></script>
+{% endblock %}

@@ -18,8 +18,23 @@ ORDEN_CARRERAS = {
 }
 
 
+# Rangos de duración del buscador web (en años).
+RANGOS_DURACION = {
+    "hasta_2": ("Hasta 2 años", None, 2),
+    "2_a_3": ("Más de 2 y hasta 3 años", 2, 3),
+    "mas_de_3": ("Más de 3 años", 3, None),
+}
+
+
 def _palabras(texto):
     return [p for p in texto.split() if p][:5]
+
+
+def _lista(child, ayuda):
+    """Filtro que acepta varios valores: ?modalidad=a&modalidad=b."""
+    return serializers.ListField(
+        child=child, required=False, allow_empty=True, help_text=ayuda
+    )
 
 
 class CarreraFiltroSerializer(serializers.Serializer):
@@ -37,22 +52,31 @@ class CarreraFiltroSerializer(serializers.Serializer):
     instituto = serializers.IntegerField(
         required=False, min_value=1, help_text="ID del instituto."
     )
-    gestion = serializers.ChoiceField(
-        choices=Instituto.Gestion.choices, required=False
+    gestion = _lista(
+        serializers.ChoiceField(choices=Instituto.Gestion.choices),
+        "Uno o más tipos de gestión.",
     )
-    modalidad = serializers.ChoiceField(
-        choices=OfertaSede.Modalidad.choices, required=False
+    modalidad = _lista(
+        serializers.ChoiceField(choices=OfertaSede.Modalidad.choices),
+        "Una o más modalidades.",
     )
-    turno = serializers.CharField(
-        required=False,
-        max_length=30,
-        help_text="Ej.: mañana, tarde, noche.",
+    turno = _lista(
+        serializers.CharField(max_length=30),
+        "Uno o más turnos. Ej.: mañana, tarde, noche.",
     )
     localidad = serializers.IntegerField(
         required=False, min_value=1, help_text="ID de la localidad."
     )
     partido = serializers.CharField(
         required=False, max_length=120, help_text="Ej.: CABA, Morón."
+    )
+    provincia = _lista(
+        serializers.CharField(max_length=120),
+        "Una o más provincias. Ej.: CABA, Buenos Aires.",
+    )
+    duracion = _lista(
+        serializers.ChoiceField(choices=list(RANGOS_DURACION)),
+        "Uno o más rangos de duración: hasta_2, 2_a_3, mas_de_3.",
     )
     duracion_max = serializers.DecimalField(
         required=False,
@@ -84,23 +108,43 @@ def filtrar_carreras(queryset, filtros):
         queryset = queryset.filter(area_id=filtros["area"])
     if "instituto" in filtros:
         queryset = queryset.filter(instituto_id=filtros["instituto"])
-    if "gestion" in filtros:
-        queryset = queryset.filter(instituto__gestion=filtros["gestion"])
+    if filtros.get("gestion"):
+        queryset = queryset.filter(instituto__gestion__in=filtros["gestion"])
     if "duracion_max" in filtros:
         queryset = queryset.filter(duracion_anios__lte=filtros["duracion_max"])
+    if filtros.get("duracion"):
+        rangos = Q()
+        for clave in filtros["duracion"]:
+            _, desde, hasta = RANGOS_DURACION[clave]
+            rango = Q()
+            if desde is not None:
+                rango &= Q(duracion_anios__gt=desde)
+            if hasta is not None:
+                rango &= Q(duracion_anios__lte=hasta)
+            rangos |= rango
+        queryset = queryset.filter(rangos)
 
     # Modalidad, turno y zona se evalúan sobre la MISMA oferta: "presencial
     # en Palermo" no incluye una carrera presencial en Morón y a distancia
     # en Palermo.
+    # Dentro de un mismo filtro los valores se combinan con "o".
     oferta = Q()
-    if "modalidad" in filtros:
-        oferta &= Q(modalidad=filtros["modalidad"])
-    if "turno" in filtros:
-        oferta &= Q(turnos__icontains=filtros["turno"])
+    if filtros.get("modalidad"):
+        oferta &= Q(modalidad__in=filtros["modalidad"])
+    if filtros.get("turno"):
+        turnos = Q()
+        for turno in filtros["turno"]:
+            turnos |= Q(turnos__icontains=turno)
+        oferta &= turnos
     if "localidad" in filtros:
         oferta &= Q(sede__localidad_id=filtros["localidad"])
     if "partido" in filtros:
         oferta &= Q(sede__localidad__partido__iexact=filtros["partido"])
+    if filtros.get("provincia"):
+        provincias = Q()
+        for provincia in filtros["provincia"]:
+            provincias |= Q(sede__localidad__provincia__iexact=provincia)
+        oferta &= provincias
     if oferta:
         queryset = queryset.filter(
             id__in=OfertaSede.objects.filter(oferta).values("carrera_id")

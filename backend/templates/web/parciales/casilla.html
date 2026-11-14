@@ -1,0 +1,12 @@
+{# Casilla de verificación con el estilo del maquetado. Recibe "campo". #}
+<div>
+  <label class="flex items-center cursor-pointer select-none">
+    {{ campo }}
+    <span class="ml-2 text-xs font-semibold text-gray-500 hover:text-gray-700 transition">
+      {% if campo.name == "acepta_terminos" %}Acepto los <a href="{% url 'web:terminos' %}" target="_blank" class="text-blue-600 hover:underline">Términos y Condiciones</a> y la <a href="{% url 'web:privacidad' %}" target="_blank" class="text-blue-600 hover:underline">Política de privacidad</a>{% else %}{{ campo.label }}{% endif %}
+    </span>
+  </label>
+  {% for error in campo.errors %}
+    <p class="text-[11px] text-red-500 font-semibold mt-1">⚠️ {{ error }}</p>
+  {% endfor %}
+</div>

@@ -1,0 +1,27 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block titulo %}ESTUGUIA - Orientación y carreras terciarias{% endblock %}</title>
+  <meta name="description" content="{% block descripcion %}Buscá institutos terciarios y carreras en CABA y GBA, con datos verificados y orientación vocacional.{% endblock %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'dist/estuguia.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="bg-gray-50 min-h-screen font-sans antialiased text-gray-900 flex flex-col justify-between {% block body_clases %}{% endblock %}">
+
+  {% include "web/parciales/nav.html" %}
+
+  {% block mensajes %}{% include "web/parciales/mensajes.html" %}{% endblock %}
+
+  {% block contenido %}{% endblock %}
+
+  {% include "web/parciales/footer.html" %}
+  {% include "web/parciales/menu_movil.html" %}
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

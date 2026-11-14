@@ -1,0 +1,2361 @@
+<!DOCTYPE html>
+<html lang="es-AR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EstuGuia — Tu carrera terciaria ideal en un solo lugar</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#1e3a8a',
+            },
+            indigoSoft: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+            }
+          },
+          animation: {
+            'float-slow': 'float 7s ease-in-out infinite',
+            'float-medium': 'float 5.5s ease-in-out infinite',
+            'float-reverse': 'floatReverse 6.5s ease-in-out infinite',
+            'pulse-soft': 'pulseSoft 8s ease-in-out infinite',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0px) rotate(var(--tw-rotate, 0deg))' },
+              '50%': { transform: 'translateY(-10px) rotate(var(--tw-rotate, 0deg))' },
+            },
+            floatReverse: {
+              '0%, 100%': { transform: 'translateY(0px) rotate(var(--tw-rotate, 0deg))' },
+              '50%': { transform: 'translateY(9px) rotate(var(--tw-rotate, 0deg))' },
+            },
+            pulseSoft: {
+              '0%, 100%': { opacity: '0.65', transform: 'scale(1)' },
+              '50%': { opacity: '0.9', transform: 'scale(1.04)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Fondo atmosférico inspirado en la referencia */
+    .hero-sky-bg {
+      background: 
+        radial-gradient(circle at 18% 15%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 42%),
+        radial-gradient(circle at 82% 20%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0) 45%),
+        radial-gradient(circle at 50% 0%, #60a5fa 0%, #93c5fd 32%, #dbeafe 68%, #ffffff 100%);
+    }
+
+    /* Nubes suaves difuminadas */
+    .cloud-puff {
+      background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.5) 55%, rgba(255,255,255,0) 75%);
+      filter: blur(18px);
+    }
+
+    /* Glassmorphism refinado */
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+    }
+
+    .career-pill {
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 12px 30px -8px rgba(37, 99, 235, 0.16), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .career-pill:hover {
+      transform: translateY(-4px) scale(1.04) !important;
+      box-shadow: 0 18px 36px -8px rgba(37, 99, 235, 0.28);
+      border-color: #bfdbfe;
+    }
+
+    .btn-gradient-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.45);
+      transition: all 0.25s ease;
+    }
+
+    .btn-gradient-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 28px -6px rgba(37, 99, 235, 0.58);
+      filter: brightness(1.05);
+    }
+
+    /* Ocultar scrollbar en tabs horizontales */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Transiciones sutiles de aparición al hacer scroll (Scroll Reveal) */
+    .reveal-on-scroll {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      transition-delay: var(--reveal-delay, 0ms);
+      will-change: opacity, transform;
+    }
+
+    .reveal-on-scroll.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ---- Pestañas (navegación compartida) ---- */
+    .barra-vidrio {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+    }
+    .nav-pestana {
+      padding: 0.375rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #334155;
+      transition: all 0.2s ease;
+    }
+    .nav-pestana:hover { color: #0f172a; background: rgba(255, 255, 255, 0.55); }
+    .nav-pestana.activa {
+      background: #fff;
+      color: #0f172a;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    .nav-movil {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.15rem;
+      padding: 0.55rem 0 0.65rem;
+      color: #64748b;
+    }
+    .nav-movil.activa { color: #2563eb; }
+    [data-vista] { animation: aparecer 0.35s ease-out; }
+    @keyframes aparecer {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    /* ---- Controles de filtros ---- */
+    .filtro-check {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.45rem 0.6rem;
+      border-radius: 0.75rem;
+      font-size: 0.875rem;
+      color: #334155;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .filtro-check:hover { background: #f8fafc; }
+    .filtro-check input { accent-color: #4f46e5; width: 1rem; height: 1rem; }
+    .chip {
+      padding: 0.45rem 0.95rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      color: #475569;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .chip:hover { border-color: #bfdbfe; color: #1d4ed8; }
+    .chip.activo {
+      background: #eef2ff;
+      border-color: #e0e7ff;
+      color: #4f46e5;
+    }
+
+    /* ---- Test vocacional: escala 1 a 5 ---- */
+    .opcion-escala {
+      flex: 1;
+      padding: 0.85rem 0.25rem;
+      border-radius: 1rem;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .opcion-escala:hover { border-color: #3b82f6; background: rgba(239, 246, 255, 0.5); }
+    .opcion-escala.elegida {
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.45);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      [data-vista] { animation: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal-on-scroll {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-white text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-900">
+
+  <!-- ===================================================================== -->
+  <!-- BARRA DE NAVEGACIÓN COMPARTIDA (todas las pestañas)                   -->
+  <!-- ===================================================================== -->
+  <div id="barra-superior" class="sticky top-0 z-40 barra-vidrio">
+    <nav class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between" aria-label="Navegación principal">
+      <!-- Logo -->
+      <a href="#inicio" class="flex items-center gap-2.5 group">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white font-display font-extrabold text-base flex items-center justify-center shadow-md shadow-brand-600/25 group-hover:scale-105 transition-transform">
+          EG
+        </div>
+        <span class="font-display font-bold text-xl tracking-tight text-slate-900">
+          Estu<span class="text-brand-600">Guia</span>
+        </span>
+      </a>
+
+      <!-- Navegación Central tipo Píldora -->
+      <div class="hidden md:flex items-center gap-1 p-1.5 rounded-full glass-nav shadow-sm">
+        <a href="#inicio" data-nav="inicio" class="nav-pestana">Inicio</a>
+        <a href="#explorador" data-nav="explorador" class="nav-pestana">Buscar carreras</a>
+        <a href="#test" data-nav="test" class="nav-pestana">Test vocacional</a>
+        <a href="#comunidad" data-nav="comunidad" class="nav-pestana">Comunidad</a>
+        <a href="#admin" data-nav="admin" class="nav-pestana">Panel admin</a>
+      </div>
+
+      <!-- CTA Derecha -->
+      <div class="flex items-center gap-2">
+        <button onclick="openAuthModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white text-slate-800 hover:text-brand-600 font-semibold text-sm shadow-sm border border-white/80 hover:shadow transition cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+          Ingresar
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Barra de pestañas inferior en celular -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 barra-vidrio border-t border-white/70" aria-label="Pestañas">
+    <div class="grid grid-cols-5 text-[11px] font-semibold">
+      <a href="#inicio" data-nav="inicio" class="nav-movil"><i data-lucide="home" class="w-5 h-5"></i>Inicio</a>
+      <a href="#explorador" data-nav="explorador" class="nav-movil"><i data-lucide="search" class="w-5 h-5"></i>Buscar</a>
+      <a href="#test" data-nav="test" class="nav-movil"><i data-lucide="compass" class="w-5 h-5"></i>Test</a>
+      <a href="#comunidad" data-nav="comunidad" class="nav-movil"><i data-lucide="messages-square" class="w-5 h-5"></i>Comunidad</a>
+      <a href="#admin" data-nav="admin" class="nav-movil"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Admin</a>
+    </div>
+  </nav>
+
+  <main>
+  <!-- ===================================================================== -->
+  <!-- PESTAÑA: INICIO                                                       -->
+  <!-- ===================================================================== -->
+  <div id="inicio" data-vista="inicio">
+
+  <!-- ===================================================================== -->
+  <!-- SECCIÓN 1: HERO ATMOSFÉRICO + BURBUJAS FLOTANTES DE CARRERAS          -->
+  <!-- ===================================================================== -->
+  <header class="relative hero-sky-bg -mt-16 pt-16 pb-20 md:pb-28 overflow-hidden">
+
+    <!-- Formas decorativas de nubes suaves -->
+    <div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden">
+      <div class="cloud-puff animate-pulse-soft absolute -top-10 -left-16 w-80 h-56 md:w-[32rem] md:h-80 rounded-full"></div>
+      <div class="cloud-puff animate-pulse-soft absolute top-6 -right-12 w-72 h-52 md:w-[30rem] md:h-72 rounded-full" style="animation-delay: 2s;"></div>
+      <div class="cloud-puff absolute bottom-6 left-1/4 w-96 h-40 rounded-full opacity-80"></div>
+    </div>
+
+    <!-- Contenedor Central del Hero -->
+    <div class="relative z-20 max-w-5xl mx-auto px-4 sm:px-6 pt-12 md:pt-16 text-center">
+      
+      <!-- Ícono / Emblema Superior Minimalista (como en la referencia) -->
+      <div class="inline-flex items-center justify-center mb-6">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white text-brand-700 text-xs sm:text-sm font-semibold shadow-sm">
+          <i data-lucide="sparkles" class="w-4 h-4 text-brand-600"></i>
+          <span>Orientación vocacional y estudios terciarios en CABA y GBA · +18 años</span>
+        </div>
+      </div>
+
+      <!-- Título Principal -->
+      <h1 class="font-display font-extrabold text-4xl sm:text-5xl md:text-6xl text-slate-900 tracking-tight leading-[1.1] max-w-3xl mx-auto">
+        Encontrá tu carrera terciaria ideal en <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 to-indigoSoft-600">un solo lugar</span>
+      </h1>
+
+      <!-- Subtítulo Claro y Directo -->
+      <p class="mt-5 text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
+        Centralizamos tecnicaturas superiores y profesorados con datos verificados, filtros reales por zona y turno, y un test vocacional híbrido que combina IA con profesionales.
+      </p>
+
+      <!-- Barra de Búsqueda + Botón Secundario (inspirado en el doble CTA de la referencia) -->
+      <div class="mt-9 max-w-2xl mx-auto">
+        <form onsubmit="handleHeroSearch(event)" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-3xl sm:rounded-full bg-white shadow-xl shadow-brand-900/10 border border-slate-100">
+          <div class="flex items-center gap-3 pl-4 pr-2 py-2 flex-1">
+            <i data-lucide="search" class="w-5 h-5 text-brand-500 shrink-0"></i>
+            <input 
+              id="hero-search-input"
+              type="text" 
+              placeholder="¿Qué tecnicatura, profesorado o instituto buscás?" 
+              class="w-full bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none"
+            />
+          </div>
+          <button type="submit" class="btn-gradient-primary px-6 py-3 rounded-full text-white font-semibold text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer shrink-0">
+            <span>Explorar Carreras</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- Acción Secundaria: Test Vocacional -->
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-4 text-sm">
+          <button onclick="openTestModal(event)" class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/80 hover:bg-white text-slate-800 font-semibold border border-white shadow-sm transition cursor-pointer group">
+            <span class="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center group-hover:bg-brand-600 transition-colors">
+              <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+            </span>
+            <span>¿No sabés qué estudiar? Probá el Test Vocacional</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- BURBUJAS FLOTANTES INTERACTIVAS DE CARRERAS (DESKTOP & MOBILE)      -->
+      <!-- =================================================================== -->
+      
+      <!-- Burbujas Flotantes Laterales en Desktop (estilo referencia visual) -->
+      <div class="hidden lg:block">
+        <!-- Izquierda Superior -->
+        <button onclick="selectBubbleCareer('Tecnología', 'Análisis de Sistemas')" style="--tw-rotate: -5deg;" class="career-pill animate-float-slow absolute top-28 -left-6 px-5 py-3 rounded-full text-sm font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+          <span class="text-brand-600">#</span>AnálisisDeSistemas
+        </button>
+        <!-- Izquierda Media -->
+        <button onclick="selectBubbleCareer('Diseño', 'Diseño Gráfico')" style="--tw-rotate: 4deg; animation-delay: 1s;" class="career-pill animate-float-medium absolute top-48 -left-14 px-5 py-3 rounded-full text-sm font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+          <span class="text-indigoSoft-600">#</span>DiseñoGráfico
+        </button>
+        <!-- Izquierda Inferior -->
+        <button onclick="selectBubbleCareer('Salud', 'Enfermería')" style="--tw-rotate: -3deg; animation-delay: 0.5s;" class="career-pill animate-float-reverse absolute top-64 left-2 px-5 py-3 rounded-full text-sm font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+          <span class="text-emerald-600">#</span>Enfermería
+        </button>
+
+        <!-- Derecha Superior -->
+        <button onclick="selectBubbleCareer('Educación', 'Profesorado')" style="--tw-rotate: 5deg; animation-delay: 0.8s;" class="career-pill animate-float-slow absolute top-28 -right-6 px-5 py-3 rounded-full text-sm font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+          <span class="text-amber-600">#</span>Profesorados
+        </button>
+        <!-- Derecha Media -->
+        <button onclick="selectBubbleCareer('Gestión', 'Administración')" style="--tw-rotate: -4deg; animation-delay: 1.5s;" class="career-pill animate-float-reverse absolute top-48 -right-14 px-5 py-3 rounded-full text-sm font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+          <span class="text-brand-600">#</span>Administración
+        </button>
+        <!-- Derecha Inferior -->
+        <button onclick="selectBubbleCareer('Gastronomía', 'Gastronomía')" style="--tw-rotate: 3deg; animation-delay: 0.3s;" class="career-pill animate-float-medium absolute top-64 right-2 px-5 py-3 rounded-full text-sm font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+          <span class="text-rose-500">#</span>Gastronomía
+        </button>
+      </div>
+
+      <!-- Burbujas en fila adaptable para Mobile / Tablet -->
+      <div class="mt-8 lg:hidden flex flex-wrap items-center justify-center gap-2.5 max-w-lg mx-auto">
+        <button onclick="selectBubbleCareer('Tecnología', 'Análisis de Sistemas')" class="career-pill px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-slate-800 -rotate-2">
+          <span class="text-brand-600">#</span>AnálisisDeSistemas
+        </button>
+        <button onclick="selectBubbleCareer('Diseño', 'Diseño Gráfico')" class="career-pill px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-slate-800 rotate-2">
+          <span class="text-indigoSoft-600">#</span>DiseñoGráfico
+        </button>
+        <button onclick="selectBubbleCareer('Salud', 'Enfermería')" class="career-pill px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-slate-800 -rotate-1">
+          <span class="text-emerald-600">#</span>Enfermería
+        </button>
+        <button onclick="selectBubbleCareer('Educación', 'Profesorado')" class="career-pill px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-slate-800 rotate-1">
+          <span class="text-amber-600">#</span>Profesorados
+        </button>
+        <button onclick="selectBubbleCareer('Gestión', 'Administración')" class="career-pill px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-slate-800 -rotate-2">
+          <span class="text-brand-600">#</span>Administración
+        </button>
+        <button onclick="selectBubbleCareer('Gastronomía', 'Gastronomía')" class="career-pill px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-slate-800 rotate-2">
+          <span class="text-rose-500">#</span>Gastronomía
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- SECCIÓN 2: BLOQUE DE EMPATÍA CON EL ESTUDIANTE + DATOS REALES         -->
+  <!-- ===================================================================== -->
+  <section class="relative py-14 md:py-20 bg-white border-b border-slate-100">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        
+        <!-- Columna Izquierda: Título Empático (estilo "Why choose..." de la referencia 1) -->
+        <div class="lg:col-span-5 reveal-on-scroll">
+          <span class="inline-block text-xs font-bold uppercase tracking-wider text-brand-600 mb-2">
+            Sabemos lo que se siente
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 leading-tight">
+            Elegir qué estudiar hoy <span class="text-slate-400">no debería ser un laberinto.</span>
+          </h2>
+        </div>
+
+        <!-- Columna Derecha: Mensaje de Empatía + Métricas de Validación -->
+        <div class="lg:col-span-7 space-y-5 reveal-on-scroll" style="--reveal-delay: 120ms;">
+          <p class="text-base sm:text-lg text-slate-600 leading-relaxed">
+            Terminar el secundario o decidir cambiar de rumbo viene cargado de presión. Hoy la información sobre tecnicaturas y profesorados está desparramada en decenas de páginas desactualizadas y redes sociales: cuesta saber los <strong class="font-semibold text-slate-800">horarios reales, la salida laboral, los requisitos o cuándo cierran las inscripciones</strong>.
+          </p>
+          <p class="text-sm sm:text-base text-slate-500 leading-relaxed">
+            Creamos <strong class="text-slate-800 font-semibold">EstuGuia</strong> para acompañarte sin tecnicismos ni vueltas, dándote información transparente y orientación real para que decidas con seguridad.
+          </p>
+
+          <!-- Indicadores respaldados por la encuesta del proyecto -->
+          <div class="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 reveal-on-scroll" style="--reveal-delay: 180ms;">
+              <div class="font-display font-extrabold text-2xl text-brand-600">71%</div>
+              <p class="text-xs text-slate-600 mt-0.5 leading-snug">de los jóvenes termina el secundario sin tener clara su carrera.</p>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 reveal-on-scroll" style="--reveal-delay: 260ms;">
+              <div class="font-display font-extrabold text-2xl text-indigoSoft-600">100%</div>
+              <p class="text-xs text-slate-600 mt-0.5 leading-snug">gratuito para estudiantes y con fuentes oficiales verificadas.</p>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 reveal-on-scroll" style="--reveal-delay: 340ms;">
+              <div class="font-display font-extrabold text-2xl text-slate-900">IA + Humano</div>
+              <p class="text-xs text-slate-600 mt-0.5 leading-snug">test vocacional RIASEC y primer turno sin cargo con profesional.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECCIÓN 3: FUNCIONALIDADES MINIMALISTAS (INSPIRADO EN REFERENCIA 2)   -->
+  <!-- ===================================================================== -->
+  <section id="funcionalidades" class="py-16 md:py-24 bg-white">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      
+      <!-- Encabezado de Sección -->
+      <div class="max-w-2xl mb-14 reveal-on-scroll">
+        <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight leading-tight">
+          Todo lo que necesitás para elegir tu futuro
+        </h2>
+        <p class="mt-3 text-base text-slate-500">
+          Herramientas claras y confiables diseñadas para acompañarte desde tu primera duda hasta tu inscripción.
+        </p>
+      </div>
+
+      <!-- Grilla Minimalista de 6 Ítems con Íconos Circulares Lavanda/Azul (Ref. 2) -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-10 text-center">
+        
+        <!-- Ítem 1 -->
+        <div class="group flex flex-col items-center reveal-on-scroll" style="--reveal-delay: 60ms;">
+          <div class="w-16 h-16 rounded-full bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:bg-indigoSoft-100 transition-all duration-300">
+            <i data-lucide="sliders-horizontal" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
+            Búsqueda con Filtros
+          </h3>
+          <p class="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
+            Filtrá por zona en CABA/GBA, modalidad, turno, duración y gestión estatal o privada.
+          </p>
+        </div>
+
+        <!-- Ítem 2 -->
+        <div class="group flex flex-col items-center reveal-on-scroll" style="--reveal-delay: 120ms;">
+          <div class="w-16 h-16 rounded-full bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:bg-indigoSoft-100 transition-all duration-300">
+            <i data-lucide="badge-check" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
+            Datos Verificados
+          </h3>
+          <p class="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
+            Cada ficha muestra su fuente oficial, fecha de revisión y alertas por cambios.
+          </p>
+        </div>
+
+        <!-- Ítem 3 -->
+        <div class="group flex flex-col items-center reveal-on-scroll" style="--reveal-delay: 180ms;">
+          <div class="w-16 h-16 rounded-full bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:bg-indigoSoft-100 transition-all duration-300">
+            <i data-lucide="sparkles" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
+            Test Vocacional IA
+          </h3>
+          <p class="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
+            Puntaje RIASEC con reglas fijas y devolución personalizada sobre nuestra base real.
+          </p>
+        </div>
+
+        <!-- Ítem 4 -->
+        <div class="group flex flex-col items-center reveal-on-scroll" style="--reveal-delay: 240ms;">
+          <div class="w-16 h-16 rounded-full bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:bg-indigoSoft-100 transition-all duration-300">
+            <i data-lucide="heart-handshake" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
+            Orientación Humana
+          </h3>
+          <p class="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
+            Agendá un primer turno gratuito con un/a psicólogo/a vocacional o con admisiones.
+          </p>
+        </div>
+
+        <!-- Ítem 5 -->
+        <div class="group flex flex-col items-center reveal-on-scroll" style="--reveal-delay: 300ms;">
+          <div class="w-16 h-16 rounded-full bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:bg-indigoSoft-100 transition-all duration-300">
+            <i data-lucide="messages-square" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
+            Comunidad Real
+          </h3>
+          <p class="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
+            Preguntas sobre la cursada y salida laboral respondidas por estudiantes y egresados.
+          </p>
+        </div>
+
+        <!-- Ítem 6 -->
+        <div class="group flex flex-col items-center reveal-on-scroll" style="--reveal-delay: 360ms;">
+          <div class="w-16 h-16 rounded-full bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:bg-indigoSoft-100 transition-all duration-300">
+            <i data-lucide="bell-ring" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
+            Alertas de Inscripción
+          </h3>
+          <p class="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
+            Guardá tus favoritas y recibí avisos antes de que cierren las fechas clave.
+          </p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECCIÓN 4: EXPLORADOR INTERACTIVO DE CARRERAS (INSPIRADO EN REF. 2)   -->
+  <!-- ===================================================================== -->
+  <section id="explorador-inicio" class="py-16 md:py-24 bg-indigoSoft-50/70">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        
+        <!-- Columna Izquierda: Propuesta y Sub-beneficios (estilo "Inside the Replay Vault") -->
+        <div class="lg:col-span-5 space-y-6 reveal-on-scroll">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              Catálogo Terciario Verificado
+            </span>
+            <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 leading-tight">
+              Explorá opciones reales cerca tuyo
+            </h2>
+            <p class="mt-3 text-base text-slate-600">
+              Buscá sin necesidad de registrarte. Compará duraciones, modalidades y sedes en CABA y GBA en menos de 3 pasos.
+            </p>
+          </div>
+
+          <!-- Mini grilla 2x2 de atributos clave (como en la ref. 2) -->
+          <div class="grid grid-cols-2 gap-5 pt-2">
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-white text-indigoSoft-600 flex items-center justify-center shadow-sm shrink-0">
+                <i data-lucide="map-pin" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-sm text-slate-900">CABA y GBA</h4>
+                <p class="text-xs text-slate-500 mt-0.5">Sedes geolocalizadas por cercanía.</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-white text-indigoSoft-600 flex items-center justify-center shadow-sm shrink-0">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-sm text-slate-900">Sin Sesgo Pago</h4>
+                <p class="text-xs text-slate-500 mt-0.5">El orden depende de tus filtros.</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-white text-indigoSoft-600 flex items-center justify-center shadow-sm shrink-0">
+                <i data-lucide="flame" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-sm text-slate-900">Tendencias</h4>
+                <p class="text-xs text-slate-500 mt-0.5">Mirá qué carreras guardan más.</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-white text-indigoSoft-600 flex items-center justify-center shadow-sm shrink-0">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-sm text-slate-900">Tus Datos Seguros</h4>
+                <p class="text-xs text-slate-500 mt-0.5">Contacto solo si vos autorizás.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Tarjeta Interactiva con Filtros y Fichas Reales -->
+        <div class="lg:col-span-7 reveal-on-scroll" style="--reveal-delay: 140ms;">
+          <div class="bg-white rounded-3xl shadow-xl shadow-indigoSoft-600/10 border border-white p-4 sm:p-6">
+            
+            <!-- Barra superior simulada del buscador dentro de la tarjeta -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input 
+                  id="explorer-search-input"
+                  type="text" 
+                  oninput="renderCareers()"
+                  placeholder="Filtrar por carrera, instituto o localidad..." 
+                  class="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white transition"
+                />
+              </div>
+              <div class="flex items-center gap-1.5 text-xs text-slate-500 shrink-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span id="results-counter">6 carreras verificadas</span>
+              </div>
+            </div>
+
+            <!-- Layout interno dividido: Categorías a la izquierda + Lista de Carreras a la derecha -->
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-12 gap-4">
+              
+              <!-- Sidebar de Áreas (como en la referencia 2) -->
+              <div id="category-tabs" class="sm:col-span-4 flex sm:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+                <button onclick="setCategory('Todas')" data-cat="Todas" class="cat-btn active text-left px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigoSoft-50 text-indigoSoft-600 transition shrink-0 cursor-pointer">
+                  Todas las áreas
+                </button>
+                <button onclick="setCategory('Tecnología')" data-cat="Tecnología" class="cat-btn text-left px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-50 transition shrink-0 cursor-pointer">
+                  Tecnología e IT
+                </button>
+                <button onclick="setCategory('Diseño')" data-cat="Diseño" class="cat-btn text-left px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-50 transition shrink-0 cursor-pointer">
+                  Diseño y Multimedia
+                </button>
+                <button onclick="setCategory('Salud')" data-cat="Salud" class="cat-btn text-left px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-50 transition shrink-0 cursor-pointer">
+                  Salud
+                </button>
+                <button onclick="setCategory('Educación')" data-cat="Educación" class="cat-btn text-left px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-50 transition shrink-0 cursor-pointer">
+                  Profesorados
+                </button>
+                <button onclick="setCategory('Gestión')" data-cat="Gestión" class="cat-btn text-left px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-50 transition shrink-0 cursor-pointer">
+                  Gestión y Negocios
+                </button>
+                <button onclick="setCategory('Gastronomía')" data-cat="Gastronomía" class="cat-btn text-left px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-50 transition shrink-0 cursor-pointer">
+                  Gastronomía
+                </button>
+              </div>
+
+              <!-- Lista de Fichas de Carreras -->
+              <div id="careers-list" class="sm:col-span-8 space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                <!-- Se renderiza dinámicamente con JS -->
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- BANNER INFERIOR DE CONVERSIÓN (INSPIRADO EN REF. 2)                 -->
+      <!-- =================================================================== -->
+      <div class="mt-14 bg-white rounded-3xl p-6 sm:p-10 shadow-lg shadow-indigoSoft-600/5 border border-white flex flex-col md:flex-row items-center justify-between gap-6 reveal-on-scroll" style="--reveal-delay: 100ms;">
+        <div class="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-5">
+          <div class="w-16 h-16 rounded-2xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center shrink-0">
+            <i data-lucide="compass" class="w-8 h-8"></i>
+          </div>
+          <div>
+            <h3 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">
+              Empezá hoy a construir tu camino profesional
+            </h3>
+            <p class="mt-1.5 text-sm sm:text-base text-slate-500 max-w-xl">
+              Descubrí qué áreas van con vos mediante nuestro cuestionario RIASEC + IA o explorá institutos terciarios cerca de tu zona.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center md:items-end gap-2 shrink-0 w-full md:w-auto">
+          <button onclick="openTestModal(event)" class="w-full md:w-auto btn-gradient-primary px-7 py-3.5 rounded-2xl text-white font-semibold text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer">
+            <span>Probar Test Vocacional</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+          <span class="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+            100% gratuito para mayores de 18 años
+          </span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  </div><!-- /inicio -->
+
+  <!-- ===================================================================== -->
+  <!-- PESTAÑA: BUSCAR CARRERAS (#explorador)                                -->
+  <!-- ===================================================================== -->
+  <section id="explorador" data-vista="explorador" hidden class="min-h-screen bg-indigoSoft-50/70">
+    <div class="hero-sky-bg">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-14 text-center">
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+          <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+          Catálogo terciario verificado · CABA y GBA
+        </span>
+        <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">
+          Buscá tu carrera terciaria
+        </h1>
+        <p class="mt-2 text-sm sm:text-base text-slate-600 max-w-xl mx-auto">
+          Tecnicaturas superiores y profesorados con fuente oficial y fecha de verificación. Sin registrarte.
+        </p>
+        <form onsubmit="event.preventDefault(); renderBuscador();" class="mt-6 max-w-2xl mx-auto flex items-center gap-2 p-2 rounded-full bg-white shadow-xl shadow-brand-900/10 border border-slate-100" role="search">
+          <i data-lucide="search" class="w-5 h-5 text-brand-500 ml-3 shrink-0"></i>
+          <label for="buscar-texto" class="sr-only">Buscar carrera, instituto o localidad</label>
+          <input id="buscar-texto" type="search" oninput="renderBuscador()" placeholder="Carrera, instituto o localidad (ej. Enfermería, Morón)" class="w-full bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none py-2">
+          <button type="submit" class="btn-gradient-primary px-5 py-2.5 rounded-full text-white font-semibold text-sm shrink-0 cursor-pointer">Buscar</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 pb-28 md:pb-16 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Filtros laterales -->
+      <aside class="lg:col-span-3" aria-label="Filtros">
+        <details class="lg:hidden mb-3 bg-white rounded-2xl border border-slate-100 shadow-sm" id="filtros-movil-toggle">
+          <summary class="px-4 py-3 font-display font-bold text-sm text-slate-900 cursor-pointer flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigoSoft-600"></i> Filtros
+          </summary>
+        </details>
+        <div id="panel-filtros" class="hidden lg:block bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 p-5 space-y-5 lg:sticky lg:top-24">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display font-bold text-base text-slate-900">Filtros</h2>
+            <button onclick="limpiarFiltrosBuscador()" class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer">Limpiar</button>
+          </div>
+
+          <fieldset>
+            <legend class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Zona</legend>
+            <label class="filtro-check"><input type="checkbox" name="zona" value="CABA" onchange="renderBuscador()"> CABA</label>
+            <label class="filtro-check"><input type="checkbox" name="zona" value="GBA" onchange="renderBuscador()"> GBA</label>
+          </fieldset>
+
+          <fieldset>
+            <legend class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Gestión</legend>
+            <label class="filtro-check"><input type="checkbox" name="gestion" value="Estatal" onchange="renderBuscador()"> Estatal</label>
+            <label class="filtro-check"><input type="checkbox" name="gestion" value="Privada" onchange="renderBuscador()"> Privada</label>
+          </fieldset>
+
+          <fieldset>
+            <legend class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Área de estudio</legend>
+            <div id="filtro-areas"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Duración</legend>
+            <label class="filtro-check"><input type="radio" name="duracion" value="todas" checked onchange="renderBuscador()"> Todas</label>
+            <label class="filtro-check"><input type="radio" name="duracion" value="corta" onchange="renderBuscador()"> Hasta 2 ½ años</label>
+            <label class="filtro-check"><input type="radio" name="duracion" value="3" onchange="renderBuscador()"> 3 años</label>
+            <label class="filtro-check"><input type="radio" name="duracion" value="larga" onchange="renderBuscador()"> 4 años o más</label>
+          </fieldset>
+
+          <p class="text-[11px] text-slate-400 leading-snug border-t border-slate-100 pt-3">
+            El orden depende solo de tus filtros: los convenios no compran posiciones.
+          </p>
+        </div>
+      </aside>
+
+      <!-- Resultados -->
+      <div class="lg:col-span-9 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-slate-600" aria-live="polite">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>
+            <strong id="buscar-contador" class="text-slate-900">0</strong>
+          </p>
+          <label class="flex items-center gap-2 text-sm text-slate-600">
+            Ordenar por
+            <select id="buscar-orden" onchange="renderBuscador()" class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:outline-none focus:border-brand-500">
+              <option value="relevancia">Relevancia</option>
+              <option value="nombre">Nombre del instituto</option>
+              <option value="carreras">Cantidad de carreras</option>
+            </select>
+          </label>
+        </div>
+        <div id="buscar-resultados" class="space-y-4"></div>
+        <p class="text-[11px] text-slate-400 text-center pt-2">Prototipo con datos de ejemplo. En la plataforma, los datos salen del catálogo verificado por el equipo.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PESTAÑA: TEST VOCACIONAL (#test)                                      -->
+  <!-- ===================================================================== -->
+  <section id="test" data-vista="test" hidden class="min-h-screen hero-sky-bg">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 py-10 pb-28 md:pb-16">
+
+      <!-- Paso 0: presentación -->
+      <div id="test-intro" class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mx-auto mb-5">
+          <i data-lucide="compass" class="w-8 h-8"></i>
+        </div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigoSoft-600">Test vocacional RIASEC</span>
+        <h1 class="mt-1 font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Descubrí qué áreas van con vos</h1>
+        <p class="mt-3 text-slate-600 max-w-xl mx-auto">
+          Vas a ver <strong id="test-total-intro" class="text-slate-800">12</strong> actividades. Indicá cuánto te gustaría hacer cada una, del 1 (nada) al 5 (mucho). Te lleva unos 3 minutos.
+        </p>
+        <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+            <i data-lucide="list-checks" class="w-4 h-4 text-brand-600"></i>
+            <p class="mt-1.5 text-xs text-slate-600"><strong class="text-slate-800">Reglas fijas:</strong> a iguales respuestas, igual resultado.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-indigoSoft-600"></i>
+            <p class="mt-1.5 text-xs text-slate-600"><strong class="text-slate-800">Afinidad por áreas,</strong> nunca "la carrera que tenés que estudiar".</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+            <i data-lucide="lock" class="w-4 h-4 text-emerald-600"></i>
+            <p class="mt-1.5 text-xs text-slate-600"><strong class="text-slate-800">Tu resultado es tuyo:</strong> no se comparte con institutos.</p>
+          </div>
+        </div>
+        <div class="mt-6 p-3 rounded-xl bg-amber-50 border border-amber-100 text-[11px] sm:text-xs text-amber-800 leading-snug text-left">
+          <strong>Aviso importante:</strong> los resultados son orientativos y surgen de un cuestionario con puntaje automático. No constituyen un diagnóstico psicológico ni reemplazan el asesoramiento de un orientador vocacional profesional.
+        </div>
+        <button onclick="iniciarTest()" class="mt-7 btn-gradient-primary px-8 py-3.5 rounded-full text-white font-semibold inline-flex items-center gap-2 cursor-pointer">
+          Comenzar test <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Paso 1..n: preguntas -->
+      <div id="test-preguntas" hidden class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span id="test-paso">Pregunta 1 de 12</span>
+          <span id="test-porcentaje">0%</span>
+        </div>
+        <div class="mt-2 h-2.5 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="test-barra-contenedor">
+          <div id="test-barra" class="h-full rounded-full transition-all duration-500" style="width:0%; background: linear-gradient(90deg, #2563eb, #4f46e5);"></div>
+        </div>
+
+        <p class="mt-8 text-xs font-bold uppercase tracking-wider text-indigoSoft-600">¿Cuánto te gustaría…?</p>
+        <h2 id="test-enunciado" class="mt-2 font-display font-extrabold text-2xl sm:text-3xl text-slate-900 leading-snug min-h-[4.5rem]"></h2>
+
+        <div class="mt-7 flex gap-2 sm:gap-3" id="test-escala" role="radiogroup" aria-label="Respuesta de 1 a 5"></div>
+        <div class="mt-2 flex justify-between text-[11px] font-medium text-slate-400">
+          <span>Nada</span><span>Mucho</span>
+        </div>
+
+        <div class="mt-9 flex items-center justify-between">
+          <button id="test-anterior" onclick="pasoTest(-1)" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Anterior
+          </button>
+          <button id="test-siguiente" onclick="pasoTest(1)" disabled class="btn-gradient-primary inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full text-sm font-semibold text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none">
+            Siguiente <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Resultado -->
+      <div id="test-resultado" hidden class="space-y-5">
+        <div class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-indigoSoft-600">Tu perfil RIASEC</span>
+              <h1 class="mt-1 font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">
+                Código <span id="res-codigo" class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 to-indigoSoft-600"></span>
+              </h1>
+              <p id="res-resumen" class="mt-2 text-slate-600 max-w-xl"></p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Guardado en tu historial
+            </span>
+          </div>
+          <div id="res-barras" class="mt-7 space-y-3"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6">
+            <h2 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-5 h-5 text-indigoSoft-600"></i> Áreas recomendadas
+            </h2>
+            <div id="res-areas" class="mt-4 space-y-2.5"></div>
+          </div>
+          <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6">
+            <h2 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
+              <i data-lucide="graduation-cap" class="w-5 h-5 text-brand-600"></i> Carreras afines en CABA y GBA
+            </h2>
+            <div id="res-carreras" class="mt-4 space-y-2.5"></div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-[11px] sm:text-xs text-slate-500 leading-snug">
+          <strong>Aviso importante:</strong> el puntaje surge de reglas fijas RIASEC. Es orientativo y no reemplaza la consulta con un/a orientador/a vocacional. Verificá planes, costos y fechas directamente con cada instituto.
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button onclick="verCarrerasAfines()" class="flex-1 btn-gradient-primary py-3.5 rounded-full text-white font-semibold cursor-pointer inline-flex items-center justify-center gap-2">
+            Ver carreras afines <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+          <button onclick="reiniciarTest()" class="flex-1 py-3.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer inline-flex items-center justify-center gap-2">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Repetir test
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PESTAÑA: COMUNIDAD (#comunidad)                                       -->
+  <!-- ===================================================================== -->
+  <section id="comunidad" data-vista="comunidad" hidden class="min-h-screen bg-slate-50">
+    <div class="hero-sky-bg">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+            <i data-lucide="messages-square" class="w-3.5 h-3.5"></i> Comunidad EstuGuia
+          </span>
+          <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Preguntale a quienes ya cursan</h1>
+          <p class="mt-2 text-sm sm:text-base text-slate-600 max-w-xl">Consultas sobre cursada, salida laboral e inscripción, y reseñas de estudiantes, egresados y aspirantes de institutos terciarios.</p>
+        </div>
+        <button onclick="abrirModalConsulta()" class="btn-gradient-primary px-6 py-3 rounded-full text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shrink-0">
+          <i data-lucide="plus" class="w-4 h-4"></i> Crear consulta
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-28 md:pb-16 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-8 space-y-4">
+        <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-3 sm:p-4 space-y-3">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <label for="comunidad-texto" class="sr-only">Buscar en la comunidad</label>
+            <input id="comunidad-texto" type="search" oninput="renderComunidad()" placeholder="Buscar consultas o reseñas…" class="w-full pl-9 pr-4 py-2.5 rounded-full bg-slate-50 border border-slate-200/80 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white transition">
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <div id="comunidad-categorias" class="flex gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Categorías"></div>
+            <select id="comunidad-orden" onchange="renderComunidad()" aria-label="Ordenar" class="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-700 focus:outline-none focus:border-brand-500">
+              <option value="recientes">Recientes</option>
+              <option value="votadas">Más votadas</option>
+            </select>
+          </div>
+        </div>
+        <div id="comunidad-lista" class="space-y-4"></div>
+      </div>
+
+      <aside class="lg:col-span-4 space-y-4">
+        <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-5">
+          <h2 class="font-display font-bold text-base text-slate-900 flex items-center gap-2">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i> Normas de la comunidad
+          </h2>
+          <ul class="mt-3 space-y-2 text-xs text-slate-600 leading-relaxed">
+            <li class="flex gap-2"><i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i> Contá tu experiencia con respeto y aclará tu relación con el instituto.</li>
+            <li class="flex gap-2"><i data-lucide="x" class="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5"></i> Sin insultos, discriminación ni acusaciones sin sustento.</li>
+            <li class="flex gap-2"><i data-lucide="x" class="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5"></i> Sin datos personales de terceros (ni nombres de docentes o alumnos).</li>
+            <li class="flex gap-2"><i data-lucide="clock" class="w-3.5 h-3.5 text-brand-600 shrink-0 mt-0.5"></i> Cada aporte nuevo pasa por moderación (hasta 72 h).</li>
+            <li class="flex gap-2"><i data-lucide="badge-dollar-sign" class="w-3.5 h-3.5 text-brand-600 shrink-0 mt-0.5"></i> Los institutos no pueden borrar ni pagar para ocultar reseñas.</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-5">
+          <h2 class="font-display font-bold text-base text-slate-900">Temas populares</h2>
+          <div class="mt-3 flex flex-wrap gap-2" id="comunidad-temas"></div>
+        </div>
+        <div class="rounded-3xl p-5 text-white" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);">
+          <i data-lucide="compass" class="w-6 h-6"></i>
+          <h2 class="mt-2 font-display font-bold text-lg">¿Todavía no sabés qué estudiar?</h2>
+          <p class="mt-1 text-sm text-white/85">Hacé el test vocacional y llegá a la comunidad con más claridad.</p>
+          <a href="#test" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-brand-700 text-sm font-semibold">Hacer el test <i data-lucide="arrow-right" class="w-4 h-4"></i></a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PESTAÑA: PANEL DE ADMINISTRADOR (#admin)                              -->
+  <!-- En producción esta gestión se hace en Django Admin; esta vista es el  -->
+  <!-- diseño de referencia con la misma estética.                           -->
+  <!-- ===================================================================== -->
+  <section id="admin" data-vista="admin" hidden class="min-h-screen bg-slate-50">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-28 md:pb-16 space-y-6">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Panel de administración
+          </span>
+          <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Revisión del catálogo</h1>
+          <p class="mt-2 text-sm text-slate-600 max-w-xl">Nada se publica sin revisión. Completá los datos que faltan y publicá: la fecha de verificación se actualiza y el cambio queda auditado.</p>
+        </div>
+        <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600 shrink-0">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Sesión: administradora
+        </span>
+      </div>
+
+      <!-- Tarjetas resumen -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Borradores por revisar</span>
+            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="file-pen-line" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpi-borradores" class="mt-3 font-display font-extrabold text-3xl text-slate-900">0</div>
+          <p class="text-[11px] text-slate-400 mt-0.5">detectados por la ingesta</p>
+        </div>
+        <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Carreras publicadas</span>
+            <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="badge-check" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpi-publicadas" class="mt-3 font-display font-extrabold text-3xl text-slate-900">0</div>
+          <p class="text-[11px] text-slate-400 mt-0.5">visibles en el sitio y la app</p>
+        </div>
+        <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Faltan datos</span>
+            <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center"><i data-lucide="circle-alert" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpi-incompletas" class="mt-3 font-display font-extrabold text-3xl text-slate-900">0</div>
+          <p class="text-[11px] text-slate-400 mt-0.5">sin área, título o duración</p>
+        </div>
+        <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Alertas de cambio</span>
+            <span class="w-9 h-9 rounded-xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center"><i data-lucide="bell-ring" class="w-4 h-4"></i></span>
+          </div>
+          <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">3</div>
+          <p class="text-[11px] text-slate-400 mt-0.5">1 de prioridad alta</p>
+        </div>
+      </div>
+
+      <!-- Filtros + tabla -->
+      <div class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex gap-2 overflow-x-auto no-scrollbar" id="admin-estados" role="tablist" aria-label="Filtrar por estado"></div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <label for="admin-texto" class="sr-only">Buscar en el catálogo</label>
+              <input id="admin-texto" type="search" oninput="renderAdmin()" placeholder="Carrera o instituto…" class="w-full sm:w-56 pl-9 pr-4 py-2 rounded-full bg-slate-50 border border-slate-200/80 text-sm focus:outline-none focus:border-brand-500 focus:bg-white">
+            </div>
+            <label class="filtro-check whitespace-nowrap"><input type="checkbox" id="admin-incompletas" onchange="renderAdmin()"> Solo faltan datos</label>
+          </div>
+        </div>
+
+        <div class="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 border-b border-slate-100">
+          <span id="admin-seleccion" class="text-xs font-semibold text-slate-500">0 seleccionadas</span>
+          <button onclick="publicarSeleccionadas()" class="btn-gradient-primary px-4 py-2 rounded-full text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i> Publicar y marcar verificadas hoy
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[760px]">
+            <thead>
+              <tr class="text-left text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/70">
+                <th class="px-4 py-3 w-10"><input type="checkbox" id="admin-todas" onchange="seleccionarTodas(this.checked)" aria-label="Seleccionar todas" class="accent-indigoSoft-600"></th>
+                <th class="px-2 py-3">Carrera</th>
+                <th class="px-2 py-3">Instituto</th>
+                <th class="px-2 py-3">Fuente</th>
+                <th class="px-2 py-3">Estado</th>
+                <th class="px-2 py-3">Datos</th>
+                <th class="px-4 py-3 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="admin-tabla" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <p class="px-5 py-4 text-[11px] text-slate-400 border-t border-slate-100">Diseño de referencia. En la plataforma, esta gestión se hace en el panel de Django Admin, con las mismas reglas.</p>
+      </div>
+    </div>
+  </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- FOOTER LIMPIO CON TRAZABILIDAD DEL PROYECTO                           -->
+  <!-- ===================================================================== -->
+  <footer class="bg-white border-t border-slate-100 py-10 pb-24 md:pb-10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-500">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-lg bg-brand-600 text-white font-display font-bold text-xs flex items-center justify-center">
+          EG
+        </div>
+        <span class="font-display font-bold text-slate-800">EstuGuia</span>
+        <span class="text-slate-300">•</span>
+        <span>CABA y GBA, Argentina</span>
+      </div>
+      <div class="text-center sm:text-right">
+        <p>Protección de datos personales conforme a la <strong class="font-medium text-slate-700">Ley 25.326</strong> · Uso exclusivo +18 años.</p>
+        <p class="text-xs text-slate-400 mt-0.5">Wireframe Interactivo v2.1 (pestañas: inicio, buscar, test, comunidad y admin) — Proyecto Final Análisis de Sistemas (Escuela Da Vinci) · Datos de ejemplo</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: FICHA DETALLADA DE CARRERA + LEAD CON CONSENTIMIENTO         -->
+  <!-- ===================================================================== -->
+  <div id="career-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative animate-[fadeIn_0.2s_ease-out]">
+      <button onclick="closeCareerModal()" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div id="modal-career-content">
+        <!-- Contenido dinámico -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: CREAR CONSULTA (COMUNIDAD)                                   -->
+  <!-- ===================================================================== -->
+  <div id="consulta-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="consulta-titulo-modal">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative max-h-[92vh] overflow-y-auto">
+      <button onclick="cerrarModalConsulta()" aria-label="Cerrar" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+        <i data-lucide="message-square-plus" class="w-4 h-4"></i>
+        <span>Comunidad</span>
+      </div>
+      <h3 id="consulta-titulo-modal" class="font-display font-extrabold text-2xl text-slate-900">Crear consulta</h3>
+      <p class="text-sm text-slate-500 mt-1">Tu aporte se publica después de la moderación.</p>
+
+      <form onsubmit="publicarConsulta(event)" class="mt-5 space-y-3.5">
+        <div>
+          <label for="consulta-categoria" class="text-xs font-semibold text-slate-600">Categoría</label>
+          <select id="consulta-categoria" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:border-brand-500 focus:bg-white"></select>
+        </div>
+        <div>
+          <label for="consulta-titulo" class="text-xs font-semibold text-slate-600">Título</label>
+          <input id="consulta-titulo" required maxlength="120" placeholder="Ej.: ¿Se puede cursar Enfermería trabajando?" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:border-brand-500 focus:bg-white">
+        </div>
+        <div>
+          <label for="consulta-texto" class="text-xs font-semibold text-slate-600">Detalle</label>
+          <textarea id="consulta-texto" required minlength="20" rows="4" placeholder="Contá tu duda con el mayor detalle posible (mínimo 20 caracteres)." class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:border-brand-500 focus:bg-white"></textarea>
+        </div>
+        <div>
+          <label for="consulta-relacion" class="text-xs font-semibold text-slate-600">Tu relación con el tema</label>
+          <select id="consulta-relacion" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:border-brand-500 focus:bg-white">
+            <option>Aspirante</option><option>Estudiante</option><option>Egresado/a</option>
+          </select>
+        </div>
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+          <input id="consulta-normas" type="checkbox" required class="mt-0.5 accent-indigoSoft-600">
+          <span class="text-xs text-slate-600 leading-snug">Acepto las normas de la comunidad: sin datos personales de terceros, insultos ni publicidad.</span>
+        </label>
+        <button type="submit" class="w-full btn-gradient-primary py-3 rounded-xl text-white text-sm font-semibold cursor-pointer">Enviar a moderación</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: ACCESO / REGISTRO (+18 AÑOS)                                 -->
+  <!-- ===================================================================== -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative">
+      <button onclick="closeAuthModal()" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div class="w-11 h-11 rounded-2xl bg-brand-600 text-white font-display font-extrabold text-base flex items-center justify-center mb-4">
+        EG
+      </div>
+      <h3 class="font-display font-extrabold text-2xl text-slate-900">Ingresá a EstuGuia</h3>
+      <p class="text-sm text-slate-500 mt-1">Guardá tus carreras favoritas, realizá el test vocacional y recibí alertas de inscripción.</p>
+
+      <div class="mt-5 space-y-3">
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+          <input id="age-check" type="checkbox" checked class="mt-0.5 rounded text-brand-600 focus:ring-brand-500">
+          <span class="text-xs text-slate-600 leading-snug">
+            Declaro ser <strong>mayor de 18 años</strong> y acepto los Términos y Condiciones y la Política de Privacidad (Ley 25.326).
+          </span>
+        </label>
+
+        <button onclick="handleSimulatedLogin()" class="w-full py-3 px-4 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-sm flex items-center justify-center gap-2.5 shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
+          <span>Continuar con Google</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Flotante para Feedback Instantáneo -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-20 md:bottom-5 right-5 left-5 sm:left-auto z-50 hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-medium items-center gap-2.5">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toast-message"></span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA INTERACTIVA DEL PROTOTIPO                                      -->
+  <!-- ===================================================================== -->
+  <script>
+    // Base de datos de ejemplo alineada al alcance real del MVP (CABA y GBA, institutos terciarios)
+    const careersData = [
+      {
+        id: 1,
+        title: "Tecnicatura Superior en Análisis de Sistemas",
+        institute: "Escuela Da Vinci",
+        zone: "CABA · Balvanera",
+        category: "Tecnología",
+        management: "Gestión Privada",
+        duration: "3 años",
+        modality: "Presencial / Híbrida",
+        shifts: "Mañana · Noche",
+        hasAgreement: true,
+        source: "Información provista por la institución (Convenio Piloto)",
+        verifiedDate: "04/11/2026",
+        inscriptions: "Abiertas — Ciclo Lectivo Marzo 2027",
+        popularity: "En tendencia en CABA",
+        saved: false
+      },
+      {
+        id: 2,
+        title: "Tecnicatura Superior en Enfermería",
+        institute: "Instituto Superior de Formación Técnica N° 182",
+        zone: "GBA Oeste · Morón",
+        category: "Salud",
+        management: "Gestión Estatal",
+        duration: "3 años",
+        modality: "Presencial",
+        shifts: "Mañana · Tarde",
+        hasAgreement: false,
+        officialUrl: "https://abc.gob.ar/superior",
+        source: "Sitio web oficial Dirección General de Cultura y Educación",
+        verifiedDate: "28/10/2026",
+        inscriptions: "Preinscripción Diciembre 2026",
+        popularity: "Más guardada esta semana",
+        saved: false
+      },
+      {
+        id: 3,
+        title: "Tecnicatura Superior en Diseño Gráfico y Digital",
+        institute: "Instituto Terciario Nueva Escuela",
+        zone: "CABA · Recoleta",
+        category: "Diseño",
+        management: "Gestión Privada",
+        duration: "3 años",
+        modality: "Presencial",
+        shifts: "Mañana · Noche",
+        hasAgreement: true,
+        source: "Información provista por la institución",
+        verifiedDate: "02/11/2026",
+        inscriptions: "Abiertas — Ingreso 2027",
+        popularity: "Alta demanda",
+        saved: false
+      },
+      {
+        id: 4,
+        title: "Profesorado de Educación Primaria",
+        institute: "ISFD N° 41",
+        zone: "GBA Sur · Adrogué",
+        category: "Educación",
+        management: "Gestión Estatal",
+        duration: "4 años",
+        modality: "Presencial",
+        shifts: "Vespertino",
+        hasAgreement: false,
+        officialUrl: "https://isfd41-bue.infd.edu.ar",
+        source: "Sitio oficial del instituto",
+        verifiedDate: "19/10/2026",
+        inscriptions: "Apertura Noviembre 2026",
+        popularity: "Referente en GBA Sur",
+        saved: false
+      },
+      {
+        id: 5,
+        title: "Tecnicatura Superior en Administración de Empresas",
+        institute: "Instituto Superior Octubre (ISO)",
+        zone: "CABA · San Nicolás",
+        category: "Gestión",
+        management: "Gestión Privada",
+        duration: "3 años",
+        modality: "Híbrida",
+        shifts: "Noche",
+        hasAgreement: true,
+        source: "Información provista por la institución",
+        verifiedDate: "01/11/2026",
+        inscriptions: "Abiertas — Marzo 2027",
+        popularity: "Ideal para trabajar y estudiar",
+        saved: false
+      },
+      {
+        id: 6,
+        title: "Tecnicatura Superior en Gastronomía",
+        institute: "Instituto Argentino de Gastronomía (IAG)",
+        zone: "CABA · Martínez / Palermo",
+        category: "Gastronomía",
+        management: "Gestión Privada",
+        duration: "2 años",
+        modality: "Presencial",
+        shifts: "Mañana · Tarde · Noche",
+        hasAgreement: true,
+        source: "Relevamiento oficial verificado",
+        verifiedDate: "30/10/2026",
+        inscriptions: "Abiertas — 1er Cuatrimestre",
+        popularity: "En tendencia",
+        saved: false
+      }
+    ];
+
+    let activeCategory = 'Todas';
+
+    function setCategory(category) {
+      activeCategory = category;
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        if (btn.dataset.cat === category) {
+          btn.classList.add('bg-indigoSoft-50', 'text-indigoSoft-600', 'font-semibold');
+          btn.classList.remove('text-slate-600', 'font-medium');
+        } else {
+          btn.classList.remove('bg-indigoSoft-50', 'text-indigoSoft-600', 'font-semibold');
+          btn.classList.add('text-slate-600', 'font-medium');
+        }
+      });
+      renderCareers();
+    }
+
+    function renderCareers() {
+      const container = document.getElementById('careers-list');
+      const query = (document.getElementById('explorer-search-input').value || '').toLowerCase().trim();
+
+      const filtered = careersData.filter(c => {
+        const matchesCat = activeCategory === 'Todas' || c.category === activeCategory;
+        const matchesQuery = !query || 
+          c.title.toLowerCase().includes(query) || 
+          c.institute.toLowerCase().includes(query) || 
+          c.zone.toLowerCase().includes(query);
+        return matchesCat && matchesQuery;
+      });
+
+      document.getElementById('results-counter').textContent = `${filtered.length} ${filtered.length === 1 ? 'carrera verificada' : 'carreras verificadas'}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="p-6 text-center rounded-2xl bg-slate-50 border border-slate-100">
+            <p class="text-sm font-semibold text-slate-700">No encontramos carreras con ese filtro</p>
+            <p class="text-xs text-slate-500 mt-1">Probá ampliando la búsqueda o seleccionando otra área.</p>
+            <button onclick="resetFilters()" class="mt-3 px-4 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-brand-600 hover:bg-brand-50 cursor-pointer">
+              Ver todas las carreras
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(c => `
+        <div class="p-3.5 rounded-2xl border border-slate-100 hover:border-indigoSoft-200 bg-slate-50/60 hover:bg-white transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${c.management === 'Gestión Estatal' ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-brand-700'}">
+                ${c.management}
+              </span>
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600">
+                ${c.duration} · ${c.modality}
+              </span>
+              <span class="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-medium">
+                <i data-lucide="check-circle-2" class="w-3 h-3"></i> Verificado
+              </span>
+            </div>
+            <h4 class="font-display font-bold text-sm text-slate-900 group-hover:text-brand-600 transition-colors">
+              ${c.title}
+            </h4>
+            <p class="text-xs text-slate-500">
+              ${c.institute} · <span class="text-slate-600 font-medium">${c.zone}</span>
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="toggleSave(${c.id})" title="Guardar en favoritos" class="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center transition cursor-pointer ${c.saved ? 'text-rose-500 border-rose-200 bg-rose-50' : 'text-slate-400'}">
+              <i data-lucide="heart" class="w-4 h-4 ${c.saved ? 'fill-current' : ''}"></i>
+            </button>
+            <button onclick="openCareerModal(${c.id})" class="px-3.5 py-2 rounded-xl bg-indigoSoft-600 hover:bg-indigoSoft-500 text-white text-xs font-semibold transition cursor-pointer">
+              Ver ficha
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function resetFilters() {
+      document.getElementById('explorer-search-input').value = '';
+      setCategory('Todas');
+    }
+
+    function handleHeroSearch(e) {
+      e.preventDefault();
+      const val = document.getElementById('hero-search-input').value;
+      abrirBuscador({ texto: val });
+    }
+
+    function selectBubbleCareer(category, label) {
+      abrirBuscador({ area: category });
+      showToast(`Filtrando opciones de #${label.replace(/\s+/g, '')}`);
+    }
+
+    function toggleSave(id) {
+      const item = careersData.find(c => c.id === id);
+      if (!item) return;
+      item.saved = !item.saved;
+      renderCareers();
+      showToast(item.saved ? 'Carrera guardada en tus favoritos' : 'Quitada de tus favoritos');
+    }
+
+    // Modal de Ficha de Carrera (con trazabilidad de fuente, fecha y consentimiento de lead)
+    function openCareerModal(id) {
+      const c = buscarCarrera(id);
+      if (!c) return;
+
+      const actionSection = c.hasAgreement
+        ? `
+          <div class="mt-5 p-4 rounded-2xl bg-brand-50/70 border border-brand-100 space-y-3">
+            <label class="flex items-start gap-2.5 cursor-pointer">
+              <input id="lead-consent-check" type="checkbox" class="mt-0.5 rounded text-brand-600">
+              <span class="text-xs text-slate-700 leading-snug">
+                Otorgo mi <strong>consentimiento expreso</strong> para que EstuGuia envíe mi nombre, correo y carrera de interés al área de admisiones de <strong>${c.institute}</strong> (revocable en cualquier momento según Ley 25.326).
+              </span>
+            </label>
+            <button onclick="sendLead(${c.id})" class="w-full btn-gradient-primary py-3 rounded-xl text-white text-sm font-semibold cursor-pointer">
+              Solicitar información al instituto
+            </button>
+          </div>
+        `
+        : `
+          <div class="mt-5 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <p class="text-xs text-slate-600">
+              Este instituto de <strong>${c.management}</strong> aún no tiene convenio de recepción directa de consultas. Podés contactar sus canales oficiales verificados:
+            </p>
+            <a href="#explorador" onclick="closeCareerModal(); showToast('Abriendo canal oficial verificado del instituto...');" class="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:underline">
+              <span>Ir al sitio oficial de inscripción</span>
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+          </div>
+        `;
+
+      document.getElementById('modal-career-content').innerHTML = `
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700">${c.management}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700">${c.popularity}</span>
+        </div>
+        <h3 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900 pr-6">${c.title}</h3>
+        <p class="text-sm font-semibold text-brand-600 mt-1">${c.institute} · ${c.zone}</p>
+
+        <div class="mt-4 grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50">
+            <span class="text-slate-400 block">Duración y Modalidad</span>
+            <strong class="text-slate-800 font-semibold">${c.duration} · ${c.modality}</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50">
+            <span class="text-slate-400 block">Turnos disponibles</span>
+            <strong class="text-slate-800 font-semibold">${c.shifts}</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 col-span-2">
+            <span class="text-slate-400 block">Período de inscripción</span>
+            <strong class="text-emerald-700 font-semibold">${c.inscriptions}</strong>
+          </div>
+        </div>
+
+        <!-- Trazabilidad exigida por RNF05 -->
+        <div class="mt-4 p-3 rounded-xl border border-slate-100 bg-slate-50/50 text-[11px] text-slate-500 flex items-start gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+          <div>
+            <div><strong>Fuente:</strong> ${c.source}</div>
+            <div><strong>Última verificación por equipo EstuGuia:</strong> ${c.verifiedDate}</div>
+          </div>
+        </div>
+
+        ${actionSection}
+      `;
+
+      const modal = document.getElementById('career-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeCareerModal() {
+      const modal = document.getElementById('career-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function sendLead(id) {
+      const consent = document.getElementById('lead-consent-check');
+      if (!consent || !consent.checked) {
+        showToast('Marcá la casilla de consentimiento expreso para continuar.');
+        return;
+      }
+      closeCareerModal();
+      showToast('¡Solicitud enviada con tu consentimiento! El instituto te contactará pronto.');
+    }
+
+    // Los botones "Probar test" del inicio llevan a la pestaña del test.
+    function openTestModal(e) {
+      if (e) e.preventDefault();
+      irA('test');
+    }
+
+    // Modal Auth
+    function openAuthModal() {
+      const modal = document.getElementById('auth-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAuthModal() {
+      const modal = document.getElementById('auth-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleSimulatedLogin() {
+      const isAdult = document.getElementById('age-check').checked;
+      if (!isAdult) {
+        showToast('El registro en EstuGuia está habilitado únicamente para mayores de 18 años.');
+        return;
+      }
+      closeAuthModal();
+      showToast('¡Bienvenido/a a EstuGuia! Sesión iniciada correctamente.');
+    }
+
+    // Toast Notification
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3600);
+    }
+
+    // Observador para animaciones sutiles al scrollear
+    function initScrollReveal() {
+      const elements = document.querySelectorAll('.reveal-on-scroll');
+      if (!('IntersectionObserver' in window)) {
+        elements.forEach(el => el.classList.add('is-visible'));
+        return;
+      }
+
+      const observer = new IntersectionObserver((entries, obs) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            obs.unobserve(entry.target);
+          }
+        });
+      }, {
+        threshold: 0.12,
+        rootMargin: '0px 0px -40px 0px'
+      });
+
+      elements.forEach(el => observer.observe(el));
+    }
+
+    // =================================================================
+    // UTILIDADES
+    // =================================================================
+    function escaparHtml(texto) {
+      return String(texto).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
+    function sinTildes(texto) {
+      return String(texto).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    }
+
+    // =================================================================
+    // NAVEGACIÓN POR PESTAÑAS (hash: #inicio, #explorador, #test, ...)
+    // =================================================================
+    const VISTAS = ['inicio', 'explorador', 'test', 'comunidad', 'admin'];
+
+    function vistaDesdeHash() {
+      const hash = (location.hash || '#inicio').slice(1);
+      return VISTAS.includes(hash) ? hash : 'inicio';
+    }
+
+    function mostrarVista(vista) {
+      document.querySelectorAll('[data-vista]').forEach(el => {
+        el.hidden = el.dataset.vista !== vista;
+      });
+      document.querySelectorAll('[data-nav]').forEach(el => {
+        const activa = el.dataset.nav === vista;
+        el.classList.toggle('activa', activa);
+        if (activa) el.setAttribute('aria-current', 'page');
+        else el.removeAttribute('aria-current');
+      });
+      window.scrollTo({ top: 0 });
+      lucide.createIcons();
+    }
+
+    function irA(vista) {
+      if (location.hash === '#' + vista) mostrarVista(vista);
+      else location.hash = vista;
+    }
+
+    window.addEventListener('hashchange', () => mostrarVista(vistaDesdeHash()));
+
+    // =================================================================
+    // PESTAÑA: BUSCAR CARRERAS (datos de ejemplo)
+    // =================================================================
+    const AREAS = [
+      { id: 'Tecnología', etiqueta: 'Tecnología e IT', riasec: 'IC' },
+      { id: 'Salud', etiqueta: 'Salud', riasec: 'SI' },
+      { id: 'Educación', etiqueta: 'Profesorados', riasec: 'SA' },
+      { id: 'Diseño', etiqueta: 'Diseño y Multimedia', riasec: 'AE' },
+      { id: 'Gestión', etiqueta: 'Gestión y Negocios', riasec: 'EC' },
+      { id: 'Gastronomía', etiqueta: 'Gastronomía y Turismo', riasec: 'RA' },
+    ];
+
+    const institutosData = [
+      {
+        id: 'i1', nombre: 'Escuela Da Vinci', zona: 'CABA', localidad: 'Balvanera',
+        gestion: 'Privada', convenio: true, verificado: '04/11/2026',
+        fuente: 'Información provista por la institución (convenio piloto)',
+        carreras: [
+          { id: 101, nombre: 'Tecnicatura Superior en Análisis de Sistemas', area: 'Tecnología', anios: 3, modalidad: 'Presencial / Híbrida', turnos: 'Mañana · Noche' },
+          { id: 102, nombre: 'Tecnicatura Superior en Diseño Multimedial', area: 'Diseño', anios: 3, modalidad: 'Presencial', turnos: 'Mañana · Tarde' },
+        ],
+      },
+      {
+        id: 'i2', nombre: 'Instituto Superior de Formación Técnica N° 182', zona: 'GBA', localidad: 'Morón',
+        gestion: 'Estatal', convenio: false, verificado: '28/10/2026',
+        fuente: 'Sitio web oficial (Dirección General de Cultura y Educación)',
+        carreras: [
+          { id: 103, nombre: 'Tecnicatura Superior en Enfermería', area: 'Salud', anios: 3, modalidad: 'Presencial', turnos: 'Mañana · Tarde' },
+          { id: 104, nombre: 'Tecnicatura Superior en Radiología', area: 'Salud', anios: 3, modalidad: 'Presencial', turnos: 'Tarde' },
+          { id: 105, nombre: 'Tecnicatura Superior en Administración Contable', area: 'Gestión', anios: 3, modalidad: 'Presencial', turnos: 'Noche' },
+        ],
+      },
+      {
+        id: 'i3', nombre: 'ISFD N° 41', zona: 'GBA', localidad: 'Adrogué',
+        gestion: 'Estatal', convenio: false, verificado: '19/10/2026',
+        fuente: 'Sitio oficial del instituto',
+        carreras: [
+          { id: 106, nombre: 'Profesorado de Educación Primaria', area: 'Educación', anios: 4, modalidad: 'Presencial', turnos: 'Vespertino' },
+          { id: 107, nombre: 'Profesorado de Educación Inicial', area: 'Educación', anios: 4, modalidad: 'Presencial', turnos: 'Mañana · Vespertino' },
+          { id: 108, nombre: 'Profesorado de Inglés', area: 'Educación', anios: 4, modalidad: 'Presencial', turnos: 'Noche' },
+        ],
+      },
+      {
+        id: 'i4', nombre: 'Instituto Terciario Nueva Escuela', zona: 'CABA', localidad: 'Recoleta',
+        gestion: 'Privada', convenio: true, verificado: '02/11/2026',
+        fuente: 'Información provista por la institución',
+        carreras: [
+          { id: 109, nombre: 'Tecnicatura Superior en Diseño Gráfico y Digital', area: 'Diseño', anios: 3, modalidad: 'Presencial', turnos: 'Mañana · Noche' },
+          { id: 110, nombre: 'Tecnicatura Superior en Producción Audiovisual', area: 'Diseño', anios: 2.5, modalidad: 'Presencial', turnos: 'Tarde' },
+        ],
+      },
+      {
+        id: 'i5', nombre: 'Instituto Superior Octubre', zona: 'CABA', localidad: 'San Nicolás',
+        gestion: 'Privada', convenio: true, verificado: '01/11/2026',
+        fuente: 'Información provista por la institución',
+        carreras: [
+          { id: 111, nombre: 'Tecnicatura Superior en Administración de Empresas', area: 'Gestión', anios: 3, modalidad: 'Híbrida', turnos: 'Noche' },
+          { id: 112, nombre: 'Tecnicatura Superior en Marketing Digital', area: 'Gestión', anios: 2, modalidad: 'A distancia', turnos: 'Flexible' },
+        ],
+      },
+      {
+        id: 'i6', nombre: 'Instituto Superior de Gastronomía y Turismo', zona: 'GBA', localidad: 'San Isidro',
+        gestion: 'Privada', convenio: false, verificado: '30/10/2026',
+        fuente: 'Relevamiento del sitio oficial',
+        carreras: [
+          { id: 113, nombre: 'Tecnicatura Superior en Gastronomía', area: 'Gastronomía', anios: 2, modalidad: 'Presencial', turnos: 'Mañana · Tarde · Noche' },
+          { id: 114, nombre: 'Tecnicatura Superior en Turismo', area: 'Gastronomía', anios: 3, modalidad: 'Presencial', turnos: 'Noche' },
+        ],
+      },
+      {
+        id: 'i7', nombre: 'IFTS N° 18', zona: 'CABA', localidad: 'Caballito',
+        gestion: 'Estatal', convenio: false, verificado: '25/10/2026',
+        fuente: 'Datos abiertos y sitio oficial',
+        carreras: [
+          { id: 115, nombre: 'Tecnicatura Superior en Desarrollo de Software', area: 'Tecnología', anios: 3, modalidad: 'Presencial', turnos: 'Noche' },
+          { id: 116, nombre: 'Tecnicatura Superior en Ciencia de Datos', area: 'Tecnología', anios: 3, modalidad: 'Presencial', turnos: 'Tarde · Noche' },
+        ],
+      },
+      {
+        id: 'i8', nombre: 'ISFDyT N° 24', zona: 'GBA', localidad: 'Quilmes',
+        gestion: 'Estatal', convenio: false, verificado: '12/10/2026',
+        fuente: 'Sitio oficial del instituto',
+        carreras: [
+          { id: 117, nombre: 'Profesorado de Educación Física', area: 'Educación', anios: 4, modalidad: 'Presencial', turnos: 'Mañana' },
+          { id: 118, nombre: 'Tecnicatura Superior en Acompañamiento Terapéutico', area: 'Salud', anios: 3, modalidad: 'Presencial', turnos: 'Vespertino' },
+        ],
+      },
+    ];
+
+    const favoritos = new Set();
+
+    function textoAnios(anios) {
+      if (anios === 2.5) return '2 ½ años';
+      return `${anios} años`;
+    }
+
+    // La ficha de carrera (modal) acepta las carreras del inicio y las del buscador.
+    function buscarCarrera(id) {
+      const delInicio = careersData.find(item => item.id === id);
+      if (delInicio) return delInicio;
+      for (const inst of institutosData) {
+        const c = inst.carreras.find(item => item.id === id);
+        if (c) {
+          return {
+            id: c.id, title: c.nombre, institute: inst.nombre,
+            zone: `${inst.zona} · ${inst.localidad}`,
+            management: `Gestión ${inst.gestion}`, duration: textoAnios(c.anios),
+            modality: c.modalidad, shifts: c.turnos, hasAgreement: inst.convenio,
+            source: inst.fuente, verifiedDate: inst.verificado,
+            inscriptions: 'Consultar fechas en la ficha del instituto',
+            popularity: favoritos.has(c.id) ? 'En tus favoritos' : 'Datos verificados',
+          };
+        }
+      }
+      return null;
+    }
+
+    function valoresMarcados(nombre) {
+      return [...document.querySelectorAll(`input[name="${nombre}"]:checked`)].map(i => i.value);
+    }
+
+    function cumpleDuracion(anios, filtro) {
+      if (filtro === 'corta') return anios <= 2.5;
+      if (filtro === '3') return anios === 3;
+      if (filtro === 'larga') return anios >= 4;
+      return true;
+    }
+
+    function renderFiltroAreas() {
+      document.getElementById('filtro-areas').innerHTML = AREAS.map(a => `
+        <label class="filtro-check"><input type="checkbox" name="area" value="${a.id}" onchange="renderBuscador()"> ${a.etiqueta}</label>
+      `).join('');
+    }
+
+    function renderBuscador() {
+      const texto = sinTildes(document.getElementById('buscar-texto').value.trim());
+      const zonas = valoresMarcados('zona');
+      const gestiones = valoresMarcados('gestion');
+      const areas = valoresMarcados('area');
+      const duracion = (document.querySelector('input[name="duracion"]:checked') || {}).value || 'todas';
+      const orden = document.getElementById('buscar-orden').value;
+
+      let resultados = institutosData
+        .filter(inst => (!zonas.length || zonas.includes(inst.zona))
+          && (!gestiones.length || gestiones.includes(inst.gestion)))
+        .map(inst => {
+          const coincideInstituto = !texto || sinTildes(`${inst.nombre} ${inst.localidad}`).includes(texto);
+          const carreras = inst.carreras.filter(c =>
+            (!areas.length || areas.includes(c.area))
+            && cumpleDuracion(c.anios, duracion)
+            && (coincideInstituto || sinTildes(c.nombre).includes(texto)));
+          return { inst, carreras };
+        })
+        .filter(r => r.carreras.length);
+
+      if (orden === 'nombre') resultados.sort((a, b) => a.inst.nombre.localeCompare(b.inst.nombre, 'es'));
+      if (orden === 'carreras') resultados.sort((a, b) => b.carreras.length - a.carreras.length);
+
+      const total = resultados.reduce((n, r) => n + r.carreras.length, 0);
+      document.getElementById('buscar-contador').textContent =
+        `${total} ${total === 1 ? 'carrera' : 'carreras'} en ${resultados.length} ${resultados.length === 1 ? 'instituto' : 'institutos'}`;
+
+      const contenedor = document.getElementById('buscar-resultados');
+      if (!resultados.length) {
+        contenedor.innerHTML = `
+          <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-10 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mx-auto"><i data-lucide="search-x" class="w-6 h-6"></i></div>
+            <p class="mt-4 font-display font-bold text-slate-900">No encontramos carreras con esos filtros</p>
+            <p class="text-sm text-slate-500 mt-1">Probá quitar algún filtro o ampliar la zona.</p>
+            <button onclick="limpiarFiltrosBuscador()" class="mt-4 px-5 py-2 rounded-full bg-white border border-slate-200 text-sm font-semibold text-brand-600 hover:bg-brand-50 cursor-pointer">Quitar filtros</button>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      contenedor.innerHTML = resultados.map(({ inst, carreras }) => `
+        <article class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6 hover:shadow-xl hover:shadow-indigoSoft-600/10 transition-shadow">
+          <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="flex items-start gap-3.5">
+              <div class="w-12 h-12 rounded-2xl ${inst.gestion === 'Estatal' ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-brand-700'} font-display font-extrabold flex items-center justify-center shrink-0">
+                ${escaparHtml(inst.nombre.replace(/[^A-ZÁÉÍÓÚ0-9]/g, '').slice(0, 3) || 'IT')}
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-lg text-slate-900 leading-snug">${escaparHtml(inst.nombre)}</h3>
+                <p class="text-sm text-slate-500 flex items-center gap-1 mt-0.5"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> ${inst.zona} · ${escaparHtml(inst.localidad)}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 sm:justify-end">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${inst.gestion === 'Estatal' ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-brand-700'}">Gestión ${inst.gestion}</span>
+              ${inst.convenio ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigoSoft-50 text-indigoSoft-600">Convenio · recibe consultas</span>' : ''}
+            </div>
+          </header>
+          <ul class="mt-4 space-y-2">
+            ${carreras.map(c => `
+              <li class="p-3 rounded-2xl bg-slate-50/70 border border-slate-100 hover:bg-white hover:border-indigoSoft-100 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 group">
+                <div>
+                  <p class="font-semibold text-sm text-slate-900 group-hover:text-brand-600 transition-colors">${escaparHtml(c.nombre)}</p>
+                  <p class="text-xs text-slate-500 mt-0.5">${textoAnios(c.anios)} · ${escaparHtml(c.modalidad)} · ${escaparHtml(c.turnos)}</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button onclick="alternarFavorito(${c.id})" aria-label="Guardar en favoritos" aria-pressed="${favoritos.has(c.id)}" class="w-9 h-9 rounded-xl border bg-white flex items-center justify-center transition cursor-pointer ${favoritos.has(c.id) ? 'text-rose-500 border-rose-200 bg-rose-50' : 'text-slate-400 border-slate-200 hover:bg-rose-50 hover:border-rose-200'}">
+                    <i data-lucide="heart" class="w-4 h-4 ${favoritos.has(c.id) ? 'fill-current' : ''}"></i>
+                  </button>
+                  <button onclick="openCareerModal(${c.id})" class="px-3.5 py-2 rounded-xl bg-indigoSoft-600 hover:bg-indigoSoft-500 text-white text-xs font-semibold transition cursor-pointer">Ver ficha</button>
+                </div>
+              </li>`).join('')}
+          </ul>
+          <footer class="mt-3 flex items-center gap-1.5 text-[11px] text-slate-400">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+            Fuente: ${escaparHtml(inst.fuente)} · verificado el ${inst.verificado}
+          </footer>
+        </article>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function alternarFavorito(id) {
+      if (favoritos.has(id)) favoritos.delete(id); else favoritos.add(id);
+      renderBuscador();
+      showToast(favoritos.has(id) ? 'Carrera guardada en tus favoritos' : 'Quitada de tus favoritos');
+    }
+
+    function limpiarFiltrosBuscador() {
+      document.getElementById('buscar-texto').value = '';
+      document.querySelectorAll('#panel-filtros input[type="checkbox"]').forEach(i => { i.checked = false; });
+      document.querySelector('input[name="duracion"][value="todas"]').checked = true;
+      renderBuscador();
+    }
+
+    function abrirBuscador({ texto = '', area = '' } = {}) {
+      limpiarFiltrosBuscador();
+      document.getElementById('buscar-texto').value = texto;
+      if (area) {
+        const casilla = document.querySelector(`input[name="area"][value="${area}"]`);
+        if (casilla) casilla.checked = true;
+      }
+      renderBuscador();
+      irA('explorador');
+    }
+
+    // En celular, el desplegable "Filtros" muestra u oculta el panel.
+    function prepararFiltrosMovil() {
+      const toggle = document.getElementById('filtros-movil-toggle');
+      const panel = document.getElementById('panel-filtros');
+      toggle.addEventListener('toggle', () => panel.classList.toggle('hidden', !toggle.open));
+    }
+
+    // =================================================================
+    // PESTAÑA: TEST VOCACIONAL (RIASEC con reglas fijas, sin IA)
+    // =================================================================
+    const DIMENSIONES = {
+      R: { nombre: 'Realista', descripcion: 'actividades prácticas, con herramientas o al aire libre' },
+      I: { nombre: 'Investigador', descripcion: 'analizar, investigar y resolver problemas' },
+      A: { nombre: 'Artístico', descripcion: 'crear, diseñar y expresarte' },
+      S: { nombre: 'Social', descripcion: 'enseñar, cuidar y ayudar a otras personas' },
+      E: { nombre: 'Emprendedor', descripcion: 'liderar, organizar y convencer' },
+      C: { nombre: 'Convencional', descripcion: 'ordenar, registrar y seguir procedimientos' },
+    };
+    const ORDEN_RIASEC = ['R', 'I', 'A', 'S', 'E', 'C'];
+
+    const PREGUNTAS = [
+      { dim: 'R', texto: 'Reparar o armar equipos, instalaciones o maquinarias' },
+      { dim: 'I', texto: 'Investigar por qué funcionan las cosas y resolver problemas lógicos' },
+      { dim: 'A', texto: 'Diseñar piezas visuales o crear contenidos con tu propio estilo' },
+      { dim: 'S', texto: 'Enseñar, acompañar o cuidar a otras personas' },
+      { dim: 'E', texto: 'Organizar un proyecto, liderar un equipo o vender una idea' },
+      { dim: 'C', texto: 'Ordenar información, llevar registros o controlar presupuestos' },
+      { dim: 'R', texto: 'Trabajar con las manos en una cocina, un taller o al aire libre' },
+      { dim: 'I', texto: 'Analizar datos o hacer experimentos para llegar a conclusiones' },
+      { dim: 'A', texto: 'Imaginar ideas originales para comunicar un mensaje' },
+      { dim: 'S', texto: 'Escuchar a alguien y ayudarlo a resolver una situación personal' },
+      { dim: 'E', texto: 'Emprender un negocio propio y tomar decisiones' },
+      { dim: 'C', texto: 'Seguir procedimientos claros para que todo quede prolijo y sin errores' },
+    ];
+
+    let respuestasTest = [];
+    let pasoActual = 0;
+    let areasResultado = [];
+
+    function iniciarTest() {
+      respuestasTest = new Array(PREGUNTAS.length).fill(null);
+      pasoActual = 0;
+      document.getElementById('test-intro').hidden = true;
+      document.getElementById('test-resultado').hidden = true;
+      document.getElementById('test-preguntas').hidden = false;
+      renderPregunta();
+    }
+
+    function renderPregunta() {
+      const total = PREGUNTAS.length;
+      const respondidas = respuestasTest.filter(v => v !== null).length;
+      const porcentaje = Math.round((respondidas / total) * 100);
+      document.getElementById('test-paso').textContent = `Pregunta ${pasoActual + 1} de ${total}`;
+      document.getElementById('test-porcentaje').textContent = `${porcentaje}%`;
+      document.getElementById('test-barra').style.width = `${porcentaje}%`;
+      document.getElementById('test-barra-contenedor').setAttribute('aria-valuenow', porcentaje);
+      document.getElementById('test-enunciado').textContent = `${PREGUNTAS[pasoActual].texto}?`;
+
+      const elegida = respuestasTest[pasoActual];
+      document.getElementById('test-escala').innerHTML = [1, 2, 3, 4, 5].map(v => `
+        <button type="button" role="radio" aria-checked="${elegida === v}" onclick="responderTest(${v})" class="opcion-escala ${elegida === v ? 'elegida' : ''}">${v}</button>
+      `).join('');
+
+      document.getElementById('test-anterior').disabled = pasoActual === 0;
+      const siguiente = document.getElementById('test-siguiente');
+      siguiente.disabled = elegida === null;
+      siguiente.innerHTML = pasoActual === total - 1
+        ? 'Ver resultado <i data-lucide="sparkles" class="w-4 h-4"></i>'
+        : 'Siguiente <i data-lucide="arrow-right" class="w-4 h-4"></i>';
+      lucide.createIcons();
+    }
+
+    function responderTest(valor) {
+      respuestasTest[pasoActual] = valor;
+      renderPregunta();
+      // Avanza solo para agilizar, salvo en la última pregunta.
+      if (pasoActual < PREGUNTAS.length - 1) setTimeout(() => pasoTest(1), 220);
+    }
+
+    function pasoTest(delta) {
+      if (delta > 0 && respuestasTest[pasoActual] === null) return;
+      if (delta > 0 && pasoActual === PREGUNTAS.length - 1) {
+        mostrarResultadoTest();
+        return;
+      }
+      pasoActual = Math.min(Math.max(pasoActual + delta, 0), PREGUNTAS.length - 1);
+      renderPregunta();
+    }
+
+    // Puntaje con reglas fijas: suma por dimensión, normalizada a 0-100.
+    function calcularPuntajes() {
+      const puntajes = {};
+      ORDEN_RIASEC.forEach(d => {
+        const valores = PREGUNTAS.map((p, i) => p.dim === d ? respuestasTest[i] : null).filter(v => v !== null);
+        const minimo = valores.length;
+        const maximo = valores.length * 5;
+        const suma = valores.reduce((a, b) => a + b, 0);
+        puntajes[d] = Math.round(((suma - minimo) / (maximo - minimo)) * 100);
+      });
+      return puntajes;
+    }
+
+    function mostrarResultadoTest() {
+      const puntajes = calcularPuntajes();
+      // Empates: se respeta el orden R-I-A-S-E-C (regla fija).
+      const ranking = [...ORDEN_RIASEC].sort((a, b) => puntajes[b] - puntajes[a] || ORDEN_RIASEC.indexOf(a) - ORDEN_RIASEC.indexOf(b));
+      const codigo = ranking.slice(0, 3).join('');
+      const [d1, d2] = ranking;
+
+      document.getElementById('res-codigo').textContent = codigo;
+      document.getElementById('res-resumen').innerHTML =
+        `Tu mayor afinidad es con el perfil <strong class="text-slate-800">${DIMENSIONES[d1].nombre}</strong> (${DIMENSIONES[d1].descripcion}), seguido por el <strong class="text-slate-800">${DIMENSIONES[d2].nombre}</strong> (${DIMENSIONES[d2].descripcion}).`;
+
+      document.getElementById('res-barras').innerHTML = ranking.map(d => `
+        <div>
+          <div class="flex justify-between text-xs font-semibold"><span class="text-slate-700">${d} · ${DIMENSIONES[d].nombre}</span><span class="text-slate-500">${puntajes[d]}%</span></div>
+          <div class="mt-1 h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="width:${puntajes[d]}%; background: linear-gradient(90deg, #2563eb, #4f46e5);"></div></div>
+        </div>`).join('');
+
+      // Afinidad de cada área = promedio de las dimensiones de su código.
+      areasResultado = AREAS.map(a => ({
+        ...a,
+        afinidad: Math.round([...a.riasec].reduce((s, d) => s + puntajes[d], 0) / a.riasec.length),
+      })).sort((a, b) => b.afinidad - a.afinidad).slice(0, 3);
+
+      document.getElementById('res-areas').innerHTML = areasResultado.map((a, i) => `
+        <div class="flex items-center gap-3 p-3 rounded-2xl ${i === 0 ? 'bg-indigoSoft-50 border border-indigoSoft-100' : 'bg-slate-50 border border-slate-100'}">
+          <span class="w-8 h-8 rounded-xl ${i === 0 ? 'bg-indigoSoft-600 text-white' : 'bg-white text-slate-600'} font-bold text-sm flex items-center justify-center shrink-0">${i + 1}</span>
+          <div class="flex-1"><p class="font-semibold text-sm text-slate-900">${a.etiqueta}</p><p class="text-[11px] text-slate-500">Código del área: ${a.riasec}</p></div>
+          <span class="text-sm font-bold text-indigoSoft-600">${a.afinidad}%</span>
+        </div>`).join('');
+
+      const afines = institutosData.flatMap(inst => inst.carreras
+        .filter(c => areasResultado.some(a => a.id === c.area))
+        .map(c => ({ c, inst })))
+        .sort((x, y) => areasResultado.findIndex(a => a.id === x.c.area) - areasResultado.findIndex(a => a.id === y.c.area))
+        .slice(0, 4);
+      document.getElementById('res-carreras').innerHTML = afines.map(({ c, inst }) => `
+        <button onclick="openCareerModal(${c.id})" class="w-full text-left p-3 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-white hover:border-indigoSoft-100 transition cursor-pointer">
+          <p class="font-semibold text-sm text-slate-900">${escaparHtml(c.nombre)}</p>
+          <p class="text-[11px] text-slate-500">${escaparHtml(inst.nombre)} · ${inst.zona} · ${textoAnios(c.anios)}</p>
+        </button>`).join('');
+
+      document.getElementById('test-preguntas').hidden = true;
+      document.getElementById('test-resultado').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    }
+
+    function verCarrerasAfines() {
+      limpiarFiltrosBuscador();
+      areasResultado.forEach(a => {
+        const casilla = document.querySelector(`input[name="area"][value="${a.id}"]`);
+        if (casilla) casilla.checked = true;
+      });
+      renderBuscador();
+      irA('explorador');
+    }
+
+    function reiniciarTest() {
+      document.getElementById('test-resultado').hidden = true;
+      document.getElementById('test-intro').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =================================================================
+    // PESTAÑA: COMUNIDAD (datos de ejemplo)
+    // =================================================================
+    const CATEGORIAS_COMUNIDAD = ['Todas', 'Cursada', 'Salida laboral', 'Inscripción', 'Reseñas', 'Profesorados'];
+    let categoriaComunidad = 'Todas';
+    let siguienteIdPublicacion = 100;
+
+    const publicaciones = [
+      { id: 1, tipo: 'consulta', categoria: 'Cursada', autor: 'Lu M.', relacion: 'Aspirante', verificada: false, hace: 'hace 2 h', minutos: 120,
+        titulo: '¿Se puede cursar Enfermería trabajando de día?',
+        texto: 'Trabajo de 8 a 16 y quiero empezar la Tecnicatura en Enfermería. ¿Las prácticas son siempre a la mañana o hay instituto con turno noche en GBA Oeste?',
+        votos: 24, comentarios: [
+          { autor: 'Caro R.', relacion: 'Estudiante', texto: 'En mi instituto las prácticas de 2° año son a la mañana, pero se pueden coordinar. Conviene preguntar en admisión antes de anotarte.' },
+          { autor: 'Martín G.', relacion: 'Egresado/a', texto: 'Yo trabajé los tres años; lo más duro fueron las prácticas hospitalarias. Se puede, con organización.' },
+        ] },
+      { id: 2, tipo: 'resena', categoria: 'Reseñas', autor: 'Sofi P.', relacion: 'Estudiante', verificada: true, hace: 'hace 5 h', minutos: 300,
+        titulo: 'Análisis de Sistemas: buena salida laboral', instituto: 'Escuela Da Vinci', estrellas: 4,
+        texto: 'Mucha práctica con proyectos reales desde primer año. La carga horaria es alta, pero conseguí pasantía en segundo año.',
+        votos: 41, comentarios: [{ autor: 'Nico F.', relacion: 'Aspirante', texto: '¿Cuántas horas por semana le dedicás fuera de clase?' }] },
+      { id: 3, tipo: 'consulta', categoria: 'Inscripción', autor: 'Agus T.', relacion: 'Aspirante', verificada: false, hace: 'ayer', minutos: 1500,
+        titulo: '¿Cuándo abren las inscripciones a profesorados en PBA?',
+        texto: 'Quiero anotarme al Profesorado de Educación Primaria para 2027. ¿Abren en noviembre o en febrero? ¿Hay que llevar el título del secundario legalizado?',
+        votos: 17, comentarios: [{ autor: 'Vale S.', relacion: 'Estudiante', texto: 'En mi ISFD abrió en noviembre y pidieron el analítico (si no lo tenés, constancia de título en trámite).' }] },
+      { id: 4, tipo: 'consulta', categoria: 'Salida laboral', autor: 'Fede L.', relacion: 'Estudiante', verificada: true, hace: 'hace 2 días', minutos: 2880,
+        titulo: 'Diseño Gráfico: ¿freelance o agencia al recibirse?',
+        texto: 'Estoy en segundo año. ¿Qué conviene más para arrancar? ¿El título terciario pesa a la hora de buscar trabajo en agencias?',
+        votos: 9, comentarios: [] },
+      { id: 5, tipo: 'resena', categoria: 'Reseñas', autor: 'Meli D.', relacion: 'Egresado/a', verificada: true, hace: 'hace 3 días', minutos: 4320,
+        titulo: 'Gastronomía: mucha práctica en cocina', instituto: 'Instituto Superior de Gastronomía y Turismo', estrellas: 5,
+        texto: 'Las clases prácticas son el fuerte. Los materiales se pagan aparte, tenelo en cuenta en el presupuesto.',
+        votos: 33, comentarios: [] },
+      { id: 6, tipo: 'consulta', categoria: 'Profesorados', autor: 'Juli C.', relacion: 'Aspirante', verificada: false, hace: 'hace 4 días', minutos: 5760,
+        titulo: 'Profesorado de Inglés: ¿piden nivel previo?',
+        texto: '¿Hay examen de ingreso o curso de nivelación? Tengo un nivel intermedio de la secundaria.',
+        votos: 12, comentarios: [{ autor: 'Pau M.', relacion: 'Estudiante', texto: 'En el mío hay un curso de ingreso de un mes con examen al final. Con intermedio se puede.' }] },
+    ];
+    const votosPropios = new Set();
+    const abiertas = new Set();
+
+    function renderCategoriasComunidad() {
+      document.getElementById('comunidad-categorias').innerHTML = CATEGORIAS_COMUNIDAD.map(c => `
+        <button role="tab" aria-selected="${c === categoriaComunidad}" onclick="elegirCategoriaComunidad('${c}')" class="chip ${c === categoriaComunidad ? 'activo' : ''}">${c}</button>
+      `).join('');
+      document.getElementById('consulta-categoria').innerHTML = CATEGORIAS_COMUNIDAD.filter(c => c !== 'Todas' && c !== 'Reseñas')
+        .map(c => `<option>${c}</option>`).join('');
+      document.getElementById('comunidad-temas').innerHTML = ['#Enfermería', '#TrabajarYEstudiar', '#Profesorados', '#Programación', '#Inscripción2027']
+        .map(t => `<button onclick="buscarTema('${t.slice(1)}')" class="chip">${t}</button>`).join('');
+    }
+
+    function elegirCategoriaComunidad(categoria) {
+      categoriaComunidad = categoria;
+      renderCategoriasComunidad();
+      renderComunidad();
+    }
+
+    function buscarTema(tema) {
+      document.getElementById('comunidad-texto').value = tema.replace(/([a-z])([A-Z])/g, '$1 $2');
+      elegirCategoriaComunidad('Todas');
+    }
+
+    function estrellas(n) {
+      return [1, 2, 3, 4, 5].map(i => `<i data-lucide="star" class="w-3.5 h-3.5 ${i <= n ? 'text-amber-500 fill-current' : 'text-slate-300'}"></i>`).join('');
+    }
+
+    function renderComunidad() {
+      const texto = sinTildes(document.getElementById('comunidad-texto').value.trim());
+      const orden = document.getElementById('comunidad-orden').value;
+      let lista = publicaciones.filter(p =>
+        (categoriaComunidad === 'Todas' || p.categoria === categoriaComunidad)
+        && (!texto || sinTildes(`${p.titulo} ${p.texto} ${p.instituto || ''}`).includes(texto)));
+      lista.sort(orden === 'votadas' ? (a, b) => b.votos - a.votos : (a, b) => a.minutos - b.minutos);
+
+      const contenedor = document.getElementById('comunidad-lista');
+      if (!lista.length) {
+        contenedor.innerHTML = `
+          <div class="bg-white rounded-3xl border border-slate-100 p-10 text-center">
+            <p class="font-display font-bold text-slate-900">Todavía no hay publicaciones acá</p>
+            <p class="text-sm text-slate-500 mt-1">Sé la primera persona en preguntar.</p>
+            <button onclick="abrirModalConsulta()" class="mt-4 btn-gradient-primary px-5 py-2.5 rounded-full text-white text-sm font-semibold cursor-pointer">Crear consulta</button>
+          </div>`;
+        return;
+      }
+
+      contenedor.innerHTML = lista.map(p => {
+        const votado = votosPropios.has(p.id);
+        const abierta = abiertas.has(p.id);
+        return `
+        <article class="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-lg hover:shadow-indigoSoft-600/5 transition-shadow p-5">
+          <div class="flex gap-4">
+            <div class="flex flex-col items-center gap-1 shrink-0">
+              <button onclick="votar(${p.id})" aria-label="Votar como útil" aria-pressed="${votado}" class="w-10 h-10 rounded-xl border flex items-center justify-center transition cursor-pointer ${votado ? 'bg-indigoSoft-50 border-indigoSoft-100 text-indigoSoft-600' : 'border-slate-200 text-slate-400 hover:text-indigoSoft-600 hover:border-indigoSoft-100'}">
+                <i data-lucide="arrow-big-up" class="w-5 h-5 ${votado ? 'fill-current' : ''}"></i>
+              </button>
+              <span class="text-sm font-bold ${votado ? 'text-indigoSoft-600' : 'text-slate-700'}">${p.votos}</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="px-2 py-0.5 rounded-full font-semibold ${p.tipo === 'resena' ? 'bg-amber-50 text-amber-700' : 'bg-brand-50 text-brand-700'}">${p.tipo === 'resena' ? 'Reseña' : escaparHtml(p.categoria)}</span>
+                ${p.pendiente ? '<span class="px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600">En moderación</span>' : ''}
+                <span class="font-semibold text-slate-700">${escaparHtml(p.autor)}</span>
+                <span class="text-slate-400">· ${escaparHtml(p.relacion)}</span>
+                ${p.verificada ? '<span class="inline-flex items-center gap-0.5 text-emerald-600 font-semibold"><i data-lucide="badge-check" class="w-3 h-3"></i> Verificado</span>' : ''}
+                <span class="text-slate-400">· ${p.hace}</span>
+              </div>
+              <h3 class="mt-1.5 font-display font-bold text-base sm:text-lg text-slate-900 leading-snug">${escaparHtml(p.titulo)}</h3>
+              ${p.tipo === 'resena' ? `<div class="mt-1 flex items-center gap-2 text-xs text-slate-500"><span class="flex">${estrellas(p.estrellas)}</span> ${escaparHtml(p.instituto)}</div>` : ''}
+              <p class="mt-2 text-sm text-slate-600 leading-relaxed">${escaparHtml(p.texto)}</p>
+              <div class="mt-3 flex items-center gap-4 text-xs font-semibold">
+                <button onclick="alternarComentarios(${p.id})" aria-expanded="${abierta}" class="inline-flex items-center gap-1.5 text-slate-500 hover:text-brand-600 cursor-pointer">
+                  <i data-lucide="message-circle" class="w-4 h-4"></i> ${p.comentarios.length} ${p.comentarios.length === 1 ? 'respuesta' : 'respuestas'}
+                </button>
+                <button onclick="showToast('Gracias. El equipo revisa las denuncias en un plazo máximo de 72 h.')" class="inline-flex items-center gap-1.5 text-slate-400 hover:text-rose-500 cursor-pointer">
+                  <i data-lucide="flag" class="w-3.5 h-3.5"></i> Denunciar
+                </button>
+              </div>
+              ${abierta ? `
+                <div class="mt-3 space-y-2 border-l-2 border-indigoSoft-100 pl-3">
+                  ${p.comentarios.map(c => `
+                    <div class="p-3 rounded-2xl bg-slate-50">
+                      <p class="text-[11px]"><strong class="text-slate-700">${escaparHtml(c.autor)}</strong> <span class="text-slate-400">· ${escaparHtml(c.relacion)}</span></p>
+                      <p class="text-sm text-slate-600 mt-0.5">${escaparHtml(c.texto)}</p>
+                    </div>`).join('')}
+                  <form onsubmit="responder(event, ${p.id})" class="flex gap-2">
+                    <label for="respuesta-${p.id}" class="sr-only">Tu respuesta</label>
+                    <input id="respuesta-${p.id}" required minlength="5" placeholder="Escribí una respuesta…" class="flex-1 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm focus:outline-none focus:border-brand-500">
+                    <button class="px-4 py-2 rounded-full bg-indigoSoft-600 hover:bg-indigoSoft-500 text-white text-xs font-semibold cursor-pointer">Responder</button>
+                  </form>
+                </div>` : ''}
+            </div>
+          </div>
+        </article>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function votar(id) {
+      const p = publicaciones.find(x => x.id === id);
+      if (votosPropios.has(id)) { votosPropios.delete(id); p.votos -= 1; }
+      else { votosPropios.add(id); p.votos += 1; }
+      renderComunidad();
+    }
+
+    function alternarComentarios(id) {
+      if (abiertas.has(id)) abiertas.delete(id); else abiertas.add(id);
+      renderComunidad();
+    }
+
+    function responder(event, id) {
+      event.preventDefault();
+      const campo = document.getElementById(`respuesta-${id}`);
+      publicaciones.find(x => x.id === id).comentarios.push({ autor: 'Vos', relacion: 'Aspirante', texto: campo.value.trim() });
+      renderComunidad();
+      showToast('Respuesta enviada. Se verá para todos después de la moderación.');
+    }
+
+    function abrirModalConsulta() {
+      const modal = document.getElementById('consulta-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('consulta-titulo').focus();
+      lucide.createIcons();
+    }
+
+    function cerrarModalConsulta() {
+      const modal = document.getElementById('consulta-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function publicarConsulta(event) {
+      event.preventDefault();
+      publicaciones.push({
+        id: siguienteIdPublicacion++, tipo: 'consulta', pendiente: true,
+        categoria: document.getElementById('consulta-categoria').value,
+        autor: 'Vos', relacion: document.getElementById('consulta-relacion').value,
+        verificada: false, hace: 'recién', minutos: 0,
+        titulo: document.getElementById('consulta-titulo').value.trim(),
+        texto: document.getElementById('consulta-texto').value.trim(),
+        votos: 0, comentarios: [],
+      });
+      event.target.reset();
+      cerrarModalConsulta();
+      categoriaComunidad = 'Todas';
+      document.getElementById('comunidad-orden').value = 'recientes';
+      renderCategoriasComunidad();
+      renderComunidad();
+      showToast('Consulta enviada. La verás publicada después de la moderación.');
+    }
+
+    // =================================================================
+    // PESTAÑA: PANEL DE ADMINISTRADOR (mismas reglas que Django Admin)
+    // =================================================================
+    const filasAdmin = [
+      { id: 1, carrera: 'Tecnicatura en Seguridad e Higiene en el Trabajo', instituto: 'Esc. Superior de Seguridad e Higiene Industrial', fuente: 'ias.org.ar', estado: 'borrador', area: 'Tecnología', titulo: 'Técnico Superior en Seguridad e Higiene', anios: 3 },
+      { id: 2, carrera: 'Tecnicatura en Marketing', instituto: 'Esc. Superior de Seguridad e Higiene Industrial', fuente: 'ias.org.ar', estado: 'borrador', area: '', titulo: 'Técnico Superior en Marketing', anios: null },
+      { id: 3, carrera: 'Profesorado de Teatro', instituto: 'Colegio Sup. de Arte del Teatro y la Comunicación', fuente: 'andamio90.org', estado: 'borrador', area: '', titulo: '', anios: null },
+      { id: 4, carrera: 'Tecnicatura Superior en Artes del Teatro', instituto: 'Colegio Sup. de Arte del Teatro y la Comunicación', fuente: 'andamio90.org', estado: 'borrador', area: 'Diseño', titulo: 'Técnico Superior en Artes del Teatro', anios: 3 },
+      { id: 5, carrera: 'Tecnicatura Superior en Análisis de Sistemas', instituto: 'Escuela Da Vinci', fuente: 'Convenio piloto', estado: 'publicada', area: 'Tecnología', titulo: 'Analista de Sistemas', anios: 3 },
+      { id: 6, carrera: 'Tecnicatura Superior en Enfermería', instituto: 'ISFT N° 182', fuente: 'abc.gob.ar', estado: 'publicada', area: 'Salud', titulo: 'Enfermero/a Profesional', anios: 3 },
+      { id: 7, carrera: 'Tecnicatura Superior en Radiología', instituto: 'Universitas', fuente: 'universitas.edu.ar', estado: 'borrador', area: 'Salud', titulo: '', anios: 3 },
+      { id: 8, carrera: 'Profesorado de Educación Primaria', instituto: 'ISFD N° 41', fuente: 'Sitio oficial', estado: 'publicada', area: 'Educación', titulo: 'Profesor/a de Educación Primaria', anios: 4 },
+    ];
+    let estadoAdmin = 'todas';
+    const seleccionAdmin = new Set();
+
+    function faltantes(fila) {
+      const lista = [];
+      if (!fila.area) lista.push('área');
+      if (!fila.titulo) lista.push('título');
+      if (!fila.anios) lista.push('duración');
+      return lista;
+    }
+
+    function renderEstadosAdmin() {
+      const opciones = [['todas', 'Todas'], ['borrador', 'Borrador'], ['publicada', 'Publicada']];
+      document.getElementById('admin-estados').innerHTML = opciones.map(([valor, etiqueta]) => {
+        const cantidad = valor === 'todas' ? filasAdmin.length : filasAdmin.filter(f => f.estado === valor).length;
+        return `<button role="tab" aria-selected="${valor === estadoAdmin}" onclick="elegirEstadoAdmin('${valor}')" class="chip ${valor === estadoAdmin ? 'activo' : ''}">${etiqueta} <span class="ml-1 text-[11px] opacity-70">${cantidad}</span></button>`;
+      }).join('');
+    }
+
+    function elegirEstadoAdmin(estado) {
+      estadoAdmin = estado;
+      seleccionAdmin.clear();
+      renderAdmin();
+    }
+
+    function filasVisiblesAdmin() {
+      const texto = sinTildes(document.getElementById('admin-texto').value.trim());
+      const soloIncompletas = document.getElementById('admin-incompletas').checked;
+      return filasAdmin.filter(f =>
+        (estadoAdmin === 'todas' || f.estado === estadoAdmin)
+        && (!soloIncompletas || faltantes(f).length)
+        && (!texto || sinTildes(`${f.carrera} ${f.instituto}`).includes(texto)));
+    }
+
+    function renderAdmin() {
+      renderEstadosAdmin();
+      document.getElementById('kpi-borradores').textContent = filasAdmin.filter(f => f.estado === 'borrador').length;
+      document.getElementById('kpi-publicadas').textContent = filasAdmin.filter(f => f.estado === 'publicada').length;
+      document.getElementById('kpi-incompletas').textContent = filasAdmin.filter(f => f.estado === 'borrador' && faltantes(f).length).length;
+
+      const filas = filasVisiblesAdmin();
+      document.getElementById('admin-seleccion').textContent = `${seleccionAdmin.size} ${seleccionAdmin.size === 1 ? 'seleccionada' : 'seleccionadas'}`;
+      document.getElementById('admin-todas').checked = filas.length > 0 && filas.every(f => seleccionAdmin.has(f.id));
+
+      document.getElementById('admin-tabla').innerHTML = filas.length ? filas.map(f => {
+        const falta = faltantes(f);
+        return `
+        <tr class="hover:bg-brand-50/30 transition">
+          <td class="px-4 py-3"><input type="checkbox" ${seleccionAdmin.has(f.id) ? 'checked' : ''} onchange="alternarSeleccion(${f.id}, this.checked)" aria-label="Seleccionar ${escaparHtml(f.carrera)}" class="accent-indigoSoft-600"></td>
+          <td class="px-2 py-3"><p class="font-semibold text-slate-900">${escaparHtml(f.carrera)}</p>${f.titulo ? `<p class="text-[11px] text-slate-400">${escaparHtml(f.titulo)}</p>` : ''}</td>
+          <td class="px-2 py-3 text-slate-600">${escaparHtml(f.instituto)}</td>
+          <td class="px-2 py-3"><span class="inline-flex items-center gap-1 text-xs text-brand-600 font-medium"><i data-lucide="link" class="w-3 h-3"></i>${escaparHtml(f.fuente)}</span></td>
+          <td class="px-2 py-3">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${f.estado === 'publicada' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+              <span class="w-1.5 h-1.5 rounded-full ${f.estado === 'publicada' ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${f.estado === 'publicada' ? 'Publicada' : 'Borrador'}
+            </span>
+          </td>
+          <td class="px-2 py-3">${falta.length
+            ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700">Falta ${falta.join(', ')}</span>`
+            : '<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">Completa</span>'}</td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">${f.estado === 'publicada'
+            ? `<button onclick="showToast('En Django Admin se abre la ficha para editarla.')" class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Revisar</button>`
+            : falta.length
+              ? `<button onclick="showToast('Completá ${falta.join(', ')} en la ficha antes de publicar.')" class="px-3 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-700 hover:bg-amber-100 cursor-pointer">Completar datos</button>`
+              : `<button onclick="publicarFilas([${f.id}])" class="btn-gradient-primary px-3.5 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer">Publicar</button>`}</td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="7" class="px-5 py-10 text-center text-sm text-slate-500">No hay carreras con estos filtros.</td></tr>`;
+      lucide.createIcons();
+    }
+
+    function alternarSeleccion(id, marcada) {
+      if (marcada) seleccionAdmin.add(id); else seleccionAdmin.delete(id);
+      renderAdmin();
+    }
+
+    function seleccionarTodas(marcada) {
+      filasVisiblesAdmin().forEach(f => { if (marcada) seleccionAdmin.add(f.id); else seleccionAdmin.delete(f.id); });
+      renderAdmin();
+    }
+
+    // Igual que el panel real: las carreras incompletas no se publican.
+    function publicarFilas(ids) {
+      let publicadas = 0;
+      const omitidas = [];
+      ids.forEach(id => {
+        const fila = filasAdmin.find(f => f.id === id);
+        if (!fila) return;
+        if (faltantes(fila).length) { omitidas.push(fila.carrera); return; }
+        if (fila.estado !== 'publicada') { fila.estado = 'publicada'; publicadas += 1; }
+      });
+      seleccionAdmin.clear();
+      renderAdmin();
+      let mensaje = publicadas ? `${publicadas} carrera(s) publicada(s) y verificada(s) hoy.` : 'No se publicó ninguna carrera.';
+      if (omitidas.length) mensaje += ` ${omitidas.length} sin publicar: faltan datos.`;
+      showToast(mensaje);
+    }
+
+    function publicarSeleccionadas() {
+      if (!seleccionAdmin.size) { showToast('Seleccioná al menos una carrera.'); return; }
+      publicarFilas([...seleccionAdmin]);
+    }
+
+    // Cerrar modales con Escape
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      closeCareerModal();
+      closeAuthModal();
+      cerrarModalConsulta();
+    });
+
+    // Inicializar
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCareers();
+      renderFiltroAreas();
+      renderBuscador();
+      prepararFiltrosMovil();
+      document.getElementById('test-total-intro').textContent = PREGUNTAS.length;
+      renderCategoriasComunidad();
+      renderComunidad();
+      renderAdmin();
+      mostrarVista(vistaDesdeHash());
+      lucide.createIcons();
+      initScrollReveal();
+    });
+  </script>
+</body>
+</html>

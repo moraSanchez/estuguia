@@ -1,0 +1,79 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block titulo %}{{ instituto.nombre }} | ESTUGUIA{% endblock %}
+{% block descripcion %}Carreras, sedes y contacto oficial de {{ instituto.nombre }}.{% endblock %}
+
+{% block contenido %}
+<main class="flex-1 max-w-5xl w-full mx-auto p-4 md:p-8 space-y-6">
+
+  <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div class="flex items-center gap-4">
+      {% include "web/parciales/iniciales.html" with nombre=instituto.nombre %}
+      <div>
+        <span class="bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md">Gestión {{ instituto.get_gestion_display|lower }}{% if instituto.convenio_activo %} · Con convenio{% endif %}</span>
+        <h1 class="text-xl md:text-2xl font-black text-gray-900 tracking-tight mt-1">{{ instituto.nombre }}</h1>
+        <p class="text-xs text-gray-400 font-medium">
+          {% regroup instituto.sedes.all|dictsort:"localidad.nombre" by localidad.nombre as localidades %}
+          {% for l in localidades %}{{ l.grouper }}{% if not forloop.last %} · {% endif %}{% endfor %}
+        </p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+      <button type="button" id="btn-share" data-url="{{ request.build_absolute_uri }}" class="p-2 px-3 bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-200 rounded-xl text-xs font-bold text-gray-600 hover:text-blue-600 transition flex items-center justify-center gap-1.5" title="Copiar link">
+        🔗 <span>Compartir</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="toast-notification" class="hidden p-3 text-xs font-semibold rounded-xl items-center gap-2 transition shadow-md bg-emerald-50 border border-emerald-200 text-emerald-700" role="status"></div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="md:col-span-2 space-y-6">
+      <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50">
+        <h2 class="text-sm font-black tracking-tight uppercase mb-4 text-blue-900">Carreras disponibles</h2>
+        <div class="space-y-2">
+          {% for carrera in instituto.carreras_publicadas %}
+            <a href="{% url 'web:ficha_carrera' carrera.pk %}" class="p-3 bg-gray-50 border border-gray-200 rounded-2xl flex justify-between items-center hover:border-blue-300 transition">
+              <div>
+                <p class="text-xs font-bold text-gray-800">{{ carrera.nombre }}</p>
+                <p class="text-[10px] font-medium text-gray-400 mt-0.5">Duración: {{ carrera.duracion_anios|floatformat:"-1" }} años • {{ carrera.titulo }} • {{ carrera.area.nombre }}</p>
+              </div>
+              <span class="text-blue-600 text-sm font-bold" aria-hidden="true">➔</span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50">
+        <h2 class="text-sm font-black tracking-tight uppercase mb-4 text-blue-900">Sedes</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {% for sede in instituto.sedes.all %}
+            <div class="p-3 bg-gray-50 rounded-2xl border border-gray-200">
+              <p class="text-sm font-bold text-gray-700">{{ sede.direccion }}</p>
+              <p class="text-[11px] text-gray-400 font-medium">{{ sede.localidad.nombre }}, {{ sede.localidad.partido }}</p>
+            </div>
+          {% empty %}
+            <p class="text-xs text-gray-400">Todavía no hay sedes cargadas.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-6">
+      {% include "web/parciales/contacto_instituto.html" %}
+      <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50 space-y-2">
+        <h3 class="text-xs font-black text-gray-400 uppercase tracking-wider">Verificación</h3>
+        {% if instituto.cue %}<p class="text-[11px] text-gray-500">CUE: {{ instituto.cue }}</p>{% endif %}
+        <p class="text-[11px] font-semibold {% if instituto.verificado_en %}text-emerald-700{% else %}text-amber-700{% endif %}">
+          {% if instituto.verificado_en %}Última verificación: {{ instituto.verificado_en|date:"j/n/Y" }}{% else %}Datos del instituto sin verificar todavía{% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/ficha.js' %}" defer></script>
+{% endblock %}

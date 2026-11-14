@@ -1,0 +1,21 @@
+{% extends "web/cuenta/base_tarjeta.html" %}
+
+{% block titulo %}ESTUGUIA - Crear cuenta con Google{% endblock %}
+
+{% block tarjeta %}
+  <div class="mb-6">
+    <h1 class="text-2xl font-black text-gray-900 tracking-tight">Un paso más</h1>
+    <p class="text-xs text-gray-400 font-medium mt-1">Vas a crear tu cuenta con <strong class="text-gray-600">{{ email }}</strong>. Antes, confirmá estos datos:</p>
+  </div>
+  <form method="post" class="space-y-4" novalidate>
+    {% csrf_token %}
+    <div class="flex flex-col gap-2">
+      {% include "web/parciales/casilla.html" with campo=form.declara_mayor_18 %}
+      {% include "web/parciales/casilla.html" with campo=form.acepta_terminos %}
+    </div>
+    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">Crear mi cuenta</button>
+    <div class="text-center">
+      <a href="{% url 'web:ingresar' %}" class="text-xs font-semibold text-gray-400 hover:text-gray-600 transition">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}
