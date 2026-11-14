@@ -1,8 +1,9 @@
 {% extends "admin/base.html" %}
 {% load static %}
 {% comment %}
-  Panel de administración con la identidad visual del sitio de ESTUGUIA
-  (mismo logo, paleta y tipografía que templates/web/base.html).
+  Panel de administración con la identidad visual de ESTUGUIA (sistema
+  visual del wireframe 2026: Inter + Plus Jakarta Sans, marca azul con
+  acento índigo, neutros slate, píldoras y tarjetas redondeadas).
   Los estilos están en static/admin/css/estuguia_admin.css.
 {% endcomment %}
 
@@ -15,7 +16,7 @@
 {{ block.super }}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'admin/css/estuguia_admin.css' %}">
 {% endblock %}
 

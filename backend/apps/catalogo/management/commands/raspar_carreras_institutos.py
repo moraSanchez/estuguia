@@ -99,7 +99,17 @@ class Command(BaseCommand):
             )
             if opciones["simular"]:
                 for carrera in resultado.carreras:
-                    self.stdout.write(f"  · {carrera.nombre}  <{carrera.url}>")
+                    extras = [
+                        f"título: {carrera.titulo}" if carrera.titulo else "",
+                        f"{carrera.duracion_anios} años"
+                        if carrera.duracion_anios else "",
+                    ]
+                    detalle = "; ".join(e for e in extras if e)
+                    self.stdout.write(
+                        f"  · {carrera.nombre}"
+                        + (f" [{detalle}]" if detalle else "")
+                        + f"  <{carrera.url}>"
+                    )
                 continue
             resumen = guardar_carreras(
                 instituto, resultado.carreras, fecha=hoy
