@@ -20,12 +20,13 @@ class PublicarCarrerasTests:
     def test_publica_y_verifica(self, carrera, administradora, fuente):
         antes = timezone.now()
 
-        cantidad = services.publicar_carreras(
+        resultado = services.publicar_carreras(
             _carreras(carrera), admin=administradora
         )
 
         carrera.refresh_from_db()
-        assert cantidad == 1
+        assert resultado.publicadas == 1
+        assert resultado.incompletas == []
         assert carrera.estado == Carrera.Estado.PUBLICADA
         assert carrera.verificado_en >= antes
         assert not carrera.pendiente_de_actualizacion
@@ -74,7 +75,30 @@ class PublicarCarrerasTests:
 
         assert services.publicar_carreras(
             queryset, admin=administradora
-        ) == 1
+        ).publicadas == 1
+
+    def test_no_publica_carreras_incompletas(
+        self, carrera, instituto, fuente, administradora
+    ):
+        # Decisión 03: una carrera detectada por la ingesta puede no tener
+        # área, título ni duración; así no se publica.
+        borrador = Carrera.objects.create(
+            instituto=instituto, nombre="Tecnicatura en Turismo",
+            fuente=fuente,
+        )
+
+        resultado = services.publicar_carreras(
+            _carreras(carrera, borrador), admin=administradora
+        )
+
+        borrador.refresh_from_db()
+        assert resultado.publicadas == 1
+        assert borrador.estado == Carrera.Estado.BORRADOR
+        assert borrador.verificado_en is None
+        [(omitida, faltantes)] = resultado.incompletas
+        assert omitida == borrador
+        assert faltantes == ["área de estudio", "título", "duración (años)"]
+        assert not Auditoria.objects.filter(entidad_id=borrador.pk).exists()
 
 
 class DarDeBajaCarrerasTests:

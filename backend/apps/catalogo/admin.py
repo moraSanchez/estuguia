@@ -9,6 +9,7 @@
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils.html import format_html
 
 from apps.trazabilidad.admin_mixins import (
@@ -60,7 +61,7 @@ class SedeInline(admin.StackedInline):
     model = Sede
     extra = 0
     autocomplete_fields = ("localidad",)
-    fields = ("direccion", "localidad", ("lat", "lng"))
+    fields = ("direccion", "localidad", ("lat", "lng"), "cueanexo")
 
 
 class InstitutoAdminForm(FuenteCambioFormMixin, forms.ModelForm):
@@ -82,7 +83,7 @@ class InstitutoAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
         "nombre", "gestion", "cue", "convenio_activo", "verificado_en",
     )
     list_filter = ("gestion", "convenio_activo")
-    search_fields = ("nombre", "cue")
+    search_fields = ("nombre", "cue", "sedes__cueanexo")
     fieldsets = (
         (None, {"fields": ("nombre", ("cue", "gestion"), "sitio_web")}),
         (
@@ -105,7 +106,9 @@ class SedeAdmin(admin.ModelAdmin):
     exige la fuente del cambio. No aparece en el índice del panel.
     """
 
-    search_fields = ("direccion", "instituto__nombre", "localidad__nombre")
+    search_fields = (
+        "direccion", "instituto__nombre", "localidad__nombre", "cueanexo",
+    )
 
     def get_model_perms(self, request):
         return {}
@@ -143,6 +146,27 @@ class OfertaSedeFormSet(forms.BaseInlineFormSet):
                 )
 
 
+class DatosCompletosFilter(admin.SimpleListFilter):
+    """Filtra las carreras que todavía no se pueden publicar."""
+
+    title = "datos para publicar"
+    parameter_name = "completa"
+
+    def lookups(self, request, model_admin):
+        return (("no", "Faltan datos"), ("si", "Completas"))
+
+    def queryset(self, request, queryset):
+        incompletas = (
+            Q(area__isnull=True) | Q(duracion_anios__isnull=True)
+            | Q(titulo="")
+        )
+        if self.value() == "no":
+            return queryset.filter(incompletas)
+        if self.value() == "si":
+            return queryset.exclude(incompletas)
+        return queryset
+
+
 class OfertaSedeInline(admin.TabularInline):
     model = OfertaSede
     formset = OfertaSedeFormSet
@@ -166,7 +190,8 @@ class CarreraAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
         "verificado_en", "pendiente_insignia",
     )
     list_filter = (
-        "estado", "area", "instituto__gestion", "ofertas__modalidad",
+        "estado", DatosCompletosFilter, "area", "instituto__gestion",
+        "ofertas__modalidad",
     )
     search_fields = ("nombre", "titulo", "instituto__nombre")
     list_select_related = ("instituto", "area")
@@ -195,6 +220,8 @@ class CarreraAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
 
     @admin.display(description="verificación", ordering="verificado_en")
     def pendiente_insignia(self, obj):
+        if obj.campos_faltantes_para_publicar():
+            return insignia("Faltan datos para publicar", "aviso")
         if obj.pendiente_de_actualizacion:
             return insignia("Pendiente de actualización", "aviso")
         return insignia("Al día", "ok")
@@ -204,12 +231,21 @@ class CarreraAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
         permissions=("change",),
     )
     def accion_publicar(self, request, queryset):
-        cantidad = services.publicar_carreras(queryset, admin=request.user)
-        self.message_user(
-            request,
-            f"{cantidad} carrera(s) publicada(s) y verificada(s) hoy.",
-            messages.SUCCESS,
-        )
+        resultado = services.publicar_carreras(queryset, admin=request.user)
+        if resultado.publicadas:
+            self.message_user(
+                request,
+                f"{resultado.publicadas} carrera(s) publicada(s) y "
+                "verificada(s) hoy.",
+                messages.SUCCESS,
+            )
+        for carrera, faltantes in resultado.incompletas:
+            self.message_user(
+                request,
+                f"No se publicó «{carrera.nombre}» ({carrera.instituto}): "
+                f"falta {', '.join(faltantes)}.",
+                messages.WARNING,
+            )
 
     @admin.action(
         description="Dar de baja las carreras seleccionadas",
