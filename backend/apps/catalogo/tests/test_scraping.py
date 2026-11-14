@@ -21,6 +21,7 @@ from apps.catalogo.ingesta.scraping.extractores.sitio_generico import (
     ExtractorSitioGenerico,
     carreras_en_html,
     nombre_de_carrera,
+    unir_titulos,
 )
 from apps.catalogo.ingesta.scraping.modelos import CarreraDetectada
 from apps.catalogo.models import Carrera
@@ -183,6 +184,40 @@ class ExtractorGenericoTests:
         assert f"{SITIO}/contacto" not in pedidos
         assert f"{SITIO}/plan.pdf" not in pedidos
         assert not any("otro.example" in p for p in pedidos)
+
+    def test_une_titulo_sin_superior_y_con_errata(self):
+        # Caso real (ias.org.ar): la carrera no dice "Superior" y el
+        # título tiene una errata; sigue siendo la misma carrera.
+        carreras = [
+            CarreraDetectada(
+                "Tecnicatura en Administracion de los Recursos Humanos",
+                f"{SITIO}/",
+            ),
+            CarreraDetectada("Tecnicatura en Marketing", f"{SITIO}/"),
+            CarreraDetectada(
+                "Técnico Superior en Adminstración de los Recursos Humanos",
+                f"{SITIO}/rrhh", Decimal("3"),
+            ),
+            CarreraDetectada("Técnico Superior en Marketing", f"{SITIO}/mk"),
+            CarreraDetectada("Técnico Superior en Gastronomía", f"{SITIO}/g"),
+        ]
+
+        unidas = {c.nombre: c for c in unir_titulos(carreras)}
+
+        assert set(unidas) == {
+            "Tecnicatura en Administracion de los Recursos Humanos",
+            "Tecnicatura en Marketing",
+            # Sin tecnicatura equivalente: queda como carrera.
+            "Técnico Superior en Gastronomía",
+        }
+        rrhh = unidas["Tecnicatura en Administracion de los Recursos Humanos"]
+        assert rrhh.titulo == (
+            "Técnico Superior en Adminstración de los Recursos Humanos"
+        )
+        assert rrhh.duracion_anios == Decimal("3")
+        assert unidas["Tecnicatura en Marketing"].titulo == (
+            "Técnico Superior en Marketing"
+        )
 
     def test_respeta_el_maximo_de_paginas(self):
         cliente, _ = cliente_con({

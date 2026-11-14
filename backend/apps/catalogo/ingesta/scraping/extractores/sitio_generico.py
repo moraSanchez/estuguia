@@ -11,6 +11,7 @@ Estrategia (requests + BeautifulSoup; Playwright opcional):
 4. Si el mismo texto dice la duración ("3 años"), la toma. No deduce el
    título ni el área: eso lo completa la administradora.
 """
+import difflib
 import re
 from dataclasses import replace
 from decimal import Decimal
@@ -75,39 +76,51 @@ PATRON_TITULO = re.compile(r"^t[eé]cnic[oa](?:/a)?\s+", re.IGNORECASE)
 PATRON_TECNICATURA = re.compile(r"^tecnicatura\s+", re.IGNORECASE)
 
 
+SIMILITUD_TITULO = 0.92
+
+
 def _resto(nombre, patron):
-    """Clave de lo que sigue a "Técnico/a" o "Tecnicatura"."""
-    return clave(patron.sub("", nombre, count=1))
+    """Clave de lo que sigue a "Técnico/a" o "Tecnicatura", sin la palabra
+    "Superior" (muchos sitios la usan en el título y no en la carrera)."""
+    resto = clave(patron.sub("", nombre, count=1))
+    return resto.removeprefix("SUPERIOR ")
+
+
+def _parecidos(a, b):
+    # Tolera erratas del sitio ("Adminstración" / "Administración").
+    return a == b or difflib.SequenceMatcher(None, a, b).ratio() >= (
+        SIMILITUD_TITULO
+    )
 
 
 def unir_titulos(carreras):
-    """Si el sitio muestra "Tecnicatura Superior en X" y "Técnico Superior
-    en X", el segundo es el título del primero, no otra carrera."""
-    tecnicaturas = {
-        _resto(c.nombre, PATRON_TECNICATURA): c
-        for c in carreras if PATRON_TECNICATURA.match(c.nombre)
-    }
+    """Si el sitio muestra "Tecnicatura (Superior) en X" y "Técnico
+    Superior en X", el segundo es el título del primero, no otra carrera."""
+    tecnicaturas = [c for c in carreras if PATRON_TECNICATURA.match(c.nombre)]
+    restos = [_resto(c.nombre, PATRON_TECNICATURA) for c in tecnicaturas]
+    actualizadas = {}
     resultado = []
     for carrera in carreras:
         if PATRON_TITULO.match(carrera.nombre):
-            tecnicatura = tecnicaturas.get(
-                _resto(carrera.nombre, PATRON_TITULO)
+            resto = _resto(carrera.nombre, PATRON_TITULO)
+            indice = next(
+                (i for i, r in enumerate(restos) if _parecidos(resto, r)),
+                None,
             )
-            if tecnicatura is not None:
-                tecnicaturas[_resto(tecnicatura.nombre,
-                                    PATRON_TECNICATURA)] = replace(
-                    tecnicatura,
-                    titulo=tecnicatura.titulo or carrera.nombre,
-                    duracion_anios=(tecnicatura.duracion_anios
+            if indice is not None:
+                base = actualizadas.get(indice, tecnicaturas[indice])
+                actualizadas[indice] = replace(
+                    base,
+                    titulo=base.titulo or carrera.nombre,
+                    duracion_anios=(base.duracion_anios
                                     or carrera.duracion_anios),
                 )
                 continue
         resultado.append(carrera)
-    return [
-        tecnicaturas.get(_resto(c.nombre, PATRON_TECNICATURA), c)
-        if PATRON_TECNICATURA.match(c.nombre) else c
-        for c in resultado
-    ]
+    reemplazos = {
+        id(tecnicaturas[i]): nueva for i, nueva in actualizadas.items()
+    }
+    return [reemplazos.get(id(c), c) for c in resultado]
 
 
 def duracion_en(texto):
