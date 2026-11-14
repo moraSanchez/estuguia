@@ -3,14 +3,22 @@
 La web usa sesión de Django (cookies); la app Android usa la API con JWT.
 Ambas comparten las reglas de ``apps.cuentas.servicios`` y los filtros
 del catálogo (``apps.api.catalogo.filtros``).
+
+Diseño: wireframe interactivo de ESTUGUIA
+(docs/diseno/wireframe/estuguia_wireframe.html). Cada pestaña del
+wireframe es una página: inicio, buscar, test vocacional, comunidad y
+panel (solo equipo).
 """
+from collections import OrderedDict
+
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Prefetch, Q
-from django.http import HttpResponseBadRequest
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -22,6 +30,8 @@ from apps.api.catalogo.filtros import (
     CarreraFiltroSerializer,
     filtrar_carreras,
 )
+from apps.catalogo import selectors as catalogo_selectors
+from apps.catalogo import services as catalogo_services
 from apps.catalogo.models import (
     Carrera,
     Instituto,
@@ -29,13 +39,19 @@ from apps.catalogo.models import (
     PeriodoInscripcion,
     Sede,
 )
+from apps.comunidad import selectors as comunidad_selectors
+from apps.comunidad import services as comunidad_services
+from apps.comunidad.models import Relacion, alias
 from apps.cuentas import google, servicios
+from apps.monitoreo import selectors as monitoreo_selectors
+from apps.vocacional import selectors as vocacional_selectors
 
 from .forms import (
     INPUT_CONTRASENA,
     DeclaracionesGoogleForm,
     LoginForm,
     PerfilForm,
+    PublicacionForm,
     RecuperarContrasenaForm,
     RegistroForm,
 )
@@ -45,7 +61,16 @@ BACKEND_SESION = "django.contrib.auth.backends.ModelBackend"
 SESION_GOOGLE = "registro_google"
 
 # Opciones de los filtros del buscador (valor, etiqueta).
-OPCIONES_ZONA = [("CABA", "CABA"), ("Buenos Aires", "Prov. Buenos Aires")]
+OPCIONES_ZONA = [
+    ("CABA", "CABA"),
+    ("Buenos Aires", "GBA / Prov. Buenos Aires"),
+]
+# El padrón oficial guarda CABA con su nombre completo: la zona "CABA"
+# busca las dos formas.
+PROVINCIAS_POR_ZONA = {
+    "CABA": ["CABA", "Ciudad Autónoma de Buenos Aires"],
+    "Buenos Aires": ["Buenos Aires"],
+}
 OPCIONES_TURNO = [("mañana", "Mañana"), ("tarde", "Tarde"), ("noche", "Noche")]
 OPCIONES_ORDEN = [
     ("nombre", "Nombre (A - Z)"),
@@ -105,14 +130,49 @@ def _destino_seguro(request, por_defecto):
 # ---------------------------------------------------------------------
 # Páginas públicas
 # ---------------------------------------------------------------------
+# Burbujas del hero del inicio (texto que se busca).
+BURBUJAS = [
+    ("Análisis de Sistemas", "AnálisisDeSistemas", "text-brand-600"),
+    ("Enfermería", "Enfermería", "text-emerald-600"),
+    ("Diseño", "DiseñoGráfico", "text-indigoSoft-600"),
+    ("Profesorado", "Profesorados", "text-amber-600"),
+    ("Administración", "Administración", "text-brand-600"),
+    ("Gastronomía", "Gastronomía", "text-rose-500"),
+]
+
+
 def inicio(request):
-    return render(request, "web/inicio.html")
+    return render(
+        request,
+        "web/inicio.html",
+        {
+            "areas": catalogo_selectors.areas_con_publicadas()[:6],
+            "destacadas": catalogo_selectors.carreras_destacadas(),
+            "total_publicadas": catalogo_selectors.total_publicadas(),
+            "burbujas": BURBUJAS,
+        },
+    )
+
+
+def _agrupar_por_instituto(carreras):
+    """Agrupa las carreras de la página por instituto, en orden."""
+    grupos = OrderedDict()
+    for carrera in carreras:
+        grupos.setdefault(carrera.instituto_id, {
+            "instituto": carrera.instituto, "carreras": [],
+        })["carreras"].append(carrera)
+    return list(grupos.values())
 
 
 def buscar(request):
     """RF04: búsqueda y filtros, sin necesidad de registrarse."""
     filtros = CarreraFiltroSerializer(data=request.GET)
-    datos = filtros.validated_data if filtros.is_valid() else {}
+    datos = dict(filtros.validated_data) if filtros.is_valid() else {}
+    if datos.get("provincia"):
+        datos["provincia"] = [
+            p for zona in datos["provincia"]
+            for p in PROVINCIAS_POR_ZONA.get(zona, [zona])
+        ]
     carreras = filtrar_carreras(
         Carrera.objects.filter(estado=PUBLICADA).select_related(
             "instituto", "area"
@@ -135,15 +195,18 @@ def buscar(request):
         "web/buscar.html",
         {
             "pagina": pagina,
+            "institutos": _agrupar_por_instituto(pagina.object_list),
             "total": pagina.paginator.count,
             "filtros_invalidos": not filtros.is_valid(),
             "q": request.GET.get("q", ""),
             "grupos": _grupos_de_filtros(request),
+            "areas": catalogo_selectors.areas_con_publicadas(),
+            "area_elegida": datos.get("area"),
             "orden": datos.get("orden", "nombre"),
             "opciones_orden": OPCIONES_ORDEN,
             "hay_filtros": any(
                 request.GET.getlist(nombre) for nombre, _, _ in GRUPOS_FILTROS
-            ),
+            ) or "area" in datos,
             "querystring": sin_pagina.urlencode(),
         },
     )
@@ -198,8 +261,240 @@ def ficha_instituto(request, pk):
     )
 
 
+# Áreas de referencia del test (código RIASEC) cuando todavía no hay
+# áreas cargadas en el catálogo.
+AREAS_REFERENCIA = [
+    ("Tecnología e IT", "IC"), ("Salud", "SI"), ("Profesorados", "SA"),
+    ("Diseño y Multimedia", "AE"), ("Gestión y Negocios", "EC"),
+    ("Gastronomía y Turismo", "RA"),
+]
+
+
 def test_vocacional(request):
-    return render(request, "web/test_vocacional.html")
+    """RF07/RF08: test RIASEC con reglas fijas (el puntaje no usa IA)."""
+    version, preguntas = vocacional_selectors.preguntas_test()
+    areas = list(catalogo_selectors.areas_estudio())
+    carreras = catalogo_selectors.carreras_por_area([a.pk for a in areas])
+    datos_areas = [
+        {
+            "id": area.pk,
+            "nombre": area.nombre,
+            "riasec": area.codigo_riasec,
+            "url": f"{reverse('web:buscar')}?area={area.pk}",
+            "carreras": [
+                {
+                    "nombre": c.nombre,
+                    "instituto": c.instituto.nombre,
+                    "url": reverse("web:ficha_carrera", args=[c.pk]),
+                }
+                for c in carreras.get(area.pk, [])
+            ],
+        }
+        for area in areas
+    ] or [
+        {"id": None, "nombre": nombre, "riasec": codigo,
+         "url": reverse("web:buscar"), "carreras": []}
+        for nombre, codigo in AREAS_REFERENCIA
+    ]
+    return render(
+        request,
+        "web/test_vocacional.html",
+        {
+            "version_test": version,
+            "datos_test": {"preguntas": preguntas, "areas": datos_areas},
+            "total_preguntas": len(preguntas),
+        },
+    )
+
+
+# ---------------------------------------------------------------------
+# Comunidad: consultas y reseñas (decisión 04)
+# ---------------------------------------------------------------------
+TEMAS_POPULARES = [
+    "Enfermería", "Trabajar y estudiar", "Profesorados", "Programación",
+    "Inscripción 2027",
+]
+
+
+def comunidad(request, form=None):
+    categoria = request.GET.get("categoria", "")
+    texto = request.GET.get("q", "")
+    orden = request.GET.get("orden", "recientes")
+    publicaciones = comunidad_selectors.publicaciones(
+        request.user, categoria=categoria, texto=texto, orden=orden
+    )
+    pagina = Paginator(publicaciones, 10).get_page(request.GET.get("page"))
+    for publicacion in pagina.object_list:
+        publicacion.alias_autor = alias(publicacion.autor)
+        for respuesta in publicacion.respuestas_visibles:
+            respuesta.alias_autor = alias(respuesta.autor)
+    sin_pagina = request.GET.copy()
+    sin_pagina.pop("page", None)
+    return render(
+        request,
+        "web/comunidad.html",
+        {
+            "pagina": pagina,
+            "categorias": comunidad_selectors.CATEGORIAS,
+            "categoria": categoria,
+            "q": texto,
+            "orden": orden,
+            "votadas": comunidad_selectors.ids_votados(
+                request.user, [p.pk for p in pagina.object_list]
+            ),
+            "form": form or PublicacionForm(),
+            "abrir_formulario": form is not None,
+            "relaciones": Relacion.choices,
+            "temas": TEMAS_POPULARES,
+            "querystring": sin_pagina.urlencode(),
+            "volver": request.get_full_path(),
+        },
+        status=400 if form is not None else 200,
+    )
+
+
+def _volver_a_comunidad(request, ancla=""):
+    destino = _destino_seguro(request, reverse("web:comunidad"))
+    return redirect(f"{destino}{ancla}")
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def comunidad_publicar(request):
+    form = PublicacionForm(request.POST)
+    if form.is_valid():
+        try:
+            comunidad_services.crear_publicacion(
+                request.user, **form.cleaned_data
+            )
+        except ValidationError as error:
+            for campo, errores in error.message_dict.items():
+                for mensaje in errores:
+                    form.add_error(
+                        campo if campo in form.fields else None, mensaje
+                    )
+        else:
+            messages.success(
+                request,
+                "Publicación enviada. Se verá para todos después de la "
+                "moderación (hasta 72 h).",
+            )
+            return redirect("web:comunidad")
+    return comunidad(request, form=form)
+
+
+def _publicacion_o_404(pk):
+    publicacion = comunidad_selectors.publicacion_visible(pk)
+    if publicacion is None:
+        raise Http404("Publicación no disponible.")
+    return publicacion
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def comunidad_votar(request, pk):
+    publicacion = _publicacion_o_404(pk)
+    comunidad_services.alternar_voto(publicacion, request.user)
+    return _volver_a_comunidad(request, f"#publicacion-{pk}")
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def comunidad_responder(request, pk):
+    publicacion = _publicacion_o_404(pk)
+    try:
+        comunidad_services.responder(
+            publicacion, request.user,
+            texto=request.POST.get("texto", ""),
+            relacion=request.POST.get("relacion", ""),
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        messages.success(
+            request,
+            "Respuesta enviada. Se verá para todos después de la moderación.",
+        )
+    return _volver_a_comunidad(request, f"#publicacion-{pk}")
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def comunidad_denunciar(request, pk):
+    publicacion = _publicacion_o_404(pk)
+    nueva = comunidad_services.denunciar(
+        publicacion, request.user, motivo=request.POST.get("motivo", "")
+    )
+    messages.info(
+        request,
+        "Gracias. El equipo revisa las denuncias en un plazo máximo de 72 h."
+        if nueva else "Ya habías denunciado esta publicación.",
+    )
+    return _volver_a_comunidad(request)
+
+
+# ---------------------------------------------------------------------
+# Panel de revisión del catálogo (solo equipo; mismas reglas que el admin)
+# ---------------------------------------------------------------------
+solo_equipo = user_passes_test(
+    lambda u: u.is_active and u.is_staff, login_url="web:ingresar"
+)
+
+
+@solo_equipo
+def panel(request):
+    if request.method == "POST":
+        ids = [int(i) for i in request.POST.getlist("carreras") if i.isdigit()]
+        if not ids:
+            messages.warning(request, "Seleccioná al menos una carrera.")
+        else:
+            resultado = catalogo_services.publicar_carreras(
+                catalogo_selectors.carreras_para_revisar().filter(pk__in=ids),
+                admin=request.user,
+            )
+            if resultado.publicadas:
+                messages.success(
+                    request,
+                    f"{resultado.publicadas} carrera(s) publicada(s) y "
+                    "verificada(s) hoy.",
+                )
+            if resultado.incompletas:
+                messages.warning(
+                    request,
+                    f"{len(resultado.incompletas)} sin publicar: les faltan "
+                    "área, título o duración.",
+                )
+        return redirect(_destino_seguro(request, reverse("web:panel")))
+
+    estado = request.GET.get("estado", "")
+    texto = request.GET.get("q", "")
+    solo_incompletas = request.GET.get("incompletas") == "1"
+    carreras = catalogo_selectors.carreras_para_revisar(
+        estado=estado, texto=texto, solo_incompletas=solo_incompletas
+    )
+    pagina = Paginator(carreras, 25).get_page(request.GET.get("page"))
+    resumen = catalogo_selectors.resumen_catalogo()
+    sin_pagina = request.GET.copy()
+    sin_pagina.pop("page", None)
+    return render(
+        request,
+        "web/panel.html",
+        {
+            "pagina": pagina,
+            "resumen": resumen,
+            "alertas": monitoreo_selectors.resumen_alertas(),
+            "estado": estado,
+            "estados": [
+                ("", "Todas", resumen["borradores"] + resumen["publicadas"]),
+                ("borrador", "Borrador", resumen["borradores"]),
+                ("publicada", "Publicada", resumen["publicadas"]),
+            ],
+            "q": texto,
+            "solo_incompletas": solo_incompletas,
+            "querystring": sin_pagina.urlencode(),
+            "volver": request.get_full_path(),
+        },
+    )
 
 
 def terminos(request):

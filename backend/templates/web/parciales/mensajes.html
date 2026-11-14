@@ -1,11 +1,14 @@
 {% if messages %}
-<div class="max-w-5xl w-full mx-auto px-4 md:px-8 pt-4 space-y-2" role="status">
+<div class="fixed bottom-20 md:bottom-5 right-5 left-5 sm:left-auto z-50 space-y-2 max-w-sm sm:ml-auto" role="status" aria-live="polite" data-mensajes>
   {% for mensaje in messages %}
-    <div class="p-3 text-xs font-semibold rounded-xl flex items-center gap-2 border
-      {% if mensaje.tags == 'error' %}bg-red-50 border-red-200 text-red-600
-      {% elif mensaje.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-700
-      {% else %}bg-blue-50 border-blue-200 text-blue-700{% endif %}">
-      <span>{% if mensaje.tags == 'error' %}⚠️{% elif mensaje.tags == 'success' %}✨{% else %}ℹ️{% endif %}</span>
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2.5" data-mensaje>
+      {% if mensaje.tags == 'error' %}
+        <i data-lucide="circle-alert" class="w-4 h-4 text-rose-400 shrink-0"></i>
+      {% elif mensaje.tags == 'warning' %}
+        <i data-lucide="triangle-alert" class="w-4 h-4 text-amber-400 shrink-0"></i>
+      {% else %}
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+      {% endif %}
       <span>{{ mensaje }}</span>
     </div>
   {% endfor %}

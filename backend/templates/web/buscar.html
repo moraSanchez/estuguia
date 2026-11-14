@@ -1,112 +1,162 @@
 {% extends "web/base.html" %}
 {% load static %}
 
-{% block titulo %}ESTUGUIA - Buscador de carreras{% endblock %}
-{% block body_clases %}relative{% endblock %}
+{% block titulo %}Buscar carreras | EstuGuia{% endblock %}
 
 {% block contenido %}
-<form method="get" action="{% url 'web:buscar' %}" id="form-buscar" class="flex-1 max-w-7xl w-full mx-auto grid grid-cols-1 md:grid-cols-4">
+<form method="get" action="{% url 'web:buscar' %}" id="form-buscar" class="flex-1 bg-indigoSoft-50/70">
 
-  <aside id="sidebar-filtros" class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm hidden flex-col justify-end md:static md:z-auto md:bg-transparent md:backdrop-blur-none md:flex md:col-span-1 border-r border-gray-200">
-    <div class="bg-white w-full max-h-[85vh] rounded-t-3xl p-6 overflow-y-auto space-y-6 md:bg-gray-50 md:rounded-none md:max-h-none md:h-full md:flex md:flex-col md:justify-between md:gap-6">
-      <div class="flex items-center justify-between border-b border-gray-100 pb-2 md:hidden">
-        <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider">Filtros</h3>
-        <button type="button" id="btn-cerrar-modal" class="text-gray-400 hover:text-gray-600 text-lg font-bold p-1" aria-label="Cerrar filtros">✕</button>
+  <!-- Encabezado con buscador -->
+  <div class="hero-sky-bg">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-14 text-center">
+      <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+        <i data-lucide="layers" class="w-3.5 h-3.5"></i> Catálogo terciario verificado · CABA y GBA
+      </span>
+      <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Buscá tu carrera terciaria</h1>
+      <p class="mt-2 text-sm sm:text-base text-slate-600 max-w-xl mx-auto">Tecnicaturas superiores y profesorados con fuente oficial y fecha de verificación. Sin registrarte.</p>
+      <div class="mt-6 max-w-2xl mx-auto flex items-center gap-2 p-2 rounded-full bg-white shadow-xl shadow-brand-900/10 border border-slate-100" role="search">
+        <i data-lucide="search" class="w-5 h-5 text-brand-500 ml-3 shrink-0"></i>
+        <label for="buscar-texto" class="sr-only">Carrera, instituto o localidad</label>
+        <input id="buscar-texto" type="search" name="q" value="{{ q }}" placeholder="Carrera, instituto o localidad (ej. Enfermería, Morón)"
+               class="w-full bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none py-2">
+        <button type="submit" class="btn-gradient-primary px-5 py-2.5 rounded-full text-white font-semibold text-sm shrink-0 cursor-pointer">Buscar</button>
       </div>
+    </div>
+  </div>
 
-      <div class="space-y-6">
-        <h3 class="hidden md:block text-xs font-black text-gray-900 uppercase tracking-wider">Filtros</h3>
-        <div class="space-y-5 text-xs font-medium text-gray-700">
-          {% for grupo in grupos %}
-            <fieldset class="space-y-2">
-              <legend class="block text-gray-400 font-bold uppercase text-[10px] tracking-wider mb-2">{{ grupo.titulo }}</legend>
-              <div class="space-y-2 pl-1">
-                {% for opcion in grupo.opciones %}
-                  <label class="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" name="{{ grupo.nombre }}" value="{{ opcion.valor }}" {% if opcion.marcada %}checked{% endif %} class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 accent-blue-600">
-                    <span>{{ opcion.etiqueta }}</span>
-                  </label>
-                {% endfor %}
-              </div>
-            </fieldset>
-          {% endfor %}
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 pb-28 md:pb-16 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Filtros laterales (en celular, panel desplegable) -->
+    <div class="lg:hidden">
+      <button type="button" id="btn-abrir-modal" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-white border border-slate-100 shadow-sm font-display font-bold text-sm text-slate-900">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigoSoft-600"></i> Filtros{% if hay_filtros %} · activos{% endif %}
+      </button>
+    </div>
+    <aside id="sidebar-filtros" aria-label="Filtros"
+           class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm hidden flex-col justify-end lg:static lg:z-auto lg:bg-transparent lg:backdrop-blur-none lg:flex lg:col-span-3">
+      <div class="bg-white w-full max-h-[85vh] overflow-y-auto rounded-t-3xl lg:rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 p-5 space-y-5 lg:max-h-none lg:sticky lg:top-24 self-start">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display font-bold text-base text-slate-900">Filtros</h2>
+          <div class="flex items-center gap-3">
+            <a href="{% url 'web:buscar' %}" class="text-xs font-semibold text-brand-600 hover:underline">Limpiar</a>
+            <button type="button" id="btn-cerrar-modal" class="lg:hidden w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center" aria-label="Cerrar filtros"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
         </div>
-      </div>
 
-      <div class="pt-4 border-t border-gray-200 space-y-2">
-        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs transition shadow-md shadow-blue-100 flex items-center justify-center gap-1">
-          Aplicar filtros
-        </button>
-        {% if hay_filtros or q %}
-          <a href="{% url 'web:buscar' %}" class="block w-full text-center text-xs font-semibold text-gray-400 hover:text-gray-600 transition py-1">Limpiar todo</a>
-        {% endif %}
-      </div>
-    </div>
-  </aside>
-
-  <section class="col-span-1 md:col-span-3 p-4 md:p-8 bg-white space-y-6">
-
-    <div class="flex gap-2">
-      <label for="input-busqueda" class="sr-only">Buscar por carrera, instituto o zona</label>
-      <input type="text" id="input-busqueda" name="q" value="{{ q }}"
-             placeholder="Buscar por carrera, instituto o zona... Ej: Enfermería, Morón"
-             class="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm font-medium outline-none focus:bg-white focus:border-blue-600 transition">
-      <button type="submit" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition">Buscar</button>
-    </div>
-
-    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 border-b border-gray-100 pb-3">
-      <h2 class="text-xs text-gray-400 font-bold uppercase tracking-wider">
-        {{ total }} carrera{{ total|pluralize }} encontrada{{ total|pluralize }}
-      </h2>
-      <div class="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
-        <label for="ordenar-resultados">Ordenar resultados:</label>
-        <select id="ordenar-resultados" name="orden" class="bg-gray-50 border border-gray-200 rounded-lg p-1 outline-none text-xs focus:border-blue-600 transition">
-          {% for valor, etiqueta in opciones_orden %}
-            <option value="{{ valor }}" {% if valor == orden %}selected{% endif %}>{{ etiqueta }}</option>
-          {% endfor %}
-        </select>
-      </div>
-    </div>
-
-    {% if filtros_invalidos %}
-      <div class="p-3 text-xs font-semibold rounded-xl flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-800">
-        ⚠️ Algunos filtros no son válidos y se ignoraron.
-      </div>
-    {% endif %}
-
-    {% if pagina.object_list %}
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-16 md:pb-0">
-        {% for carrera in pagina %}
-          {% include "web/parciales/tarjeta_carrera.html" %}
+        {% for grupo in grupos %}
+          <fieldset>
+            <legend class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">{{ grupo.titulo }}</legend>
+            {% for opcion in grupo.opciones %}
+              <label class="filtro-check">
+                <input type="checkbox" name="{{ grupo.nombre }}" value="{{ opcion.valor }}" data-autoenviar {% if opcion.marcada %}checked{% endif %}>
+                {{ opcion.etiqueta }}
+              </label>
+            {% endfor %}
+          </fieldset>
         {% endfor %}
+
+        {% if areas %}
+          <fieldset>
+            <legend class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Área de estudio</legend>
+            <label class="filtro-check"><input type="radio" name="area" value="" data-autoenviar {% if not area_elegida %}checked{% endif %}> Todas</label>
+            {% for area in areas %}
+              <label class="filtro-check">
+                <input type="radio" name="area" value="{{ area.pk }}" data-autoenviar {% if area_elegida == area.pk %}checked{% endif %}>
+                {{ area.nombre }} <span class="ml-auto text-[11px] text-slate-400">{{ area.cantidad }}</span>
+              </label>
+            {% endfor %}
+          </fieldset>
+        {% endif %}
+
+        <button type="submit" class="w-full btn-gradient-primary py-3 rounded-full text-white font-semibold text-sm">Aplicar filtros</button>
+        <p class="text-[11px] text-slate-400 leading-snug border-t border-slate-100 pt-3">El orden depende solo de tus filtros: los convenios no compran posiciones.</p>
       </div>
+    </aside>
+
+    <!-- Resultados -->
+    <section class="lg:col-span-9 space-y-4" aria-label="Resultados">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-slate-600" aria-live="polite">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>
+          <strong class="text-slate-900">{{ total }} carrera{{ total|pluralize }}</strong>
+          {% if institutos %}en {{ institutos|length }} instituto{{ institutos|length|pluralize }} (esta página){% endif %}
+        </p>
+        <label class="flex items-center gap-2 text-sm text-slate-600">
+          Ordenar por
+          <select id="ordenar-resultados" name="orden" class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:outline-none focus:border-brand-500">
+            {% for valor, etiqueta in opciones_orden %}
+              <option value="{{ valor }}" {% if valor == orden %}selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+
+      {% if filtros_invalidos %}
+        <p class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">Algún filtro no es válido y se ignoró.</p>
+      {% endif %}
+
+      {% for grupo in institutos %}
+        {% with inst=grupo.instituto %}
+        <article class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6 hover:shadow-xl hover:shadow-indigoSoft-600/10 transition-shadow">
+          <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="flex items-start gap-3.5">
+              <div class="w-12 h-12 rounded-2xl {% if inst.gestion == 'estatal' %}bg-emerald-50 text-emerald-700{% else %}bg-brand-50 text-brand-700{% endif %} font-display font-extrabold flex items-center justify-center shrink-0">
+                {% include "web/parciales/iniciales.html" with nombre=inst.nombre %}
+              </div>
+              <div>
+                <h2 class="font-display font-bold text-lg text-slate-900 leading-snug">
+                  <a href="{% url 'web:ficha_instituto' inst.pk %}" class="hover:text-brand-600 transition">{{ inst.nombre }}</a>
+                </h2>
+                {% with oferta=grupo.carreras.0.ofertas.all.0 %}
+                  {% if oferta %}<p class="text-sm text-slate-500 flex items-center gap-1 mt-0.5"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> {{ oferta.sede.localidad.nombre }} · {{ oferta.sede.localidad.partido }}</p>{% endif %}
+                {% endwith %}
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 sm:justify-end">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold {% if inst.gestion == 'estatal' %}bg-emerald-50 text-emerald-700{% else %}bg-brand-50 text-brand-700{% endif %}">Gestión {{ inst.get_gestion_display }}</span>
+              {% if inst.convenio_activo %}<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigoSoft-50 text-indigoSoft-600">Convenio · recibe consultas</span>{% endif %}
+            </div>
+          </header>
+          <ul class="mt-4 space-y-2">
+            {% for carrera in grupo.carreras %}
+              <li class="p-3 rounded-2xl bg-slate-50/70 border border-slate-100 hover:bg-white hover:border-indigoSoft-100 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 group">
+                <div>
+                  <p class="font-semibold text-sm text-slate-900 group-hover:text-brand-600 transition-colors">{{ carrera.nombre }}</p>
+                  {% regroup carrera.ofertas.all|dictsort:"modalidad" by get_modalidad_display as modalidades %}
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    {{ carrera.duracion_anios|floatformat:"-1" }} años · {{ carrera.area.nombre }}{% for m in modalidades %} · {{ m.grouper }}{% endfor %}
+                    {% if carrera.pendiente_de_actualizacion %}<span class="ml-1 text-amber-700 font-semibold">· Información pendiente de actualización</span>{% endif %}
+                  </p>
+                </div>
+                <a href="{% url 'web:ficha_carrera' carrera.pk %}" class="px-3.5 py-2 rounded-xl bg-indigoSoft-600 hover:bg-indigoSoft-500 text-white text-xs font-semibold transition shrink-0 text-center">Ver ficha</a>
+              </li>
+            {% endfor %}
+          </ul>
+        </article>
+        {% endwith %}
+      {% empty %}
+        <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-10 text-center">
+          <div class="w-14 h-14 rounded-2xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mx-auto"><i data-lucide="search-x" class="w-6 h-6"></i></div>
+          <p class="mt-4 font-display font-bold text-slate-900">No encontramos carreras con esos filtros</p>
+          <p class="text-sm text-slate-500 mt-1">Probá quitar algún filtro o ampliar la zona.</p>
+          <a href="{% url 'web:buscar' %}" class="mt-4 inline-block px-5 py-2 rounded-full bg-white border border-slate-200 text-sm font-semibold text-brand-600 hover:bg-brand-50">Quitar filtros</a>
+        </div>
+      {% endfor %}
 
       {% if pagina.has_other_pages %}
-        <nav class="flex items-center justify-between pt-2 text-xs font-bold" aria-label="Paginación">
+        <nav class="flex items-center justify-center gap-2 pt-2" aria-label="Paginación">
           {% if pagina.has_previous %}
-            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ pagina.previous_page_number }}" class="px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-gray-600 hover:border-blue-200 hover:text-blue-600 transition">← Anterior</a>
-          {% else %}<span></span>{% endif %}
-          <span class="text-gray-400">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            <a href="?{{ querystring }}{% if querystring %}&{% endif %}page={{ pagina.previous_page_number }}" class="chip">← Anterior</a>
+          {% endif %}
+          <span class="text-sm text-slate-500">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
           {% if pagina.has_next %}
-            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ pagina.next_page_number }}" class="px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-gray-600 hover:border-blue-200 hover:text-blue-600 transition">Siguiente →</a>
-          {% else %}<span></span>{% endif %}
+            <a href="?{{ querystring }}{% if querystring %}&{% endif %}page={{ pagina.next_page_number }}" class="chip">Siguiente →</a>
+          {% endif %}
         </nav>
       {% endif %}
-    {% else %}
-      <div class="text-center py-12 space-y-3">
-        <span class="text-4xl block" aria-hidden="true">🔍❌</span>
-        <h3 class="text-sm font-bold text-gray-800">No encontramos carreras con esos filtros</h3>
-        <p class="text-xs text-gray-400 max-w-xs mx-auto">Probá desmarcando algunas opciones o buscando con otras palabras.</p>
-      </div>
-    {% endif %}
-  </section>
+    </section>
+  </div>
 </form>
-
-<div class="fixed bottom-20 left-0 right-0 px-4 md:hidden z-30">
-  <button type="button" id="btn-abrir-modal" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl text-xs transition shadow-lg shadow-blue-200 flex items-center justify-center gap-2">
-    Filtrar resultados
-  </button>
-</div>
 {% endblock %}
 
 {% block scripts %}

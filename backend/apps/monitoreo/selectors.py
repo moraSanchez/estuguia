@@ -1,5 +1,5 @@
 """Lecturas de la app monitoreo."""
-from django.db.models import Case, IntegerField, Value, When
+from django.db.models import Case, Count, IntegerField, Q, Value, When
 
 from .models import AlertaCambio
 
@@ -23,6 +23,20 @@ ORDEN_ESTADO = Case(
 
 
 ORDEN_BANDEJA = ("orden_estado", "orden_prioridad", "-detectada_en")
+
+
+def resumen_alertas():
+    """Alertas abiertas (pendientes o con error) y cuántas son de prioridad
+    alta, para las tarjetas del panel."""
+    abiertas = Q(estado__in=(
+        AlertaCambio.Estado.PENDIENTE, AlertaCambio.Estado.ERROR_FUENTE
+    ))
+    return AlertaCambio.objects.aggregate(
+        abiertas=Count("pk", filter=abiertas),
+        altas=Count(
+            "pk", filter=abiertas & Q(prioridad=AlertaCambio.Prioridad.ALTA)
+        ),
+    )
 
 
 def alertas_bandeja(queryset=None):

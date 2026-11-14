@@ -6,21 +6,23 @@ delegan en ``apps.cuentas.servicios``, igual que la API.
 from django import forms
 from django.contrib.auth import authenticate, password_validation
 
+from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo.models import AreaEstudio, Localidad
+from apps.comunidad.models import Publicacion, Relacion
 from apps.cuentas import servicios
 from apps.cuentas.models import Usuario
 
-# Clases del maquetado para inputs y selects.
+# Clases del sistema visual (wireframe) para inputs y selects.
 INPUT = (
-    "w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl "
-    "text-sm font-medium outline-none focus:bg-white focus:border-blue-600 "
-    "transition"
+    "w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl "
+    "text-sm text-slate-800 outline-none focus:bg-white "
+    "focus:border-brand-500 transition"
 )
 # La contraseña deja lugar a la derecha para el botón de mostrar/ocultar.
 INPUT_CONTRASENA = INPUT.replace("px-4", "pl-4 pr-11")
 CHECKBOX = (
-    "w-4 h-4 text-blue-600 bg-gray-50 border-gray-300 rounded-md "
-    "focus:ring-blue-500 focus:ring-2 accent-blue-600 transition"
+    "w-4 h-4 text-indigoSoft-600 bg-slate-50 border-slate-300 rounded-md "
+    "focus:ring-brand-500 focus:ring-2 accent-indigoSoft-600 transition"
 )
 
 
@@ -196,3 +198,78 @@ class PerfilForm(forms.ModelForm):
         if not nombre:
             raise forms.ValidationError("El nombre no puede quedar vacío.")
         return nombre
+
+
+class PublicacionForm(forms.Form):
+    """Consulta o reseña de la comunidad (decisión 04).
+
+    Las reglas (moderación, una reseña por instituto) las aplica
+    ``apps.comunidad.services.crear_publicacion``.
+    """
+
+    tipo = forms.ChoiceField(
+        label="¿Qué querés publicar?",
+        choices=Publicacion.Tipo.choices,
+        initial=Publicacion.Tipo.CONSULTA,
+        widget=forms.RadioSelect,
+    )
+    categoria = forms.ChoiceField(
+        label="Categoría",
+        required=False,
+        choices=[("", "Elegí una categoría")]
+        + list(Publicacion.Categoria.choices),
+        widget=forms.Select(attrs={"class": INPUT}),
+    )
+    instituto = forms.ModelChoiceField(
+        label="Instituto",
+        required=False,
+        queryset=Localidad.objects.none(),
+        empty_label="Elegí el instituto",
+        widget=forms.Select(attrs={"class": INPUT}),
+    )
+    puntaje = forms.TypedChoiceField(
+        label="Puntaje",
+        required=False,
+        coerce=int,
+        empty_value=None,
+        choices=[("", "—")] + [(n, f"{n} ★") for n in range(5, 0, -1)],
+        widget=forms.Select(attrs={"class": INPUT}),
+    )
+    titulo = forms.CharField(
+        label="Título",
+        max_length=120,
+        widget=forms.TextInput(
+            attrs=_input("Ej.: ¿Se puede cursar Enfermería trabajando?")
+        ),
+    )
+    texto = forms.CharField(
+        label="Detalle",
+        min_length=20,
+        widget=forms.Textarea(attrs=_input(
+            "Contá tu duda o tu experiencia (mínimo 20 caracteres).",
+            rows=4,
+        )),
+    )
+    relacion = forms.ChoiceField(
+        label="Tu relación con el tema",
+        choices=Relacion.choices,
+        widget=forms.Select(attrs={"class": INPUT}),
+    )
+    normas = forms.BooleanField(
+        label=(
+            "Acepto las normas de la comunidad: sin datos personales de "
+            "terceros, insultos ni publicidad."
+        ),
+        widget=forms.CheckboxInput(attrs={"class": CHECKBOX}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["instituto"].queryset = (
+            catalogo_selectors.institutos_para_resenas()
+        )
+
+    def clean(self):
+        datos = super().clean()
+        datos.pop("normas", None)
+        return datos
