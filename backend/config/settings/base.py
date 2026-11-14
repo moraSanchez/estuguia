@@ -47,6 +47,7 @@ LOCAL_APPS = [
     "apps.vocacional",
     "apps.interacciones",
     "apps.estadisticas",
+    "apps.comunidad",
     # Usuarios, API y web (mora)
     "apps.cuentas",
     "apps.api",

@@ -1,0 +1,92 @@
+"""Lecturas de la app catalogo para el sitio web y el panel."""
+from django.db.models import Count, Q
+
+from .models import AreaEstudio, Carrera, Instituto
+
+PUBLICADA = Carrera.Estado.PUBLICADA
+BORRADOR = Carrera.Estado.BORRADOR
+
+# Carrera a la que le falta algún dato obligatorio para publicarse
+# (decisión 03).
+INCOMPLETA = (
+    Q(area__isnull=True) | Q(duracion_anios__isnull=True) | Q(titulo="")
+)
+
+ESTADOS_PANEL = ("borrador", "publicada")
+
+
+def areas_con_publicadas():
+    """Áreas de estudio que tienen al menos una carrera publicada."""
+    return (
+        AreaEstudio.objects.annotate(
+            cantidad=Count("carreras", filter=Q(carreras__estado=PUBLICADA))
+        )
+        .filter(cantidad__gt=0)
+        .order_by("-cantidad", "nombre")
+    )
+
+
+def areas_estudio():
+    return AreaEstudio.objects.order_by("nombre")
+
+
+def total_publicadas():
+    return Carrera.objects.filter(estado=PUBLICADA).count()
+
+
+def carreras_destacadas(limite=6):
+    """Últimas carreras verificadas, para el explorador del inicio."""
+    return (
+        Carrera.objects.filter(estado=PUBLICADA)
+        .select_related("instituto", "area")
+        .order_by("-verificado_en", "nombre")[:limite]
+    )
+
+
+def carreras_por_area(ids_area, limite_por_area=4):
+    """Carreras publicadas de cada área, para el resultado del test.
+
+    Devuelve ``{area_id: [carrera, ...]}``.
+    """
+    resultado = {area_id: [] for area_id in ids_area}
+    carreras = (
+        Carrera.objects.filter(estado=PUBLICADA, area_id__in=ids_area)
+        .select_related("instituto")
+        .order_by("nombre")
+    )
+    for carrera in carreras:
+        lista = resultado[carrera.area_id]
+        if len(lista) < limite_por_area:
+            lista.append(carrera)
+    return resultado
+
+
+def resumen_catalogo():
+    """Contadores para las tarjetas del panel."""
+    return Carrera.objects.aggregate(
+        borradores=Count("pk", filter=Q(estado=BORRADOR)),
+        publicadas=Count("pk", filter=Q(estado=PUBLICADA)),
+        incompletas=Count("pk", filter=Q(estado=BORRADOR) & INCOMPLETA),
+    )
+
+
+def carreras_para_revisar(*, estado="", texto="", solo_incompletas=False):
+    """Carreras del panel de revisión, de la más reciente a la más vieja."""
+    queryset = Carrera.objects.exclude(estado=Carrera.Estado.DADA_DE_BAJA)
+    if estado in ESTADOS_PANEL:
+        queryset = queryset.filter(estado=estado)
+    if solo_incompletas:
+        queryset = queryset.filter(INCOMPLETA)
+    for palabra in (texto or "").split()[:5]:
+        queryset = queryset.filter(
+            Q(nombre__icontains=palabra)
+            | Q(instituto__nombre__icontains=palabra)
+        )
+    return queryset.select_related("instituto", "area", "fuente").order_by(
+        "-pk"
+    )
+
+
+def institutos_para_resenas():
+    """Institutos que se pueden reseñar en la comunidad."""
+    return Instituto.objects.only("id", "nombre").order_by("nombre")
