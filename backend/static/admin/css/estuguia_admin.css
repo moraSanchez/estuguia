@@ -1,105 +1,123 @@
 /* =====================================================================
    ESTUGUIA · Identidad visual del panel de administración (Django Admin)
 
-   Replica el maquetado del sitio (templates/web/, tailwind.config.js):
-   - Tipografía: Plus Jakarta Sans (400–800).
-   - Marca: blue-600 #2563eb, hover blue-700 #1d4ed8, títulos blue-900
-     #1e3a8a, fondos suaves blue-50 #eff6ff.
-   - Neutros: fondo gray-50, tarjetas blancas con borde gray-200,
-     texto gray-900 / gray-600 / gray-400.
-   - Estados: emerald (éxito), amber (aviso), red (error).
-   - Formas: rounded-xl (0.75rem) y rounded-2xl (1rem), sombras suaves.
-   Los valores son los de la paleta por defecto de Tailwind CSS v3.4.
+   Sigue el wireframe interactivo de ESTUGUIA (sistema visual 2026):
+   - Tipografía: Inter (texto, 400–600) y Plus Jakarta Sans (títulos y
+     marca, 600–800).
+   - Marca: brand-600 #2563eb (hover brand-700 #1d4ed8), acento índigo
+     #4f46e5; botón principal con degradé azul → índigo.
+   - Neutros: escala slate (fondo slate-50, bordes slate-100/200, texto
+     slate-900 / 600 / 400).
+   - Estados: emerald (éxito), amber (aviso), rose (error).
+   - Formas: píldoras (rounded-full), tarjetas rounded-3xl, sombras
+     suaves teñidas de azul y navegación con efecto vidrio.
+   Solo cambia la apariencia: no toca la funcionalidad del admin.
    ===================================================================== */
 
 :root {
-    /* Paleta ESTUGUIA */
-    --eg-blue-50: #eff6ff;
-    --eg-blue-100: #dbeafe;
-    --eg-blue-200: #bfdbfe;
-    --eg-blue-500: #3b82f6;
-    --eg-blue-600: #2563eb;
-    --eg-blue-700: #1d4ed8;
-    --eg-blue-900: #1e3a8a;
-    --eg-gray-50: #f9fafb;
-    --eg-gray-100: #f3f4f6;
-    --eg-gray-200: #e5e7eb;
-    --eg-gray-300: #d1d5db;
-    --eg-gray-400: #9ca3af;
-    --eg-gray-500: #6b7280;
-    --eg-gray-600: #4b5563;
-    --eg-gray-700: #374151;
-    --eg-gray-900: #111827;
+    /* Marca */
+    --eg-brand-50: #eff6ff;
+    --eg-brand-100: #dbeafe;
+    --eg-brand-200: #bfdbfe;
+    --eg-brand-400: #60a5fa;
+    --eg-brand-500: #3b82f6;
+    --eg-brand-600: #2563eb;
+    --eg-brand-700: #1d4ed8;
+    --eg-brand-900: #1e3a8a;
+    --eg-indigo-50: #eef2ff;
+    --eg-indigo-100: #e0e7ff;
+    --eg-indigo-500: #6366f1;
+    --eg-indigo-600: #4f46e5;
+    /* Neutros (slate) */
+    --eg-slate-50: #f8fafc;
+    --eg-slate-100: #f1f5f9;
+    --eg-slate-200: #e2e8f0;
+    --eg-slate-300: #cbd5e1;
+    --eg-slate-400: #94a3b8;
+    --eg-slate-500: #64748b;
+    --eg-slate-600: #475569;
+    --eg-slate-700: #334155;
+    --eg-slate-800: #1e293b;
+    --eg-slate-900: #0f172a;
+    /* Estados */
     --eg-emerald-50: #ecfdf5;
     --eg-emerald-200: #a7f3d0;
     --eg-emerald-700: #047857;
     --eg-amber-50: #fffbeb;
     --eg-amber-200: #fde68a;
-    --eg-amber-800: #92400e;
-    --eg-red-50: #fef2f2;
-    --eg-red-200: #fecaca;
-    --eg-red-600: #dc2626;
-    --eg-red-700: #b91c1c;
+    --eg-amber-700: #b45309;
+    --eg-rose-50: #fff1f2;
+    --eg-rose-200: #fecdd3;
+    --eg-rose-500: #f43f5e;
+    --eg-rose-600: #e11d48;
+    --eg-rose-700: #be123c;
+    /* Formas y sombras */
     --eg-radio-xl: 0.75rem;
     --eg-radio-2xl: 1rem;
-    --eg-sombra: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    --eg-sombra-azul: 0 1px 2px 0 var(--eg-blue-200);
+    --eg-radio-3xl: 1.5rem;
+    --eg-sombra-tarjeta: 0 12px 30px -12px rgb(37 99 235 / 0.14),
+        0 4px 10px -4px rgb(15 23 42 / 0.04);
+    --eg-sombra-boton: 0 10px 24px -6px rgb(37 99 235 / 0.45);
+    --eg-sombra-boton-hover: 0 14px 28px -6px rgb(37 99 235 / 0.58);
+    --eg-degrade: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    --eg-fuente-titulos: "Plus Jakarta Sans", "Inter", ui-sans-serif,
+        system-ui, sans-serif;
 
     /* Variables de Django Admin, mapeadas a la paleta */
-    --primary: var(--eg-blue-600);
-    --secondary: var(--eg-blue-900);
-    --accent: var(--eg-blue-600);
+    --primary: var(--eg-brand-600);
+    --secondary: var(--eg-brand-900);
+    --accent: var(--eg-indigo-600);
     --primary-fg: #fff;
 
-    --body-fg: var(--eg-gray-900);
+    --body-fg: var(--eg-slate-800);
     --body-bg: #fff;
-    --body-quiet-color: var(--eg-gray-500);
-    --body-medium-color: var(--eg-gray-600);
-    --body-loud-color: var(--eg-gray-900);
+    --body-quiet-color: var(--eg-slate-500);
+    --body-medium-color: var(--eg-slate-600);
+    --body-loud-color: var(--eg-slate-900);
 
-    --header-color: var(--eg-gray-600);
-    --header-branding-color: var(--eg-blue-900);
-    --header-bg: #fff;
-    --header-link-color: var(--eg-gray-600);
+    --header-color: var(--eg-slate-600);
+    --header-branding-color: var(--eg-slate-900);
+    --header-bg: transparent;
+    --header-link-color: var(--eg-slate-700);
 
-    --breadcrumbs-fg: var(--eg-gray-500);
-    --breadcrumbs-link-fg: var(--eg-blue-600);
-    --breadcrumbs-bg: var(--eg-gray-50);
+    --breadcrumbs-fg: var(--eg-slate-500);
+    --breadcrumbs-link-fg: var(--eg-brand-600);
+    --breadcrumbs-bg: transparent;
 
-    --link-fg: var(--eg-blue-600);
-    --link-hover-color: var(--eg-blue-700);
-    --link-selected-fg: var(--eg-blue-900);
+    --link-fg: var(--eg-brand-600);
+    --link-hover-color: var(--eg-brand-700);
+    --link-selected-fg: var(--eg-indigo-600);
 
-    --hairline-color: var(--eg-gray-100);
-    --border-color: var(--eg-gray-200);
+    --hairline-color: var(--eg-slate-100);
+    --border-color: var(--eg-slate-200);
 
-    --error-fg: var(--eg-red-600);
+    --error-fg: var(--eg-rose-600);
 
     --message-success-bg: var(--eg-emerald-50);
     --message-warning-bg: var(--eg-amber-50);
-    --message-error-bg: var(--eg-red-50);
+    --message-error-bg: var(--eg-rose-50);
 
-    --darkened-bg: var(--eg-gray-50);
-    --selected-bg: var(--eg-blue-50);
-    --selected-row: var(--eg-blue-50);
+    --darkened-bg: var(--eg-slate-50);
+    --selected-bg: var(--eg-brand-50);
+    --selected-row: var(--eg-brand-50);
 
     --button-fg: #fff;
-    --button-bg: var(--eg-blue-600);
-    --button-hover-bg: var(--eg-blue-700);
-    --default-button-bg: var(--eg-blue-600);
-    --default-button-hover-bg: var(--eg-blue-700);
-    --close-button-bg: var(--eg-gray-500);
-    --close-button-hover-bg: var(--eg-gray-700);
-    --delete-button-bg: var(--eg-red-600);
-    --delete-button-hover-bg: var(--eg-red-700);
+    --button-bg: var(--eg-brand-600);
+    --button-hover-bg: var(--eg-brand-700);
+    --default-button-bg: var(--eg-brand-600);
+    --default-button-hover-bg: var(--eg-indigo-600);
+    --close-button-bg: var(--eg-slate-500);
+    --close-button-hover-bg: var(--eg-slate-700);
+    --delete-button-bg: var(--eg-rose-600);
+    --delete-button-hover-bg: var(--eg-rose-700);
 
     --object-tools-fg: #fff;
-    --object-tools-bg: var(--eg-blue-600);
-    --object-tools-hover-bg: var(--eg-blue-700);
+    --object-tools-bg: var(--eg-brand-600);
+    --object-tools-hover-bg: var(--eg-indigo-600);
 
     --font-family-primary:
-        "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
-        "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+        "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+        sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
 
     color-scheme: light;
 }
@@ -108,20 +126,30 @@
    Base
    --------------------------------------------------------------------- */
 body {
-    background: var(--eg-gray-50);
+    background: var(--eg-slate-50);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
 
+::selection {
+    background: var(--eg-brand-100);
+    color: var(--eg-brand-900);
+}
+
 h1, h2, h3, h4, h5 {
+    font-family: var(--eg-fuente-titulos);
     font-weight: 700;
     letter-spacing: -0.01em;
 }
 
 #content h1 {
-    color: var(--eg-blue-900);
+    color: var(--eg-slate-900);
     font-weight: 800;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+}
+
+#content h2 {
+    color: var(--eg-slate-700);
 }
 
 /* El sitio no tiene modo oscuro: se oculta el selector de tema. */
@@ -130,13 +158,19 @@ h1, h2, h3, h4, h5 {
 }
 
 /* ---------------------------------------------------------------------
-   Encabezado: igual a la barra de navegación del sitio
+   Encabezado: fondo "cielo" suave y navegación de vidrio, como el hero
+   del wireframe
    --------------------------------------------------------------------- */
 #header {
-    background: #fff;
-    border-bottom: 1px solid var(--eg-gray-200);
-    color: var(--eg-gray-600);
-    min-height: 4rem;
+    background:
+        radial-gradient(circle at 18% 0%, rgb(255 255 255 / 0.9) 0%,
+                        rgb(255 255 255 / 0) 45%),
+        radial-gradient(circle at 50% -60%, #93c5fd 0%, #dbeafe 55%,
+                        #f8fafc 100%);
+    border-bottom: 1px solid rgb(255 255 255 / 0.7);
+    box-shadow: 0 1px 0 var(--eg-slate-200);
+    color: var(--eg-slate-600);
+    min-height: 4.25rem;
     padding: 0 1.5rem;
     box-sizing: border-box;
 }
@@ -154,7 +188,7 @@ h1, h2, h3, h4, h5 {
 #site-name a.eg-marca:visited {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.625rem;
     text-decoration: none;
 }
 
@@ -162,65 +196,98 @@ h1, h2, h3, h4, h5 {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: 0.5rem;
-    background: var(--eg-blue-600);
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--eg-radio-xl);
+    background: var(--eg-brand-600);
+    box-shadow: 0 6px 14px -4px rgb(37 99 235 / 0.35);
     color: #fff;
+    font-family: var(--eg-fuente-titulos);
+    font-size: 1rem;
+    font-weight: 800;
+    transition: transform 0.2s ease;
+}
+
+.eg-marca:hover .eg-logo {
+    transform: scale(1.05);
+}
+
+.eg-nombre {
+    color: var(--eg-slate-900);
+    font-family: var(--eg-fuente-titulos);
     font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: -0.025em;
 }
 
-.eg-nombre {
-    color: var(--eg-blue-900);
-    font-size: 1.25rem;
-    font-weight: 800;
-    letter-spacing: -0.025em;
-}
-
 .eg-nombre span {
-    color: var(--eg-blue-600);
+    color: var(--eg-brand-600);
 }
 
 .eg-etiqueta {
-    display: inline-block;
-    padding: 0.25rem 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.8rem;
     border-radius: 9999px;
-    background: var(--eg-blue-50);
-    border: 1px solid var(--eg-blue-100);
-    color: var(--eg-blue-700);
+    background: rgb(255 255 255 / 0.6);
+    border: 1px solid rgb(255 255 255 / 0.85);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    color: var(--eg-brand-700);
     font-size: 0.75rem;
     font-weight: 600;
 }
 
+.eg-etiqueta::before {
+    content: "";
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 9999px;
+    background: var(--eg-brand-500);
+}
+
+/* Herramientas de usuario como píldora de vidrio */
 #user-tools {
-    font-size: 0.875rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.3rem 0.4rem 0.3rem 0.9rem;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.45);
+    border: 1px solid rgb(255 255 255 / 0.7);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    font-size: 0.8125rem;
     font-weight: 500;
     text-transform: none;
     letter-spacing: normal;
-    color: var(--eg-gray-500);
+    color: var(--eg-slate-500);
 }
 
 #user-tools strong {
-    color: var(--eg-gray-900);
+    color: var(--eg-slate-900);
     font-weight: 600;
 }
 
 #user-tools a,
 #logout-form button {
     border-bottom: none;
-    color: var(--eg-gray-600);
+    border-radius: 9999px;
+    color: var(--eg-slate-700);
     font-weight: 600;
+    padding: 0.25rem 0.6rem;
     text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 #user-tools a:focus,
 #user-tools a:hover,
 #logout-form button:focus,
 #logout-form button:hover {
+    background: #fff;
     border-bottom: none;
-    color: var(--eg-blue-600);
+    color: var(--eg-brand-600);
     text-decoration: none;
 }
 
@@ -228,22 +295,22 @@ h1, h2, h3, h4, h5 {
    Migas de pan
    --------------------------------------------------------------------- */
 div.breadcrumbs {
-    background: var(--eg-gray-50);
-    border-bottom: 1px solid var(--eg-gray-200);
-    color: var(--eg-gray-500);
+    background: transparent;
+    border-bottom: 1px solid var(--eg-slate-200);
+    color: var(--eg-slate-500);
     font-size: 0.8125rem;
     font-weight: 500;
     padding: 0.75rem 1.5rem;
 }
 
 div.breadcrumbs a {
-    color: var(--eg-blue-600);
+    color: var(--eg-brand-600);
     font-weight: 600;
 }
 
 div.breadcrumbs a:focus,
 div.breadcrumbs a:hover {
-    color: var(--eg-blue-700);
+    color: var(--eg-indigo-600);
 }
 
 /* ---------------------------------------------------------------------
@@ -255,9 +322,9 @@ div.breadcrumbs a:hover {
 #changelist-filter,
 .dashboard .module {
     background: #fff;
-    border: 1px solid var(--eg-gray-200);
-    border-radius: var(--eg-radio-2xl);
-    box-shadow: var(--eg-sombra);
+    border: 1px solid var(--eg-slate-100);
+    border-radius: var(--eg-radio-3xl);
+    box-shadow: var(--eg-sombra-tarjeta);
 }
 
 /* Redondeo del encabezado de cada tarjeta (sin overflow: hidden, para no
@@ -266,8 +333,8 @@ div.breadcrumbs a:hover {
 .module > table > caption,
 .inline-group > h2:first-child,
 #changelist-filter > h2:first-child {
-    border-top-left-radius: calc(var(--eg-radio-2xl) - 1px);
-    border-top-right-radius: calc(var(--eg-radio-2xl) - 1px);
+    border-top-left-radius: calc(var(--eg-radio-3xl) - 1px);
+    border-top-right-radius: calc(var(--eg-radio-3xl) - 1px);
 }
 
 .inline-group .module,
@@ -280,30 +347,36 @@ div.breadcrumbs a:hover {
 .module h2,
 .module caption,
 .inline-group h2 {
-    background: var(--eg-blue-50);
-    color: var(--eg-blue-900);
+    background: var(--eg-slate-50);
+    color: var(--eg-slate-900);
+    font-family: var(--eg-fuente-titulos);
     font-size: 0.8125rem;
     font-weight: 700;
     letter-spacing: 0.01em;
     text-transform: none;
-    padding: 0.625rem 0.875rem;
-    border-bottom: 1px solid var(--eg-blue-100);
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--eg-slate-100);
 }
 
 .module h2 a,
 .module caption a {
-    color: var(--eg-blue-900);
+    color: var(--eg-slate-900);
+}
+
+.module h2 a:hover,
+.module caption a:hover {
+    color: var(--eg-brand-600);
 }
 
 fieldset.module .description,
 .module p.description {
-    color: var(--eg-gray-600);
+    color: var(--eg-slate-600);
 }
 
 .inline-related h3 {
-    background: var(--eg-gray-50);
-    color: var(--eg-gray-700);
-    border-bottom: 1px solid var(--eg-gray-200);
+    background: var(--eg-brand-50);
+    color: var(--eg-brand-900);
+    border-bottom: 1px solid var(--eg-brand-100);
 }
 
 /* Barra lateral de navegación */
@@ -312,11 +385,11 @@ fieldset.module .description,
 }
 
 #nav-sidebar .current-model {
-    background: var(--eg-blue-50);
+    background: var(--eg-indigo-50);
 }
 
 #nav-sidebar .current-model a {
-    color: var(--eg-blue-700);
+    color: var(--eg-indigo-600);
     font-weight: 700;
 }
 
@@ -326,81 +399,101 @@ fieldset.module .description,
 thead th,
 tfoot td,
 .module table thead th {
-    background: var(--eg-gray-50);
-    color: var(--eg-gray-400);
+    background: var(--eg-slate-50);
+    color: var(--eg-slate-400);
     font-size: 0.6875rem;
-    font-weight: 800;
+    font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    border-bottom: 1px solid var(--eg-gray-200);
+    border-bottom: 1px solid var(--eg-slate-200);
 }
 
 thead th a:link,
 thead th a:visited {
-    color: var(--eg-gray-500);
+    color: var(--eg-slate-500);
 }
 
 td, th {
-    border-bottom-color: var(--eg-gray-100);
+    border-bottom-color: var(--eg-slate-100);
 }
 
 #changelist table tbody tr:hover {
-    background: var(--eg-gray-50);
+    background: rgb(239 246 255 / 0.4);
 }
 
 #changelist table tbody tr.selected {
-    background: var(--eg-blue-50);
+    background: var(--eg-brand-50);
 }
 
 /* ---------------------------------------------------------------------
-   Botones
+   Botones: píldoras; el principal con degradé azul → índigo
    --------------------------------------------------------------------- */
 .button,
 input[type=submit],
 input[type=button],
 .submit-row input,
 a.button {
-    border-radius: var(--eg-radio-xl);
+    border-radius: 9999px;
     font-family: var(--font-family-primary);
     font-weight: 600;
-    padding: 0.625rem 1rem;
-    transition: background-color 0.15s ease;
+    padding: 0.625rem 1.1rem;
+    transition: background-color 0.2s ease, box-shadow 0.25s ease,
+        transform 0.25s ease, filter 0.25s ease;
 }
 
 .button.default,
 input[type=submit].default,
 .submit-row input.default {
-    box-shadow: var(--eg-sombra-azul);
+    background: var(--eg-degrade);
+    border: none;
+    box-shadow: var(--eg-sombra-boton);
+}
+
+.button.default:hover,
+input[type=submit].default:hover,
+.submit-row input.default:hover {
+    background: var(--eg-degrade);
+    box-shadow: var(--eg-sombra-boton-hover);
+    filter: brightness(1.05);
+    transform: translateY(-1px);
 }
 
 .submit-row {
-    background: var(--eg-gray-50);
-    border: 1px solid var(--eg-gray-200);
-    border-radius: var(--eg-radio-2xl);
+    background: var(--eg-slate-50);
+    border: 1px solid var(--eg-slate-100);
+    border-radius: var(--eg-radio-3xl);
 }
 
 .submit-row a.deletelink {
-    border-radius: var(--eg-radio-xl);
+    border-radius: 9999px;
     height: auto;
-    padding: 0.625rem 1rem;
+    padding: 0.625rem 1.1rem;
 }
 
 .object-tools a:link,
 .object-tools a:visited {
-    border-radius: var(--eg-radio-xl);
+    background: var(--eg-degrade);
+    border-radius: 9999px;
+    box-shadow: var(--eg-sombra-boton);
     font-weight: 600;
     text-transform: none;
     letter-spacing: normal;
-    padding: 0.5rem 0.875rem;
+    padding: 0.5rem 1rem;
+}
+
+.object-tools a:focus,
+.object-tools a:hover {
+    box-shadow: var(--eg-sombra-boton-hover);
+    filter: brightness(1.05);
 }
 
 #changelist .actions {
-    background: var(--eg-gray-50);
-    border-bottom: 1px solid var(--eg-gray-200);
+    background: var(--eg-slate-50);
+    border-bottom: 1px solid var(--eg-slate-100);
 }
 
 #changelist .actions .button {
-    padding: 0.375rem 0.75rem;
+    padding: 0.375rem 0.85rem;
 }
 
 /* ---------------------------------------------------------------------
@@ -416,10 +509,16 @@ input[type=search],
 textarea,
 select,
 .vTextField {
-    border: 1px solid var(--eg-gray-300);
+    border: 1px solid var(--eg-slate-200);
     border-radius: var(--eg-radio-xl);
+    color: var(--eg-slate-800);
     font-family: var(--font-family-primary);
     padding: 0.4375rem 0.75rem;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--eg-slate-400);
 }
 
 select {
@@ -429,20 +528,25 @@ select {
 input:focus,
 textarea:focus,
 select:focus {
-    border-color: var(--eg-blue-500);
-    outline: 2px solid var(--eg-blue-100);
+    border-color: var(--eg-brand-500);
+    outline: 3px solid var(--eg-brand-100);
     outline-offset: 0;
+}
+
+#changelist #toolbar #searchbar {
+    border-radius: 9999px;
+    padding-left: 1rem;
 }
 
 .errornote,
 ul.errorlist li {
-    border-radius: var(--eg-radio-xl);
+    border-radius: var(--eg-radio-2xl);
 }
 
 .errornote {
-    background-color: var(--eg-red-50);
-    border: 1px solid var(--eg-red-200);
-    color: var(--eg-red-600);
+    background-color: var(--eg-rose-50);
+    border: 1px solid var(--eg-rose-200);
+    color: var(--eg-rose-600);
     font-weight: 600;
 }
 
@@ -450,17 +554,17 @@ ul.errorlist li {
 p.help,
 form p.help,
 div.help {
-    color: var(--eg-gray-500);
+    color: var(--eg-slate-500);
 }
 
 /* ---------------------------------------------------------------------
-   Mensajes (igual que web/parciales/mensajes.html)
+   Mensajes
    --------------------------------------------------------------------- */
 ul.messagelist li {
-    border-radius: var(--eg-radio-xl);
-    border: 1px solid var(--eg-blue-200);
-    background-color: var(--eg-blue-50);
-    color: var(--eg-blue-700);
+    border-radius: var(--eg-radio-2xl);
+    border: 1px solid var(--eg-brand-200);
+    background-color: var(--eg-brand-50);
+    color: var(--eg-brand-700);
     font-weight: 600;
     margin: 0 0 0.5rem;
 }
@@ -474,26 +578,37 @@ ul.messagelist li.success {
 ul.messagelist li.warning {
     background-color: var(--eg-amber-50);
     border-color: var(--eg-amber-200);
-    color: var(--eg-amber-800);
+    color: var(--eg-amber-700);
 }
 
 ul.messagelist li.error {
-    background-color: var(--eg-red-50);
-    border-color: var(--eg-red-200);
-    color: var(--eg-red-600);
+    background-color: var(--eg-rose-50);
+    border-color: var(--eg-rose-200);
+    color: var(--eg-rose-600);
 }
 
 /* ---------------------------------------------------------------------
    Insignias de estado y prioridad (catalogo, monitoreo)
    --------------------------------------------------------------------- */
 .eg-insignia {
-    display: inline-block;
-    padding: 0.125rem 0.625rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.65rem;
     border-radius: 9999px;
     border: 1px solid transparent;
     font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
+}
+
+.eg-insignia::before {
+    content: "";
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 9999px;
+    background: currentColor;
+    opacity: 0.8;
 }
 
 .eg-insignia--publicada,
@@ -505,36 +620,43 @@ ul.messagelist li.error {
 
 .eg-insignia--borrador,
 .eg-insignia--baja {
-    background: var(--eg-gray-100);
-    border-color: var(--eg-gray-200);
-    color: var(--eg-gray-600);
+    background: var(--eg-slate-100);
+    border-color: var(--eg-slate-200);
+    color: var(--eg-slate-600);
 }
 
 .eg-insignia--dada_de_baja,
 .eg-insignia--alta {
-    background: var(--eg-red-50);
-    border-color: var(--eg-red-200);
-    color: var(--eg-red-600);
+    background: var(--eg-rose-50);
+    border-color: var(--eg-rose-200);
+    color: var(--eg-rose-600);
 }
 
 .eg-insignia--aviso,
 .eg-insignia--media {
     background: var(--eg-amber-50);
     border-color: var(--eg-amber-200);
-    color: var(--eg-amber-800);
+    color: var(--eg-amber-700);
 }
 
 /* ---------------------------------------------------------------------
    Pantalla de ingreso
    --------------------------------------------------------------------- */
 .login {
-    background: var(--eg-gray-50);
+    background:
+        radial-gradient(circle at 18% 15%, rgb(255 255 255 / 0.92) 0%,
+                        rgb(255 255 255 / 0) 42%),
+        radial-gradient(circle at 82% 20%, rgb(255 255 255 / 0.88) 0%,
+                        rgb(255 255 255 / 0) 45%),
+        radial-gradient(circle at 50% 0%, #60a5fa 0%, #93c5fd 32%,
+                        #dbeafe 68%, #ffffff 100%);
+    background-attachment: fixed;
 }
 
 .login #container {
-    border: 1px solid var(--eg-gray-200);
-    border-radius: 1.5rem;
-    box-shadow: 0 10px 15px -3px var(--eg-gray-200);
+    border: 1px solid var(--eg-slate-100);
+    border-radius: var(--eg-radio-3xl);
+    box-shadow: 0 25px 50px -12px rgb(30 58 138 / 0.18);
     overflow: hidden;
 }
 
@@ -559,7 +681,7 @@ ul.messagelist li.error {
    Pie
    --------------------------------------------------------------------- */
 .eg-pie {
-    color: var(--eg-gray-400);
+    color: var(--eg-slate-400);
     font-size: 0.75rem;
     font-weight: 500;
     padding: 1.5rem;
@@ -567,8 +689,18 @@ ul.messagelist li.error {
 }
 
 /* ---------------------------------------------------------------------
-   Celular
+   Accesibilidad y celular
    --------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    .eg-logo,
+    .button,
+    input[type=submit],
+    .object-tools a {
+        transition: none !important;
+        transform: none !important;
+    }
+}
+
 @media (max-width: 767px) {
     #header {
         padding: 0.75rem 1rem;
@@ -576,5 +708,9 @@ ul.messagelist li.error {
 
     .eg-etiqueta {
         display: none;
+    }
+
+    #user-tools {
+        border-radius: var(--eg-radio-2xl);
     }
 }
