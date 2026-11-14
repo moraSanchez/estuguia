@@ -1,0 +1,36 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% comment %}
+  Panel de administración con la identidad visual del sitio de ESTUGUIA
+  (mismo logo, paleta y tipografía que templates/web/base.html).
+  Los estilos están en static/admin/css/estuguia_admin.css.
+{% endcomment %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"ESTUGUIA" }}{% endblock %}
+
+{% comment %}El sitio de ESTUGUIA es solo claro: se desactiva el modo oscuro del admin.{% endcomment %}
+{% block dark-mode-vars %}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'admin/css/estuguia_admin.css' %}">
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}" class="eg-marca" aria-label="ESTUGUIA, inicio del panel">
+    <span class="eg-logo" aria-hidden="true">EG</span>
+    <span class="eg-nombre">Estu<span>Guia</span></span>
+  </a>
+  <span class="eg-etiqueta">Panel de administración</span>
+</div>
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
+
+{% block footer %}
+<div class="eg-pie">&copy; {% now "Y" %} EstuGuia · Panel de administración. Ningún dato se publica sin revisión del equipo.</div>
+{% endblock %}
