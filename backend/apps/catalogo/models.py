@@ -69,6 +69,15 @@ class Instituto(models.Model):
         verbose_name = "instituto"
         verbose_name_plural = "institutos"
         ordering = ["nombre"]
+        # Decisión 03: el CUE identifica al instituto en el padrón oficial;
+        # es único cuando está cargado.
+        constraints = [
+            models.UniqueConstraint(
+                fields=["cue"],
+                condition=~models.Q(cue=""),
+                name="instituto_cue_unico",
+            ),
+        ]
 
     def __str__(self):
         return self.nombre
@@ -89,6 +98,17 @@ class Sede(models.Model):
     )
     lng = models.DecimalField(
         "longitud", max_digits=9, decimal_places=6, null=True, blank=True
+    )
+    # Decisión 03: CUE + anexo del padrón oficial (9 dígitos). Permite
+    # reimportar el padrón sin duplicar sedes.
+    cueanexo = models.CharField(
+        "CUE-anexo",
+        max_length=9,
+        unique=True,
+        null=True,
+        blank=True,
+        validators=[RegexValidator(r"^\d{9}$", "Debe tener 9 dígitos.")],
+        help_text="CUE (7 dígitos) + anexo (2 dígitos) del padrón oficial.",
     )
 
     class Meta:
@@ -137,19 +157,26 @@ class Carrera(models.Model):
     instituto = models.ForeignKey(
         Instituto, on_delete=models.CASCADE, related_name="carreras"
     )
+    # Decisión 03: área, título y duración pueden faltar mientras la
+    # carrera es un borrador (ej. detectada por la ingesta automática).
+    # Para publicarla son obligatorios (ver CAMPOS_PARA_PUBLICAR).
     area = models.ForeignKey(
         AreaEstudio,
         on_delete=models.PROTECT,
         related_name="carreras",
         verbose_name="área de estudio",
+        null=True,
+        blank=True,
     )
     nombre = models.CharField(max_length=200)
-    titulo = models.CharField("título", max_length=200)
+    titulo = models.CharField("título", max_length=200, blank=True)
     duracion_anios = models.DecimalField(
         "duración (años)",
         max_digits=3,
         decimal_places=1,
         validators=[MinValueValidator(0)],
+        null=True,
+        blank=True,
     )
     requisitos = models.TextField(blank=True)
     estado = models.CharField(
@@ -165,14 +192,41 @@ class Carrera(models.Model):
         Sede, through="OfertaSede", related_name="carreras"
     )
 
+    # Campos que una carrera necesita para poder publicarse (decisión 03).
+    CAMPOS_PARA_PUBLICAR = ("area", "titulo", "duracion_anios")
+
     class Meta:
         db_table = "carrera"
         verbose_name = "carrera"
         verbose_name_plural = "carreras"
         ordering = ["nombre"]
+        constraints = [
+            # Garantía en la base: nunca hay una carrera publicada sin
+            # área, título o duración.
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(estado="publicada")
+                    | (
+                        models.Q(area__isnull=False)
+                        & models.Q(duracion_anios__isnull=False)
+                        & ~models.Q(titulo="")
+                    )
+                ),
+                name="carrera_publicada_completa",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.nombre} — {self.instituto}"
+
+    def campos_faltantes_para_publicar(self):
+        """Nombres legibles de los campos que faltan para publicarla."""
+        faltantes = []
+        for nombre in self.CAMPOS_PARA_PUBLICAR:
+            if getattr(self, nombre) in (None, ""):
+                campo = self._meta.get_field(nombre)
+                faltantes.append(str(campo.verbose_name))
+        return faltantes
 
     @property
     def pendiente_de_actualizacion(self):

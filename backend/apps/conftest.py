@@ -64,6 +64,22 @@ def carrera(instituto, area, fuente):
 
 
 @pytest.fixture
+def administradora(django_user_model):
+    return django_user_model.objects.create_superuser(
+        email="admin@estuguia.example",
+        password="clave-segura-123",
+        nombre="Agustina",
+    )
+
+
+@pytest.fixture
+def cliente_admin(client, administradora):
+    """Cliente de Django con sesión iniciada como administradora."""
+    client.force_login(administradora)
+    return client
+
+
+@pytest.fixture
 def estudiante(django_user_model):
     return django_user_model.objects.create_user(
         email="Estudiante@Example.com",

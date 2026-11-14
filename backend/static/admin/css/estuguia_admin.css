@@ -1,0 +1,580 @@
+/* =====================================================================
+   ESTUGUIA · Identidad visual del panel de administración (Django Admin)
+
+   Replica el maquetado del sitio (templates/web/, tailwind.config.js):
+   - Tipografía: Plus Jakarta Sans (400–800).
+   - Marca: blue-600 #2563eb, hover blue-700 #1d4ed8, títulos blue-900
+     #1e3a8a, fondos suaves blue-50 #eff6ff.
+   - Neutros: fondo gray-50, tarjetas blancas con borde gray-200,
+     texto gray-900 / gray-600 / gray-400.
+   - Estados: emerald (éxito), amber (aviso), red (error).
+   - Formas: rounded-xl (0.75rem) y rounded-2xl (1rem), sombras suaves.
+   Los valores son los de la paleta por defecto de Tailwind CSS v3.4.
+   ===================================================================== */
+
+:root {
+    /* Paleta ESTUGUIA */
+    --eg-blue-50: #eff6ff;
+    --eg-blue-100: #dbeafe;
+    --eg-blue-200: #bfdbfe;
+    --eg-blue-500: #3b82f6;
+    --eg-blue-600: #2563eb;
+    --eg-blue-700: #1d4ed8;
+    --eg-blue-900: #1e3a8a;
+    --eg-gray-50: #f9fafb;
+    --eg-gray-100: #f3f4f6;
+    --eg-gray-200: #e5e7eb;
+    --eg-gray-300: #d1d5db;
+    --eg-gray-400: #9ca3af;
+    --eg-gray-500: #6b7280;
+    --eg-gray-600: #4b5563;
+    --eg-gray-700: #374151;
+    --eg-gray-900: #111827;
+    --eg-emerald-50: #ecfdf5;
+    --eg-emerald-200: #a7f3d0;
+    --eg-emerald-700: #047857;
+    --eg-amber-50: #fffbeb;
+    --eg-amber-200: #fde68a;
+    --eg-amber-800: #92400e;
+    --eg-red-50: #fef2f2;
+    --eg-red-200: #fecaca;
+    --eg-red-600: #dc2626;
+    --eg-red-700: #b91c1c;
+    --eg-radio-xl: 0.75rem;
+    --eg-radio-2xl: 1rem;
+    --eg-sombra: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --eg-sombra-azul: 0 1px 2px 0 var(--eg-blue-200);
+
+    /* Variables de Django Admin, mapeadas a la paleta */
+    --primary: var(--eg-blue-600);
+    --secondary: var(--eg-blue-900);
+    --accent: var(--eg-blue-600);
+    --primary-fg: #fff;
+
+    --body-fg: var(--eg-gray-900);
+    --body-bg: #fff;
+    --body-quiet-color: var(--eg-gray-500);
+    --body-medium-color: var(--eg-gray-600);
+    --body-loud-color: var(--eg-gray-900);
+
+    --header-color: var(--eg-gray-600);
+    --header-branding-color: var(--eg-blue-900);
+    --header-bg: #fff;
+    --header-link-color: var(--eg-gray-600);
+
+    --breadcrumbs-fg: var(--eg-gray-500);
+    --breadcrumbs-link-fg: var(--eg-blue-600);
+    --breadcrumbs-bg: var(--eg-gray-50);
+
+    --link-fg: var(--eg-blue-600);
+    --link-hover-color: var(--eg-blue-700);
+    --link-selected-fg: var(--eg-blue-900);
+
+    --hairline-color: var(--eg-gray-100);
+    --border-color: var(--eg-gray-200);
+
+    --error-fg: var(--eg-red-600);
+
+    --message-success-bg: var(--eg-emerald-50);
+    --message-warning-bg: var(--eg-amber-50);
+    --message-error-bg: var(--eg-red-50);
+
+    --darkened-bg: var(--eg-gray-50);
+    --selected-bg: var(--eg-blue-50);
+    --selected-row: var(--eg-blue-50);
+
+    --button-fg: #fff;
+    --button-bg: var(--eg-blue-600);
+    --button-hover-bg: var(--eg-blue-700);
+    --default-button-bg: var(--eg-blue-600);
+    --default-button-hover-bg: var(--eg-blue-700);
+    --close-button-bg: var(--eg-gray-500);
+    --close-button-hover-bg: var(--eg-gray-700);
+    --delete-button-bg: var(--eg-red-600);
+    --delete-button-hover-bg: var(--eg-red-700);
+
+    --object-tools-fg: #fff;
+    --object-tools-bg: var(--eg-blue-600);
+    --object-tools-hover-bg: var(--eg-blue-700);
+
+    --font-family-primary:
+        "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
+        "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+
+    color-scheme: light;
+}
+
+/* ---------------------------------------------------------------------
+   Base
+   --------------------------------------------------------------------- */
+body {
+    background: var(--eg-gray-50);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5 {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+#content h1 {
+    color: var(--eg-blue-900);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+/* El sitio no tiene modo oscuro: se oculta el selector de tema. */
+.theme-toggle {
+    display: none !important;
+}
+
+/* ---------------------------------------------------------------------
+   Encabezado: igual a la barra de navegación del sitio
+   --------------------------------------------------------------------- */
+#header {
+    background: #fff;
+    border-bottom: 1px solid var(--eg-gray-200);
+    color: var(--eg-gray-600);
+    min-height: 4rem;
+    padding: 0 1.5rem;
+    box-sizing: border-box;
+}
+
+#site-name {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin: 0;
+}
+
+#site-name a.eg-marca,
+#site-name a.eg-marca:link,
+#site-name a.eg-marca:visited {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-decoration: none;
+}
+
+.eg-logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    background: var(--eg-blue-600);
+    color: #fff;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+
+.eg-nombre {
+    color: var(--eg-blue-900);
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+}
+
+.eg-nombre span {
+    color: var(--eg-blue-600);
+}
+
+.eg-etiqueta {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    background: var(--eg-blue-50);
+    border: 1px solid var(--eg-blue-100);
+    color: var(--eg-blue-700);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+#user-tools {
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--eg-gray-500);
+}
+
+#user-tools strong {
+    color: var(--eg-gray-900);
+    font-weight: 600;
+}
+
+#user-tools a,
+#logout-form button {
+    border-bottom: none;
+    color: var(--eg-gray-600);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+#user-tools a:focus,
+#user-tools a:hover,
+#logout-form button:focus,
+#logout-form button:hover {
+    border-bottom: none;
+    color: var(--eg-blue-600);
+    text-decoration: none;
+}
+
+/* ---------------------------------------------------------------------
+   Migas de pan
+   --------------------------------------------------------------------- */
+div.breadcrumbs {
+    background: var(--eg-gray-50);
+    border-bottom: 1px solid var(--eg-gray-200);
+    color: var(--eg-gray-500);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    padding: 0.75rem 1.5rem;
+}
+
+div.breadcrumbs a {
+    color: var(--eg-blue-600);
+    font-weight: 600;
+}
+
+div.breadcrumbs a:focus,
+div.breadcrumbs a:hover {
+    color: var(--eg-blue-700);
+}
+
+/* ---------------------------------------------------------------------
+   Tarjetas (módulos, fieldsets, inlines, listados)
+   --------------------------------------------------------------------- */
+.module,
+.inline-group,
+#changelist .changelist-form-container,
+#changelist-filter,
+.dashboard .module {
+    background: #fff;
+    border: 1px solid var(--eg-gray-200);
+    border-radius: var(--eg-radio-2xl);
+    box-shadow: var(--eg-sombra);
+}
+
+/* Redondeo del encabezado de cada tarjeta (sin overflow: hidden, para no
+   recortar tablas anchas, calendarios ni el buscador de autocompletado). */
+.module > h2:first-child,
+.module > table > caption,
+.inline-group > h2:first-child,
+#changelist-filter > h2:first-child {
+    border-top-left-radius: calc(var(--eg-radio-2xl) - 1px);
+    border-top-right-radius: calc(var(--eg-radio-2xl) - 1px);
+}
+
+.inline-group .module,
+.inline-related .module {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.module h2,
+.module caption,
+.inline-group h2 {
+    background: var(--eg-blue-50);
+    color: var(--eg-blue-900);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    padding: 0.625rem 0.875rem;
+    border-bottom: 1px solid var(--eg-blue-100);
+}
+
+.module h2 a,
+.module caption a {
+    color: var(--eg-blue-900);
+}
+
+fieldset.module .description,
+.module p.description {
+    color: var(--eg-gray-600);
+}
+
+.inline-related h3 {
+    background: var(--eg-gray-50);
+    color: var(--eg-gray-700);
+    border-bottom: 1px solid var(--eg-gray-200);
+}
+
+/* Barra lateral de navegación */
+#nav-sidebar .module {
+    box-shadow: none;
+}
+
+#nav-sidebar .current-model {
+    background: var(--eg-blue-50);
+}
+
+#nav-sidebar .current-model a {
+    color: var(--eg-blue-700);
+    font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------
+   Tablas
+   --------------------------------------------------------------------- */
+thead th,
+tfoot td,
+.module table thead th {
+    background: var(--eg-gray-50);
+    color: var(--eg-gray-400);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--eg-gray-200);
+}
+
+thead th a:link,
+thead th a:visited {
+    color: var(--eg-gray-500);
+}
+
+td, th {
+    border-bottom-color: var(--eg-gray-100);
+}
+
+#changelist table tbody tr:hover {
+    background: var(--eg-gray-50);
+}
+
+#changelist table tbody tr.selected {
+    background: var(--eg-blue-50);
+}
+
+/* ---------------------------------------------------------------------
+   Botones
+   --------------------------------------------------------------------- */
+.button,
+input[type=submit],
+input[type=button],
+.submit-row input,
+a.button {
+    border-radius: var(--eg-radio-xl);
+    font-family: var(--font-family-primary);
+    font-weight: 600;
+    padding: 0.625rem 1rem;
+    transition: background-color 0.15s ease;
+}
+
+.button.default,
+input[type=submit].default,
+.submit-row input.default {
+    box-shadow: var(--eg-sombra-azul);
+}
+
+.submit-row {
+    background: var(--eg-gray-50);
+    border: 1px solid var(--eg-gray-200);
+    border-radius: var(--eg-radio-2xl);
+}
+
+.submit-row a.deletelink {
+    border-radius: var(--eg-radio-xl);
+    height: auto;
+    padding: 0.625rem 1rem;
+}
+
+.object-tools a:link,
+.object-tools a:visited {
+    border-radius: var(--eg-radio-xl);
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: normal;
+    padding: 0.5rem 0.875rem;
+}
+
+#changelist .actions {
+    background: var(--eg-gray-50);
+    border-bottom: 1px solid var(--eg-gray-200);
+}
+
+#changelist .actions .button {
+    padding: 0.375rem 0.75rem;
+}
+
+/* ---------------------------------------------------------------------
+   Campos de formulario
+   --------------------------------------------------------------------- */
+input[type=text],
+input[type=password],
+input[type=email],
+input[type=url],
+input[type=number],
+input[type=tel],
+input[type=search],
+textarea,
+select,
+.vTextField {
+    border: 1px solid var(--eg-gray-300);
+    border-radius: var(--eg-radio-xl);
+    font-family: var(--font-family-primary);
+    padding: 0.4375rem 0.75rem;
+}
+
+select {
+    height: auto;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    border-color: var(--eg-blue-500);
+    outline: 2px solid var(--eg-blue-100);
+    outline-offset: 0;
+}
+
+.errornote,
+ul.errorlist li {
+    border-radius: var(--eg-radio-xl);
+}
+
+.errornote {
+    background-color: var(--eg-red-50);
+    border: 1px solid var(--eg-red-200);
+    color: var(--eg-red-600);
+    font-weight: 600;
+}
+
+.help,
+p.help,
+form p.help,
+div.help {
+    color: var(--eg-gray-500);
+}
+
+/* ---------------------------------------------------------------------
+   Mensajes (igual que web/parciales/mensajes.html)
+   --------------------------------------------------------------------- */
+ul.messagelist li {
+    border-radius: var(--eg-radio-xl);
+    border: 1px solid var(--eg-blue-200);
+    background-color: var(--eg-blue-50);
+    color: var(--eg-blue-700);
+    font-weight: 600;
+    margin: 0 0 0.5rem;
+}
+
+ul.messagelist li.success {
+    background-color: var(--eg-emerald-50);
+    border-color: var(--eg-emerald-200);
+    color: var(--eg-emerald-700);
+}
+
+ul.messagelist li.warning {
+    background-color: var(--eg-amber-50);
+    border-color: var(--eg-amber-200);
+    color: var(--eg-amber-800);
+}
+
+ul.messagelist li.error {
+    background-color: var(--eg-red-50);
+    border-color: var(--eg-red-200);
+    color: var(--eg-red-600);
+}
+
+/* ---------------------------------------------------------------------
+   Insignias de estado y prioridad (catalogo, monitoreo)
+   --------------------------------------------------------------------- */
+.eg-insignia {
+    display: inline-block;
+    padding: 0.125rem 0.625rem;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.eg-insignia--publicada,
+.eg-insignia--ok {
+    background: var(--eg-emerald-50);
+    border-color: var(--eg-emerald-200);
+    color: var(--eg-emerald-700);
+}
+
+.eg-insignia--borrador,
+.eg-insignia--baja {
+    background: var(--eg-gray-100);
+    border-color: var(--eg-gray-200);
+    color: var(--eg-gray-600);
+}
+
+.eg-insignia--dada_de_baja,
+.eg-insignia--alta {
+    background: var(--eg-red-50);
+    border-color: var(--eg-red-200);
+    color: var(--eg-red-600);
+}
+
+.eg-insignia--aviso,
+.eg-insignia--media {
+    background: var(--eg-amber-50);
+    border-color: var(--eg-amber-200);
+    color: var(--eg-amber-800);
+}
+
+/* ---------------------------------------------------------------------
+   Pantalla de ingreso
+   --------------------------------------------------------------------- */
+.login {
+    background: var(--eg-gray-50);
+}
+
+.login #container {
+    border: 1px solid var(--eg-gray-200);
+    border-radius: 1.5rem;
+    box-shadow: 0 10px 15px -3px var(--eg-gray-200);
+    overflow: hidden;
+}
+
+.login #header {
+    padding: 1rem 1.5rem;
+}
+
+.login #site-name {
+    justify-content: center;
+}
+
+.login .submit-row {
+    background: transparent;
+    border: none;
+}
+
+.login .submit-row input {
+    width: 100%;
+}
+
+/* ---------------------------------------------------------------------
+   Pie
+   --------------------------------------------------------------------- */
+.eg-pie {
+    color: var(--eg-gray-400);
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 1.5rem;
+    text-align: center;
+}
+
+/* ---------------------------------------------------------------------
+   Celular
+   --------------------------------------------------------------------- */
+@media (max-width: 767px) {
+    #header {
+        padding: 0.75rem 1rem;
+    }
+
+    .eg-etiqueta {
+        display: none;
+    }
+}
