@@ -296,3 +296,5 @@ MONITOREO_USER_AGENT = env(
     "MONITOREO_USER_AGENT",
     default="ESTUGUIA-bot/1.0 (+https://estuguia.ar/bot)",
 )
+# Fallos seguidos de una URL antes de marcarla "con error" y avisar.
+MONITOREO_UMBRAL_FALLOS = env.int("MONITOREO_UMBRAL_FALLOS", default=3)
