@@ -80,6 +80,12 @@ def guardar_resultado(usuario, *, version, preguntas, valores, perfil,
     return resultado
 
 
+def actualizar_devolucion(resultado, devolucion_json):
+    """Guarda la devolución regenerada con IA (el puntaje no cambia)."""
+    resultado.devolucion_ia = devolucion_json
+    resultado.save(update_fields=["devolucion_ia"])
+
+
 def borrar_resultado(resultado):
     """El usuario puede borrar su resultado (Sección 6.4)."""
     resultado.delete()

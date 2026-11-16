@@ -93,9 +93,9 @@ def test_gemini_descarta_carreras_inventadas(settings, instituto, fuente):
         titulo="Tu perfil social",
         resumen=RESUMEN,
         fortalezas=["Empatía"],
-        areas=[{"area_id": area.pk, "por_que": "Encaja."}],
-        carreras=[{"carrera_id": carrera.pk, "motivo": "Real."},
-                  {"carrera_id": 999999, "motivo": "Inventada."}],
+        areas=[{"id": area.pk, "por_que": "Encaja."}],
+        carreras=[{"id": carrera.pk, "motivo": "Real."},
+                  {"id": 999999, "motivo": "Inventada."}],
         proximos_pasos=["Mirá el buscador."],
     )
     with mock.patch.object(gemini, "_cliente"), \
@@ -123,7 +123,7 @@ def test_texto_pegado_se_reemplaza(settings, instituto, fuente):
         resumen=("Te gusta ayudar a otras personas y entender cómo funcionan "
                  "las cosas, y eso encaja muy bien con el área de salud."),
         fortalezas=["Empatía"],
-        areas=[{"area_id": area.pk, "por_que": "Encaja."}],
+        areas=[{"id": area.pk, "por_que": "Encaja."}],
         carreras=[], proximos_pasos=[],
     )
     with mock.patch.object(gemini, "_cliente"), \
@@ -177,9 +177,9 @@ def test_el_backend_impone_orden_aunque_la_ia_lo_cambie(
     # La IA devuelve las carreras al revés, omite una e inventa otra.
     respuesta = gemini._Respuesta(
         titulo="Tu perfil social", resumen=RESUMEN, fortalezas=["Empatía"],
-        areas=[{"area_id": area.pk, "por_que": "Encaja con vos."}],
-        carreras=[{"carrera_id": esperado[1], "motivo": "Motivo de la IA."},
-                  {"carrera_id": 424242, "motivo": "Inventada."}],
+        areas=[{"id": area.pk, "por_que": "Encaja con vos."}],
+        carreras=[{"id": esperado[1], "motivo": "Motivo de la IA."},
+                  {"id": 424242, "motivo": "Inventada."}],
         proximos_pasos=[],
     )
     with mock.patch.object(gemini, "_cliente"), \

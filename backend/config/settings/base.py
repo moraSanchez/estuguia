@@ -246,12 +246,18 @@ IA_LIMITE_TESTS_DIARIOS = env.int("IA_LIMITE_TESTS_DIARIOS", default=3)
 IA_LIMITE_GLOBAL_DIARIO = env.int("IA_LIMITE_GLOBAL_DIARIO", default=300)
 # Modelos en orden de preferencia: si uno falla o tarda, se prueba el
 # siguiente; si fallan todos, se usa la devolución de respaldo (sin IA).
+# Medido el 16/11/2026 con la clave del proyecto: gemini-3.1-flash-lite fue
+# el más estable (2-9 s); gemini-flash-latest y gemini-2.5-flash(-lite) dan
+# 404 ("no disponible para usuarios nuevos").
 GEMINI_MODELOS = env.list(
     "GEMINI_MODELOS",
-    default=["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"],
+    default=[
+        "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash",
+    ],
 )
-# Tiempo máximo de cada llamada y de toda la devolución (con reintentos).
-IA_TIEMPO_MAXIMO_SEGUNDOS = env.int("IA_TIEMPO_MAXIMO_SEGUNDOS", default=20)
+# Plazo de cada intento (mínimo 10: lo exige la API) y de toda la
+# devolución; si un modelo se traba, se pasa al siguiente.
+IA_TIEMPO_MAXIMO_SEGUNDOS = env.int("IA_TIEMPO_MAXIMO_SEGUNDOS", default=12)
 IA_TIEMPO_TOTAL_SEGUNDOS = env.int("IA_TIEMPO_TOTAL_SEGUNDOS", default=40)
 
 # Orientación vocacional profesional: WhatsApp (solo dígitos, con código de

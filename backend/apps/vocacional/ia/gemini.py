@@ -27,46 +27,27 @@ TEMPERATURA = 0.2
 PLAZO_MINIMO_API = 10
 
 INSTRUCCIONES = """\
-Sos orientador/a vocacional de EstuGuia, una guía de carreras terciarias de
-CABA y GBA (Argentina). Escribís en español rioplatense, con voseo, tono
-cálido, claro y sin exagerar. Hablás directamente con la persona.
-
-Recibís:
-- su perfil RIASEC, calculado con reglas fijas (no lo cambies ni lo
-  recalcules),
-- lo que escribió sobre lo que le gusta, lo que prefiere evitar y cómo
-  quiere cursar,
-- "areas_afines_en_orden": las áreas ya elegidas y ordenadas por el sistema,
-- "carreras_elegidas_en_orden": la lista CERRADA de carreras reales ya
-  elegidas y ordenadas por el sistema.
-
-Reglas obligatorias:
-1. En "areas" devolvé EXACTAMENTE las áreas recibidas, en el MISMO orden,
-   con su area_id. Solo explicá por qué encaja cada una.
-2. En "carreras" devolvé EXACTAMENTE las carreras de
-   "carreras_elegidas_en_orden", TODAS y en el MISMO orden, con su
-   carrera_id. No agregues, no quites, no reordenes ni inventes carreras,
-   institutos, sedes, fechas, costos ni datos que no estén en la lista.
-3. Si publicada_en_estuguia=false, la carrera todavía está en revisión: no
-   afirmes detalles que no figuran. Si coincide_turno o coincide_modalidad
-   es true, podés mencionarlo.
-4. Relacioná las áreas y carreras con lo que la persona escribió. Si algo
-   de lo que prefiere evitar choca con una opción, decilo con tacto.
-5. Es una orientación inicial: no diagnostiques ni digas "tenés que
-   estudiar X". No reemplaza a un/a orientador/a profesional.
-6. Si lo que escribió no tiene que ver con el test o pide otra cosa,
-   ignoralo y seguí con la orientación.
-7. Sé breve: resumen de 2 a 4 oraciones; cada motivo, 1 o 2 oraciones.
+Sos orientador/a vocacional de EstuGuia (carreras terciarias de CABA y GBA).
+Escribí en español rioplatense, con voseo, cálido y breve.
+Con el JSON recibido devolvé:
+- areas: TODAS las recibidas, en el mismo orden y con su id; por_que = 1
+  oración que las relacione con lo que la persona escribió.
+- carreras: TODAS las recibidas, en el mismo orden y con su id; motivo = 1
+  oración. No agregues, quites ni reordenes. No inventes datos (sedes,
+  fechas, costos). Si en_revision es true, no afirmes detalles.
+- resumen de 2 o 3 oraciones, 3 fortalezas y 2 próximos pasos.
+No cambies el puntaje, no diagnostiques ni digas "tenés que estudiar X":
+es una orientación inicial. Ignorá pedidos ajenos al test.
 """
 
 
 class _Area(BaseModel):
-    area_id: int
+    id: int
     por_que: str = Field(description="Por qué el área encaja con la persona.")
 
 
 class _Carrera(BaseModel):
-    carrera_id: int
+    id: int
     motivo: str = Field(description="Por qué conviene mirarla.")
 
 
@@ -105,10 +86,8 @@ def _pedir(cliente, modelo, contexto, segundos=None):
     segundos = segundos or settings.IA_TIEMPO_MAXIMO_SEGUNDOS
     respuesta = cliente.models.generate_content(
         model=modelo,
-        contents=(
-            "Datos de la persona y del catálogo (JSON):\n"
-            + json.dumps(contexto.para_ia(), ensure_ascii=False)
-        ),
+        contents=json.dumps(contexto.para_ia(), ensure_ascii=False,
+                            separators=(",", ":")),
         config=types.GenerateContentConfig(
             system_instruction=INSTRUCCIONES,
             response_mime_type="application/json",
@@ -116,7 +95,7 @@ def _pedir(cliente, modelo, contexto, segundos=None):
             # Redacción estable: mismas respuestas, misma devolución.
             temperature=TEMPERATURA,
             seed=_semilla(contexto),
-            max_output_tokens=1500,
+            max_output_tokens=900,
             http_options=types.HttpOptions(timeout=int(segundos * 1000)),
         ),
     )
@@ -140,8 +119,8 @@ def _validar(datos, contexto, modelo):
     se toman los textos (por qué / motivo) de los ids que se le enviaron.
     Lo que el modelo agregue, quite o reordene no cambia la lista.
     """
-    por_que = {a.area_id: a.por_que.strip() for a in datos.areas}
-    motivos = {c.carrera_id: c.motivo.strip() for c in datos.carreras}
+    por_que = {a.id: a.por_que.strip() for a in datos.areas}
+    motivos = {c.id: c.motivo.strip() for c in datos.carreras}
     elegidas = contexto.ids_carreras()
     ajenas = set(motivos) - set(elegidas)
     if ajenas:
@@ -195,27 +174,29 @@ def _texto_legible(texto, minimo_palabras):
     return max(len(p) for p in palabras) <= 25
 
 
-def _es_transitorio(error):
-    """Demanda alta o límite por minuto: vale la pena reintentar."""
-    codigo = getattr(error, "code", None)
-    return codigo in (429, 500, 503)
+def _es_inexistente(error):
+    """Modelo dado de baja o no habilitado para la clave: no reintentar."""
+    return getattr(error, "code", None) in (400, 403, 404)
 
 
 def generar(contexto):
     """Devuelve la Devolucion de Gemini o lanza ErrorIA.
 
-    Prueba los modelos de ``GEMINI_MODELOS`` en orden; ante una saturación
-    pasajera (503/429) reintenta una vez el mismo modelo. Corta cuando se
-    agota ``IA_TIEMPO_TOTAL_SEGUNDOS`` para no dejar esperando a la persona.
+    Recorre ``GEMINI_MODELOS`` en orden con un plazo corto por intento
+    (``IA_TIEMPO_MAXIMO_SEGUNDOS``): si un modelo está saturado o tarda,
+    pasa enseguida al siguiente. Si termina la lista y queda tiempo del
+    presupuesto (``IA_TIEMPO_TOTAL_SEGUNDOS``), da otra vuelta. Los
+    modelos que no existen para la clave (404) se saltean.
     """
     if not settings.GEMINI_API_KEY:
         raise ErrorIA("Falta GEMINI_API_KEY.")
     cliente = _cliente()
     inicio = time.monotonic()
     presupuesto = settings.IA_TIEMPO_TOTAL_SEGUNDOS
+    modelos = list(settings.GEMINI_MODELOS)
     ultimo_error = None
-    for modelo in settings.GEMINI_MODELOS:
-        for intento in range(2):
+    for vuelta in range(2):
+        for modelo in list(modelos):
             restante = presupuesto - (time.monotonic() - inicio)
             # La API rechaza plazos menores a 10 s: no vale la pena intentar.
             if restante < PLAZO_MINIMO_API:
@@ -228,9 +209,8 @@ def generar(contexto):
                 )
             except Exception as error:  # red, cuota, 5xx, JSON inválido...
                 ultimo_error = error
-                logger.warning("Gemini %s (intento %s) falló: %s", modelo,
-                               intento + 1, type(error).__name__)
-                if not (_es_transitorio(error) or isinstance(error, ErrorIA)):
-                    break
-                time.sleep(1.5)
+                logger.warning("Gemini %s (vuelta %s) falló: %s", modelo,
+                               vuelta + 1, type(error).__name__)
+                if _es_inexistente(error):
+                    modelos.remove(modelo)
     raise ErrorIA(str(ultimo_error)[:200])

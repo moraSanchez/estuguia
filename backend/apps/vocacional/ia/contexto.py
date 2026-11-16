@@ -109,60 +109,45 @@ class Contexto:
     def ids_carreras(self):
         return [c.pk for c in self.carreras()]
 
-    def _carrera_para_ia(self, orden, carrera, afin):
+    def _carrera_para_ia(self, carrera, afin):
         from .. import riasec
 
-        return {
-            "orden": orden,
-            "carrera_id": carrera.pk,
+        datos = {
+            "id": carrera.pk,
             "nombre": carrera.nombre,
             "instituto": carrera.instituto.nombre,
             "area": afin.area.nombre,
-            "titulo": carrera.titulo or None,
-            "duracion_anios": (
-                float(carrera.duracion_anios)
-                if carrera.duracion_anios is not None else None
-            ),
-            "publicada_en_estuguia": carrera.publicada,
-            "coincide_turno": riasec.coincide_turno(
-                carrera, self.preferencias.turno
-            ),
-            "coincide_modalidad": riasec.coincide_modalidad(
-                carrera, self.preferencias.modalidad
-            ),
         }
+        # Solo se envían los datos que aportan (prompt corto = más rápido).
+        if not carrera.publicada:
+            datos["en_revision"] = True
+        if riasec.coincide_turno(carrera, self.preferencias.turno):
+            datos["coincide_turno"] = True
+        if riasec.coincide_modalidad(carrera, self.preferencias.modalidad):
+            datos["coincide_modalidad"] = True
+        return datos
 
     def para_ia(self):
-        """Diccionario serializable que se envía al modelo."""
+        """Diccionario compacto que se envía al modelo (ver gemini.py)."""
         return {
-            "perfil_riasec": {
+            "perfil": {
                 "codigo": self.perfil.codigo,
-                "puntajes_0_a_100": {
-                    f"{d} ({DIMENSIONES[d]['nombre']})":
-                    self.perfil.puntajes[d]
+                "puntajes": {
+                    DIMENSIONES[d]["nombre"]: self.perfil.puntajes[d]
                     for d in self.perfil.ranking
                 },
             },
-            "lo_que_escribio": {
-                "le_gusta": self.preferencias.gusta or "(no respondió)",
-                "prefiere_evitar": (
-                    self.preferencias.evitar or "(no respondió)"
-                ),
-                "preferencias_de_cursada":
-                    self.preferencias.cursada_texto() or "(sin preferencias)",
+            "escribio": {
+                "le_gusta": self.preferencias.gusta or "-",
+                "evitar": self.preferencias.evitar or "-",
+                "cursada": self.preferencias.cursada_texto() or "-",
             },
-            "areas_afines_en_orden": [
-                {
-                    "orden": i,
-                    "area_id": afin.area.pk,
-                    "nombre": afin.area.nombre,
-                    "codigo_riasec": afin.area.codigo_riasec,
-                    "afinidad_0_a_100": afin.afinidad,
-                }
-                for i, afin in enumerate(self.afines, start=1)
+            "areas": [
+                {"id": afin.area.pk, "nombre": afin.area.nombre}
+                for afin in self.afines
             ],
-            "carreras_elegidas_en_orden": [
-                self._carrera_para_ia(i, carrera, afin)
-                for i, (carrera, afin) in enumerate(self.elegidas, start=1)
+            "carreras": [
+                self._carrera_para_ia(carrera, afin)
+                for carrera, afin in self.elegidas
             ],
         }

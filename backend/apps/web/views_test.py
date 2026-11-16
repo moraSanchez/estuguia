@@ -30,6 +30,8 @@ from apps.vocacional import services as vocacional_services
 from apps.vocacional.ia.contexto import (
     MODALIDADES,
     PREGUNTA_CURSADA,
+    PREGUNTA_EVITAR,
+    PREGUNTA_GUSTA,
     TURNOS,
 )
 
@@ -38,16 +40,6 @@ SESION_ULTIMO_TEST = "ultimo_test"
 # Escala de respuesta de cada pregunta.
 OPCIONES_ESCALA = [(1, "Nada"), (2, "Poco"), (3, "Algo"), (4, "Bastante"),
                    (5, "Mucho")]
-
-AVISO_LIMITE = (
-    "Alcanzaste el límite diario de devoluciones personalizadas con IA. "
-    "Te mostramos una devolución orientativa según tu perfil; mañana vas a "
-    "poder pedir una nueva."
-)
-AVISO_ERROR = (
-    "El servicio de IA no respondió a tiempo. Te mostramos una devolución "
-    "orientativa según tu perfil."
-)
 
 
 def _clave_sesion(request):
@@ -188,22 +180,25 @@ def _radar(perfil, centro=120, radio=86):
 
     def poligono(proporciones):
         return " ".join(
-            f"{x},{y}" for x, y in (
+            f"{x:.1f},{y:.1f}" for x, y in (
                 punto(i, p) for i, p in enumerate(proporciones)
             )
         )
 
+    # Las coordenadas van como texto con punto decimal: si se pasan como
+    # números, Django las localiza ("45,5") y el SVG las lee como 0.
     ejes = []
     for i, letra in enumerate(riasec.ORDEN):
         x, y = punto(i, 1)
         lx, ly = punto(i, 1.2)
-        ejes.append({"letra": letra, "x": x, "y": y, "lx": lx, "ly": ly,
+        ejes.append({"letra": letra, "x": f"{x:.1f}", "y": f"{y:.1f}",
+                     "lx": f"{lx:.1f}", "ly": f"{ly:.1f}",
                      "destacada": letra in perfil.codigo})
     return {
         "perfil": poligono([perfil.puntajes[d] / 100 for d in riasec.ORDEN]),
         "grilla": [poligono([n] * 6) for n in (0.25, 0.5, 0.75, 1)],
         "ejes": ejes,
-        "centro": centro,
+        "centro": str(centro),
     }
 
 
@@ -261,10 +256,6 @@ def _contexto_resultado(puntajes, devolucion_json, preferencias, fecha):
                 else reverse("web:buscar")
             ),
         })
-    aviso = {
-        ia.MOTIVO_LIMITE: AVISO_LIMITE,
-        ia.MOTIVO_ERROR: AVISO_ERROR,
-    }.get(devolucion.motivo_respaldo, "")
     dimensiones = [
         {**d, **COLORES[d["letra"]], "destacada": d["letra"] in perfil.codigo}
         for d in perfil.descripcion()
@@ -279,9 +270,20 @@ def _contexto_resultado(puntajes, devolucion_json, preferencias, fecha):
         "carreras": carreras,
         "preferencias": preferencias,
         "url_principal": areas[0]["url"] if areas else reverse("web:buscar"),
-        "aviso_respaldo": aviso,
         "fecha": fecha,
         "whatsapp_orientacion": orientacion_whatsapp(),
+    }
+
+
+def _datos_regenerar(request, devolucion):
+    """Si el resultado no tiene análisis con IA, cuántos intentos quedan."""
+    if devolucion.es_ia:
+        return {"puede_regenerar": False}
+    return {
+        "puede_regenerar": True,
+        "ia_restantes": vocacional_services.consultas_ia_restantes(
+            request.user, request.session.session_key or ""
+        ),
     }
 
 
@@ -294,8 +296,11 @@ def test_resultado(request):
         datos["puntajes"], datos["devolucion"], datos["preferencias"],
         parse_datetime(datos["fecha"]),
     )
-    return render(request, "web/test_resultado.html",
-                  {**contexto, "guardado": False})
+    return render(request, "web/test_resultado.html", {
+        **contexto, **_datos_regenerar(request, contexto["devolucion"]),
+        "guardado": False,
+        "url_regenerar": reverse("web:test_resultado_regenerar_sesion"),
+    })
 
 
 @login_required(login_url="web:ingresar")
@@ -308,23 +313,35 @@ def test_resultado_guardado(request, pk):
     contexto = _contexto_resultado(
         puntajes, resultado.devolucion_ia, preferencias, resultado.fecha
     )
-    return render(request, "web/test_resultado.html",
-                  {**contexto, "guardado": True, "resultado": resultado})
+    return render(request, "web/test_resultado.html", {
+        **contexto, **_datos_regenerar(request, contexto["devolucion"]),
+        "guardado": True, "resultado": resultado,
+        "url_regenerar": reverse("web:test_resultado_regenerar",
+                                 args=[resultado.pk]),
+    })
 
 
 def _preferencias_guardadas(resultado):
-    """Turno y modalidad guardados en las respuestas abiertas."""
+    """Preferencias del test (gustos, qué evitar y cursada) guardadas en
+    las respuestas abiertas del resultado."""
     preferencias = {}
+    inversa = {e.lower(): v for v, e in MODALIDADES}
     for fila in resultado.respuestas_abiertas or []:
-        if fila.get("pregunta") != PREGUNTA_CURSADA:
-            continue
-        for parte in fila.get("respuesta", "").split(", "):
-            clave, _, valor = parte.partition(": ")
-            if clave == "turno":
-                preferencias["turno"] = valor
-            elif clave == "modalidad":
-                inversa = {e.lower(): v for v, e in MODALIDADES}
-                preferencias["modalidad"] = inversa.get(valor, "")
+        pregunta = fila.get("pregunta")
+        respuesta = fila.get("respuesta", "")
+        if pregunta == PREGUNTA_GUSTA:
+            preferencias["gusta"] = respuesta
+        elif pregunta == PREGUNTA_EVITAR:
+            preferencias["evitar"] = respuesta
+        elif pregunta == PREGUNTA_CURSADA:
+            for parte in respuesta.split(", "):
+                clave, _, valor = parte.partition(": ")
+                if clave == "zona":
+                    preferencias["zona"] = valor
+                elif clave == "turno":
+                    preferencias["turno"] = valor
+                elif clave == "modalidad":
+                    preferencias["modalidad"] = inversa.get(valor, "")
     return preferencias
 
 
@@ -339,3 +356,104 @@ def test_resultado_borrar(request, pk):
             "devolución."
         )
     return redirect(f"{reverse('web:perfil')}#historial-test")
+
+
+# ---------------------------------------------------------------------
+# Regenerar el análisis con IA de un resultado ya calculado
+# ---------------------------------------------------------------------
+def _contexto_guardado(puntajes, devolucion, preferencias):
+    """Rearma el contexto con las MISMAS áreas y carreras del resultado.
+
+    No se recalcula la selección: la IA vuelve a redactar exactamente lo
+    que ya se le había mostrado a la persona, en el mismo orden.
+    """
+    perfil = riasec.perfil_desde_puntajes(puntajes)
+    afinidad = {
+        a.area.pk: a.afinidad for a in riasec.areas_afines(perfil, 8)
+    }
+    areas = AreaEstudio.objects.in_bulk(
+        [a["area_id"] for a in devolucion.areas]
+    )
+    afines = [
+        riasec.AreaAfin(area=areas[a["area_id"]],
+                        afinidad=afinidad.get(a["area_id"], 0))
+        for a in devolucion.areas if a["area_id"] in areas
+    ]
+    por_area = {afin.area.pk: afin for afin in afines}
+    carreras = (
+        Carrera.objects.select_related("instituto")
+        .prefetch_related("ofertas")
+        .in_bulk([c["carrera_id"] for c in devolucion.carreras])
+    )
+    elegidas = []
+    for item in devolucion.carreras:
+        carrera = carreras.get(item["carrera_id"])
+        afin = por_area.get(item.get("area_id"))
+        if afin is None and afines:
+            afin = afines[0]
+        if carrera is None or afin is None:
+            continue
+        carrera.publicada = carrera.estado == Carrera.Estado.PUBLICADA
+        afin.carreras.append(carrera)
+        elegidas.append((carrera, afin))
+    return ia.Contexto(
+        perfil=perfil, afines=afines,
+        preferencias=ia.Preferencias.desde(preferencias),
+        elegidas=elegidas,
+    )
+
+
+def _regenerar(request, puntajes, devolucion_json, preferencias):
+    """Devuelve el JSON de la nueva devolución con IA, o None."""
+    devolucion = ia.Devolucion.desde_json(devolucion_json)
+    if devolucion.es_ia:
+        return None
+    sesion = _clave_sesion(request)
+    if not vocacional_services.puede_usar_ia(request.user, sesion):
+        messages.info(
+            request,
+            "Por hoy ya usaste tus análisis con IA. Mañana vas a poder "
+            "regenerarlo.",
+        )
+        return None
+    contexto = _contexto_guardado(puntajes, devolucion, preferencias)
+    nueva = ia.generar_devolucion(contexto)
+    if nueva.motivo_respaldo != ia.MOTIVO_SIN_IA:
+        vocacional_services.registrar_consulta_ia(request.user, sesion,
+                                                  nueva)
+    if not nueva.es_ia:
+        messages.info(
+            request,
+            "La IA no está respondiendo en este momento. Probá de nuevo en "
+            "unos minutos.",
+        )
+        return None
+    messages.success(request, "Listo: actualizamos tu análisis con IA.")
+    return nueva.a_json()
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def test_resultado_regenerar(request, pk):
+    resultado = vocacional_selectors.resultado_de(request.user, pk)
+    if resultado is None:
+        raise Http404("Resultado no encontrado.")
+    puntajes = resultado.puntajes.get("porcentajes") or resultado.puntajes
+    nueva = _regenerar(request, puntajes, resultado.devolucion_ia,
+                       _preferencias_guardadas(resultado))
+    if nueva:
+        vocacional_services.actualizar_devolucion(resultado, nueva)
+    return redirect("web:test_resultado_guardado", pk=pk)
+
+
+@require_POST
+def test_resultado_regenerar_sesion(request):
+    datos = request.session.get(SESION_ULTIMO_TEST)
+    if not datos:
+        return redirect("web:test_vocacional")
+    nueva = _regenerar(request, datos["puntajes"], datos["devolucion"],
+                       datos["preferencias"])
+    if nueva:
+        datos["devolucion"] = nueva
+        request.session[SESION_ULTIMO_TEST] = datos
+    return redirect("web:test_resultado")
