@@ -1,7 +1,7 @@
 """Rutas del sitio web con plantillas de Django."""
 from django.urls import path
 
-from . import views, views_test
+from . import views, views_monitoreo, views_test
 
 app_name = "web"
 
@@ -78,6 +78,11 @@ urlpatterns = [
         "panel/moderacion/",
         views.panel_moderacion,
         name="panel_moderacion",
+    ),
+    path(
+        "panel/monitoreo/",
+        views_monitoreo.panel_monitoreo,
+        name="panel_monitoreo",
     ),
     path("terminos/", views.terminos, name="terminos"),
     path("privacidad/", views.privacidad, name="privacidad"),

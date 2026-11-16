@@ -1,0 +1,206 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block titulo %}Monitoreo de fuentes | EstuGuia{% endblock %}
+
+{% block contenido %}
+<main id="monitoreo" class="flex-1 bg-slate-50">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-28 md:pb-16 space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div class="min-w-0">
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+          <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Panel de administración
+        </span>
+        <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Monitoreo de fuentes</h1>
+        <p class="mt-2 text-sm text-slate-600 max-w-xl">Las webs de los institutos se revisan solas y cada cambio queda acá como alerta. El monitoreo no publica nada: verificá el dato en la fuente, actualizá la carrera si hace falta y marcá la alerta como revisada.</p>
+        <div class="mt-4">{% include "web/parciales/panel_pestanas.html" %}</div>
+      </div>
+    </div>
+
+    <!-- Resumen -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <a href="?filtro=abiertas#alertas" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Alertas por revisar</span><span class="w-9 h-9 rounded-xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center"><i data-lucide="bell-ring" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ alertas.abiertas }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">{{ alertas.altas }} de prioridad alta</p>
+      </a>
+      <a href="?fuentes=activo#fuentes" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Fuentes vigiladas</span><span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="radar" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ resumen_fuentes.activas }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">de {{ resumen_fuentes.total }} cargadas</p>
+      </a>
+      <a href="?fuentes=con_error#fuentes" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Fuentes con error</span><span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center"><i data-lucide="wifi-off" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ resumen_fuentes.con_error }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">caídas varias veces seguidas</p>
+      </a>
+      <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Última corrida</span><span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="history" class="w-4 h-4"></i></span></div>
+        {% if corrida %}
+          <div class="mt-3 font-display font-extrabold text-xl text-slate-900">{{ corrida.iniciada_en|date:"d/m H:i" }}</div>
+          <p class="text-[11px] text-slate-400 mt-0.5">{{ corrida.get_origen_display }}{% if corrida.lanzada_por %} · {{ corrida.lanzada_por.nombre|default:corrida.lanzada_por.email }}{% endif %}</p>
+          <p class="text-[11px] text-slate-500 mt-1">{{ corrida.fuentes_revisadas }} revisada{{ corrida.fuentes_revisadas|pluralize }} · {{ corrida.cambios }} cambio{{ corrida.cambios|pluralize }} · {{ corrida.errores }} error{{ corrida.errores|pluralize:"es" }}</p>
+        {% else %}
+          <div class="mt-3 font-display font-extrabold text-xl text-slate-900">Nunca</div>
+          <p class="text-[11px] text-slate-400 mt-0.5">Todavía no se chequeó ninguna fuente</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Bandeja de alertas -->
+    <section id="alertas" class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10" aria-labelledby="titulo-alertas">
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <h2 id="titulo-alertas" class="font-display font-bold text-lg text-slate-900">Alertas de cambio</h2>
+        <nav class="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Filtrar alertas">
+          {% for clave, etiqueta in filtros %}
+            <a href="?filtro={{ clave }}#alertas" class="chip{% if clave == filtro %} activo{% endif %}"{% if clave == filtro %} aria-current="page"{% endif %}>{{ etiqueta }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+
+      <ul class="divide-y divide-slate-100">
+        {% for a in alertas_pagina %}
+          <li class="p-4 sm:p-5 flex flex-col lg:flex-row gap-4" id="alerta-{{ a.pk }}">
+            <div class="flex-1 min-w-0 space-y-2">
+              <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                <span class="px-2.5 py-1 rounded-full {% if a.prioridad == 'alta' %}bg-rose-500 text-white{% elif a.prioridad == 'media' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600{% endif %}">Prioridad {{ a.get_prioridad_display|lower }}</span>
+                <span class="px-2.5 py-1 rounded-full {% if a.estado == 'pendiente' %}bg-indigoSoft-50 text-indigoSoft-600{% elif a.estado == 'error_fuente' %}bg-rose-50 text-rose-700{% elif a.estado == 'revisada' %}bg-emerald-50 text-emerald-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ a.get_estado_display }}</span>
+                <span class="text-slate-400">{{ a.detectada_en|date:"d/m/Y H:i" }}</span>
+              </div>
+              <h3 class="font-semibold text-slate-900">
+                <a href="{% url 'web:ficha_instituto' a.monitor.instituto.pk %}" class="hover:text-indigoSoft-600">{{ a.monitor.instituto.nombre }}</a>
+              </h3>
+              <a href="{{ a.monitor.url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-indigoSoft-600 hover:underline break-all"><i data-lucide="external-link" class="w-3.5 h-3.5 shrink-0"></i> {{ a.monitor.url }}</a>
+              {% if a.lineas %}
+                <div class="mt-1 p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs font-mono space-y-0.5 max-h-64 overflow-y-auto break-words">
+                  {% for tipo, texto in a.lineas %}
+                    {% if tipo == "agregada" %}
+                      <p class="text-emerald-700"><span class="select-none">+ </span>{{ texto }}</p>
+                    {% elif tipo == "quitada" %}
+                      <p class="text-rose-700 line-through decoration-rose-300"><span class="select-none no-underline">− </span>{{ texto }}</p>
+                    {% else %}
+                      <p class="text-slate-500 font-sans font-semibold">{{ texto }}</p>
+                    {% endif %}
+                  {% endfor %}
+                </div>
+              {% endif %}
+              {% if a.estado == 'descartada' and a.motivo_descarte %}
+                <p class="text-xs text-slate-500"><strong>Motivo del descarte:</strong> {{ a.motivo_descarte }}</p>
+              {% endif %}
+              {% if a.revisada_por %}
+                <p class="text-[11px] text-slate-400">Cerrada por {{ a.revisada_por.nombre|default:a.revisada_por.email }}</p>
+              {% endif %}
+            </div>
+
+            {% if a.estado == 'pendiente' or a.estado == 'error_fuente' %}
+              <div class="flex flex-col gap-2 lg:w-56 shrink-0">
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="accion" value="revisar">
+                  <input type="hidden" name="pk" value="{{ a.pk }}">
+                  <input type="hidden" name="next" value="{{ volver }}">
+                  <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border border-transparent btn-gradient-primary text-white cursor-pointer">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i> Marcar revisada
+                  </button>
+                </form>
+                <details class="group">
+                  <summary class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer list-none">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i> Descartar
+                  </summary>
+                  <form method="post" class="mt-2 space-y-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="descartar">
+                    <input type="hidden" name="pk" value="{{ a.pk }}">
+                    <input type="hidden" name="next" value="{{ volver }}">
+                    <label for="motivo-{{ a.pk }}" class="sr-only">Motivo del descarte</label>
+                    <textarea id="motivo-{{ a.pk }}" name="motivo" rows="3" required maxlength="1000" placeholder="Ej.: cambió solo una noticia de la portada" class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigoSoft-200"></textarea>
+                    <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer">Confirmar descarte</button>
+                  </form>
+                </details>
+              </div>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="px-5 py-12 text-center text-sm text-slate-500">
+            <i data-lucide="party-popper" class="w-6 h-6 mx-auto mb-2 text-emerald-500"></i>
+            No hay alertas en esta lista. ¡Todo al día!
+          </li>
+        {% endfor %}
+      </ul>
+
+      {% if alertas_pagina.has_other_pages %}
+        <nav class="px-5 py-4 border-t border-slate-100 flex items-center justify-end gap-2" aria-label="Paginación de alertas">
+          {% if alertas_pagina.has_previous %}<a href="?filtro={{ filtro }}&page={{ alertas_pagina.previous_page_number }}#alertas" class="chip">←</a>{% endif %}
+          <span class="text-xs text-slate-500">Página {{ alertas_pagina.number }} de {{ alertas_pagina.paginator.num_pages }}</span>
+          {% if alertas_pagina.has_next %}<a href="?filtro={{ filtro }}&page={{ alertas_pagina.next_page_number }}#alertas" class="chip">→</a>{% endif %}
+        </nav>
+      {% endif %}
+    </section>
+
+    <!-- Fuentes -->
+    <section id="fuentes" class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10" aria-labelledby="titulo-fuentes">
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 id="titulo-fuentes" class="font-display font-bold text-lg text-slate-900">Fuentes vigiladas</h2>
+          <p class="text-xs text-slate-500 mt-0.5">«Chequear ahora» revisa una sola URL y puede tardar unos segundos. La corrida completa se hace con <code class="px-1 rounded bg-slate-100">python manage.py monitorear_fuentes</code>.</p>
+        </div>
+        <nav class="flex gap-2 overflow-x-auto no-scrollbar shrink-0" aria-label="Filtrar fuentes">
+          <a href="?fuentes=#fuentes" class="chip{% if not estado_fuentes %} activo{% endif %}">Todas</a>
+          {% for valor, etiqueta in estados_fuente %}
+            <a href="?fuentes={{ valor }}#fuentes" class="chip{% if valor == estado_fuentes %} activo{% endif %}"{% if valor == estado_fuentes %} aria-current="page"{% endif %}>{{ etiqueta|truncatechars:12 }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+
+      <ul class="divide-y divide-slate-100">
+        {% for f in fuentes %}
+          <li class="p-4 sm:p-5 flex flex-col md:flex-row md:items-center gap-3" id="fuente-{{ f.pk }}">
+            <div class="flex-1 min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                <span class="px-2.5 py-1 rounded-full {% if f.estado == 'activo' %}bg-emerald-50 text-emerald-700{% elif f.estado == 'con_error' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ f.get_estado_display }}</span>
+                {% if f.alertas_abiertas %}<a href="?filtro=abiertas#alertas" class="px-2.5 py-1 rounded-full bg-indigoSoft-50 text-indigoSoft-600">{{ f.alertas_abiertas }} alerta{{ f.alertas_abiertas|pluralize }} abierta{{ f.alertas_abiertas|pluralize }}</a>{% endif %}
+              </div>
+              <p class="font-semibold text-slate-900 text-sm">{{ f.instituto.nombre }}</p>
+              <a href="{{ f.url }}" target="_blank" rel="noopener noreferrer" class="text-xs text-indigoSoft-600 hover:underline break-all">{{ f.url }}</a>
+              <p class="text-[11px] text-slate-400">
+                Último chequeo: {{ f.ultimo_chequeo|date:"d/m/Y H:i"|default:"nunca" }}
+                · Último cambio: {{ f.ultimo_cambio|date:"d/m/Y H:i"|default:"—" }}
+                {% if f.fallos_consecutivos %}· <span class="text-rose-600 font-semibold">{{ f.fallos_consecutivos }} fallo{{ f.fallos_consecutivos|pluralize }} seguido{{ f.fallos_consecutivos|pluralize }}</span>{% endif %}
+              </p>
+              {% if f.ultimo_error %}<p class="text-[11px] text-rose-600 break-words">{{ f.ultimo_error|truncatechars:200 }}</p>{% endif %}
+            </div>
+            {% if f.estado != 'excluido' %}
+              <form method="post" class="shrink-0 md:w-44" data-chequear>
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="chequear">
+                <input type="hidden" name="pk" value="{{ f.pk }}">
+                <input type="hidden" name="next" value="{{ volver }}#fuente-{{ f.pk }}">
+                <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> <span data-etiqueta>Chequear ahora</span>
+                </button>
+              </form>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="px-5 py-12 text-center text-sm text-slate-500">
+            <i data-lucide="radar" class="w-6 h-6 mx-auto mb-2 text-slate-400"></i>
+            {% if estado_fuentes %}No hay fuentes en este estado.{% else %}Todavía no hay fuentes vigiladas. Crealas desde el sitio web de cada instituto con <code class="px-1 rounded bg-slate-100">python manage.py monitorear_fuentes --sincronizar</code>.{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+
+      {% if fuentes.has_other_pages %}
+        <nav class="px-5 py-4 border-t border-slate-100 flex items-center justify-end gap-2" aria-label="Paginación de fuentes">
+          {% if fuentes.has_previous %}<a href="?fuentes={{ estado_fuentes }}&pf={{ fuentes.previous_page_number }}#fuentes" class="chip">←</a>{% endif %}
+          <span class="text-xs text-slate-500">Página {{ fuentes.number }} de {{ fuentes.paginator.num_pages }}</span>
+          {% if fuentes.has_next %}<a href="?fuentes={{ estado_fuentes }}&pf={{ fuentes.next_page_number }}#fuentes" class="chip">→</a>{% endif %}
+        </nav>
+      {% endif %}
+    </section>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/panel.js' %}" defer></script>
+{% endblock %}

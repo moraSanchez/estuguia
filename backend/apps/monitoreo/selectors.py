@@ -1,7 +1,7 @@
 """Lecturas de la app monitoreo."""
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 
-from .models import AlertaCambio
+from .models import AlertaCambio, CorridaMonitoreo, MonitorFuente
 
 # Orden de la bandeja (CU13, paso 1): alta → media → baja. La prioridad se
 # guarda como texto, así que el orden alfabético no sirve.
@@ -54,3 +54,66 @@ def alertas_bandeja(queryset=None):
         .annotate(orden_estado=ORDEN_ESTADO, orden_prioridad=ORDEN_PRIORIDAD)
         .order_by(*ORDEN_BANDEJA)
     )
+
+
+ABIERTAS = Q(estado__in=(
+    AlertaCambio.Estado.PENDIENTE, AlertaCambio.Estado.ERROR_FUENTE
+))
+
+# Filtros de la bandeja del panel: clave → (etiqueta, condición).
+FILTROS_ALERTAS = {
+    "abiertas": ("Por revisar", ABIERTAS),
+    "revisadas": ("Revisadas", Q(estado=AlertaCambio.Estado.REVISADA)),
+    "descartadas": (
+        "Descartadas", Q(estado=AlertaCambio.Estado.DESCARTADA)
+    ),
+    "todas": ("Todas", Q()),
+}
+
+# Fuentes con error primero; después activas, pausadas y excluidas.
+ORDEN_ESTADO_FUENTE = Case(
+    When(estado=MonitorFuente.Estado.CON_ERROR, then=Value(0)),
+    When(estado=MonitorFuente.Estado.ACTIVO, then=Value(1)),
+    When(estado=MonitorFuente.Estado.PAUSADO, then=Value(2)),
+    default=Value(3),
+    output_field=IntegerField(),
+)
+
+
+def alertas_filtradas(filtro):
+    _, condicion = FILTROS_ALERTAS.get(filtro, FILTROS_ALERTAS["abiertas"])
+    return alertas_bandeja(AlertaCambio.objects.filter(condicion))
+
+
+def resumen_fuentes():
+    """Cantidad de fuentes por estado, para las tarjetas del panel."""
+    estados = MonitorFuente.Estado
+    return MonitorFuente.objects.aggregate(
+        total=Count("pk"),
+        activas=Count("pk", filter=Q(estado=estados.ACTIVO)),
+        con_error=Count("pk", filter=Q(estado=estados.CON_ERROR)),
+        pausadas=Count("pk", filter=Q(estado__in=(
+            estados.PAUSADO, estados.EXCLUIDO
+        ))),
+    )
+
+
+def fuentes_monitoreo(estado=""):
+    """Fuentes vigiladas con la cantidad de alertas abiertas de cada una."""
+    fuentes = MonitorFuente.objects.select_related("instituto")
+    if estado in MonitorFuente.Estado.values:
+        fuentes = fuentes.filter(estado=estado)
+    return fuentes.annotate(
+        alertas_abiertas=Count(
+            "alertas",
+            filter=Q(alertas__estado__in=(
+                AlertaCambio.Estado.PENDIENTE,
+                AlertaCambio.Estado.ERROR_FUENTE,
+            )),
+        ),
+        orden_estado=ORDEN_ESTADO_FUENTE,
+    ).order_by("orden_estado", "instituto__nombre", "url")
+
+
+def ultima_corrida():
+    return CorridaMonitoreo.objects.select_related("lanzada_por").first()

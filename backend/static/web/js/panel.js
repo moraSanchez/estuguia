@@ -17,6 +17,17 @@
     });
   });
 
+  // Monitoreo: "Chequear ahora" puede tardar unos segundos; se evita el
+  // doble envío y se muestra que está trabajando.
+  document.querySelectorAll("form[data-chequear]").forEach((formulario) => {
+    formulario.addEventListener("submit", () => {
+      const boton = formulario.querySelector("button[type=submit]");
+      const etiqueta = formulario.querySelector("[data-etiqueta]");
+      if (etiqueta) etiqueta.textContent = "Chequeando…";
+      if (boton) setTimeout(() => { boton.disabled = true; }, 0);
+    });
+  });
+
   // Editor de carreras: "Agregar sede / período" clona la fila vacía del
   // formset de Django y actualiza TOTAL_FORMS.
   document.querySelectorAll("[data-agregar]").forEach((boton) => {
