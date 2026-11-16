@@ -670,9 +670,8 @@ def _bienvenida_equipo(request, usuario):
     if es_equipo(usuario):
         messages.success(
             request,
-            f"Hola, {usuario.nombre or usuario.email}. Entraste como parte "
-            "del equipo: desde acá revisás el catálogo, y en «Django Admin» "
-            "editás todos los datos.",
+            f"Hola, {usuario.nombre or usuario.email}. Desde el panel revisás "
+            "el catálogo y moderás la comunidad.",
         )
 
 

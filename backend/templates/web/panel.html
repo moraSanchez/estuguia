@@ -16,9 +16,6 @@
         <div class="mt-4">{% include "web/parciales/panel_pestanas.html" %}</div>
       </div>
       <div class="flex flex-wrap gap-2 shrink-0">
-        <a href="{% url 'admin:index' %}" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600 hover:text-brand-600">
-          <i data-lucide="settings" class="w-3.5 h-3.5"></i> Django Admin
-        </a>
         <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600">
           <span class="w-2 h-2 rounded-full bg-emerald-500"></span> {{ user.nombre|default:user.email }}
         </span>
@@ -65,7 +62,7 @@
       <div class="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm" role="status">
         <i data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
         {% if not hay_areas %}
-        <p>Todavía no hay <strong>áreas de estudio</strong> cargadas, y sin área ninguna carrera se puede publicar. <a href="{% url 'admin:catalogo_areaestudio_add' %}" class="font-semibold underline">Cargá las áreas en Django Admin</a> y después completá cada carrera.</p>
+        <p>Todavía no hay <strong>áreas de estudio</strong> cargadas, y sin área ninguna carrera se puede publicar. <a href="{% url 'admin:catalogo_areaestudio_add' %}" class="font-semibold underline">Cargá las áreas</a> y después completá cada carrera.</p>
         {% else %}
         <p>Ningún borrador está listo para publicar: a {% if resumen.incompletas == resumen.borradores %}todos{% else %}{{ resumen.incompletas }}{% endif %} les falta área, título o duración. Abrí <strong>«Completar datos»</strong> en cada carrera, cargá lo que falta y volvé acá para publicarla.</p>
         {% endif %}
@@ -177,7 +174,7 @@
       </form>
 
       <div class="px-5 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-400">
-        <span>Las carreras incompletas no se publican. Para editarlas, usá "Completar datos" (Django Admin).</span>
+        <span>Las carreras incompletas no se publican. Para editarlas, usá "Completar datos".</span>
         {% if pagina.has_other_pages %}
           <nav class="flex items-center gap-2" aria-label="Paginación">
             {% if pagina.has_previous %}<a href="?{{ querystring }}{% if querystring %}&{% endif %}page={{ pagina.previous_page_number }}" class="chip">←</a>{% endif %}

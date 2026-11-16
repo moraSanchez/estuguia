@@ -9,102 +9,82 @@
   {% endif %}
 {% endblock %}
 
-{% block tarjeta_completa %}
-<div class="w-full max-w-4xl grid md:grid-cols-5 bg-white rounded-3xl border border-white shadow-2xl shadow-indigoSoft-600/15 overflow-hidden">
+{% block ancho %}max-w-md{% endblock %}
 
-  <!-- Panel de marca (solo en pantallas medianas o más) -->
-  <aside class="hidden md:flex md:col-span-2 flex-col justify-between gap-8 p-8 text-white" style="background: linear-gradient(150deg, #2563eb 0%, #4f46e5 100%);">
-    <div>
-      <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/25 font-display font-extrabold flex items-center justify-center">EG</div>
-      <h2 class="mt-6 font-display font-extrabold text-2xl leading-tight tracking-tight">
-        {% if modo == "registro" %}Tu camino empieza acá{% else %}Qué bueno verte de nuevo{% endif %}
-      </h2>
-      <p class="mt-2 text-sm text-white/80 leading-relaxed">Carreras terciarias de CABA y GBA con datos verificados en la fuente oficial.</p>
-    </div>
-    <ul class="space-y-3 text-sm text-white/90">
-      <li class="flex items-start gap-2.5"><i data-lucide="badge-check" class="w-4 h-4 mt-0.5 shrink-0"></i> Información con fecha de verificación</li>
-      <li class="flex items-start gap-2.5"><i data-lucide="compass" class="w-4 h-4 mt-0.5 shrink-0"></i> Test vocacional gratuito</li>
-      <li class="flex items-start gap-2.5"><i data-lucide="messages-square" class="w-4 h-4 mt-0.5 shrink-0"></i> Comunidad moderada de estudiantes</li>
-    </ul>
-    <p class="text-[11px] text-white/70 leading-snug">¿Sos parte del equipo? Ingresá con tu cuenta de administradora y vas directo al panel de revisión.</p>
-  </aside>
-
-  <!-- Formulario -->
-  <section class="md:col-span-3 p-6 sm:p-8 md:p-10">
-    <div class="mb-6">
-      <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">
-        {% if modo == "registro" %}Creá tu cuenta{% else %}Iniciá sesión{% endif %}
-      </h1>
-      <p class="text-sm text-slate-500 mt-1">
-        {% if modo == "registro" %}Registrate para hacer el test vocacional y participar en la comunidad.{% else %}Ingresá con tu email y contraseña de EstuGuia.{% endif %}
-      </p>
-    </div>
-
-    <nav class="grid grid-cols-2 p-1 mb-6 rounded-full bg-slate-100 text-sm font-semibold" aria-label="Tipo de acceso">
-      <a href="{% url 'web:ingresar' %}" class="text-center py-2 rounded-full transition {% if modo == 'login' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'login' %} aria-current="page"{% endif %}>Iniciar sesión</a>
-      <a href="{% url 'web:registrarse' %}" class="text-center py-2 rounded-full transition {% if modo == 'registro' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'registro' %} aria-current="page"{% endif %}>Registrarse</a>
-    </nav>
-
-    {% if form.non_field_errors %}
-      <div class="mb-4 p-3 text-sm font-semibold rounded-2xl flex items-start gap-2 bg-rose-50 border border-rose-200 text-rose-700" role="alert">
-        <i data-lucide="circle-alert" class="w-4 h-4 mt-0.5 shrink-0"></i> <span>{{ form.non_field_errors|join:" " }}</span>
-      </div>
-    {% endif %}
-
-    <form method="post" class="space-y-4" novalidate>
-      {% csrf_token %}
-      {% if modo == "registro" %}
-        <div class="flex flex-col sm:flex-row gap-4">
-          <div class="flex-1">{% include "web/parciales/campo.html" with campo=form.nombre %}</div>
-          <div class="flex-1">{% include "web/parciales/campo.html" with campo=form.apellido %}</div>
-        </div>
-        {% include "web/parciales/campo.html" with campo=form.email %}
-        {% include "web/parciales/campo_contrasena.html" with campo=form.password %}
-        <div class="flex flex-col gap-2 pt-1">
-          {% include "web/parciales/casilla.html" with campo=form.declara_mayor_18 %}
-          {% include "web/parciales/casilla.html" with campo=form.acepta_terminos %}
-        </div>
-      {% else %}
-        <input type="hidden" name="next" value="{{ next }}">
-        {% include "web/parciales/campo.html" with campo=form.email %}
-        {% include "web/parciales/campo_contrasena.html" with campo=form.password olvido=True %}
-        <div class="flex flex-col gap-2 pt-1">
-          {% include "web/parciales/casilla.html" with campo=form.recordar %}
-        </div>
-      {% endif %}
-
-      <button type="submit" class="w-full btn-gradient-primary text-white font-semibold py-3 rounded-full text-sm inline-flex items-center justify-center gap-2 cursor-pointer">
-        {% if modo == "registro" %}Registrarme y comenzar{% else %}Ingresar{% endif %}
-        <i data-lucide="arrow-right" class="w-4 h-4"></i>
-      </button>
-    </form>
-
-    {% if modo == "login" and google_client_id %}
-      <div class="relative py-5 flex items-center justify-center text-[11px] uppercase font-bold text-slate-400">
-        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
-        <span class="relative bg-white px-3">o continuá con</span>
-      </div>
-      {# Google Identity Services: envía el ID token por POST a login_uri. #}
-      <div id="g_id_onload"
-           data-client_id="{{ google_client_id }}"
-           data-login_uri="{{ request.scheme }}://{{ request.get_host }}{% url 'web:ingresar_google' %}"
-           data-ux_mode="redirect"
-           data-auto_prompt="false"
-           data-locale="es-419"></div>
-      <div class="flex justify-center">
-        <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large" data-text="continue_with" data-shape="pill" data-logo_alignment="center" data-width="320"></div>
-      </div>
-    {% endif %}
-
-    <p class="mt-6 text-center text-xs text-slate-500">
-      {% if modo == "registro" %}
-        ¿Ya tenés cuenta? <a href="{% url 'web:ingresar' %}" class="font-semibold text-brand-600 hover:underline">Iniciá sesión</a>
-      {% else %}
-        ¿Todavía no tenés cuenta? <a href="{% url 'web:registrarse' %}" class="font-semibold text-brand-600 hover:underline">Registrate gratis</a>
-      {% endif %}
+{% block tarjeta %}
+  <div class="text-center mb-6">
+    <div class="inline-flex w-12 h-12 rounded-2xl bg-brand-600 text-white font-display font-extrabold items-center justify-center shadow-md shadow-brand-600/25 mb-4" aria-hidden="true">EG</div>
+    <h1 class="font-display font-extrabold text-2xl text-slate-900 tracking-tight">
+      {% if modo == "registro" %}Creá tu cuenta{% else %}Iniciá sesión{% endif %}
+    </h1>
+    <p class="text-sm text-slate-500 mt-1">
+      {% if modo == "registro" %}Hacé el test vocacional y participá en la comunidad.{% else %}Qué bueno verte de nuevo.{% endif %}
     </p>
-  </section>
-</div>
+  </div>
+
+  <nav class="grid grid-cols-2 p-1 mb-6 rounded-full bg-slate-100 text-sm font-semibold" aria-label="Tipo de acceso">
+    <a href="{% url 'web:ingresar' %}" class="text-center py-2 rounded-full transition {% if modo == 'login' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'login' %} aria-current="page"{% endif %}>Iniciar sesión</a>
+    <a href="{% url 'web:registrarse' %}" class="text-center py-2 rounded-full transition {% if modo == 'registro' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'registro' %} aria-current="page"{% endif %}>Registrarse</a>
+  </nav>
+
+  {% if form.non_field_errors %}
+    <div class="mb-4 p-3 text-sm font-semibold rounded-2xl flex items-start gap-2 bg-rose-50 border border-rose-200 text-rose-700" role="alert">
+      <i data-lucide="circle-alert" class="w-4 h-4 mt-0.5 shrink-0"></i> <span>{{ form.non_field_errors|join:" " }}</span>
+    </div>
+  {% endif %}
+
+  <form method="post" class="space-y-4" novalidate>
+    {% csrf_token %}
+    {% if modo == "registro" %}
+      <div class="flex flex-col sm:flex-row gap-4">
+        <div class="flex-1">{% include "web/parciales/campo.html" with campo=form.nombre %}</div>
+        <div class="flex-1">{% include "web/parciales/campo.html" with campo=form.apellido %}</div>
+      </div>
+      {% include "web/parciales/campo.html" with campo=form.email %}
+      {% include "web/parciales/campo_contrasena.html" with campo=form.password %}
+      <div class="flex flex-col gap-2 pt-1">
+        {% include "web/parciales/casilla.html" with campo=form.declara_mayor_18 %}
+        {% include "web/parciales/casilla.html" with campo=form.acepta_terminos %}
+      </div>
+    {% else %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {% include "web/parciales/campo.html" with campo=form.email %}
+      {% include "web/parciales/campo_contrasena.html" with campo=form.password olvido=True %}
+      <div class="flex flex-col gap-2 pt-1">
+        {% include "web/parciales/casilla.html" with campo=form.recordar %}
+      </div>
+    {% endif %}
+
+    <button type="submit" class="w-full btn-gradient-primary text-white font-semibold py-3 rounded-full text-sm inline-flex items-center justify-center gap-2 cursor-pointer">
+      {% if modo == "registro" %}Registrarme y comenzar{% else %}Ingresar{% endif %}
+      <i data-lucide="arrow-right" class="w-4 h-4"></i>
+    </button>
+  </form>
+
+  {% if modo == "login" and google_client_id %}
+    <div class="relative py-5 flex items-center justify-center text-[11px] uppercase font-bold text-slate-400">
+      <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+      <span class="relative bg-white px-3">o continuá con</span>
+    </div>
+    {# Google Identity Services: envía el ID token por POST a login_uri. #}
+    <div id="g_id_onload"
+         data-client_id="{{ google_client_id }}"
+         data-login_uri="{{ request.scheme }}://{{ request.get_host }}{% url 'web:ingresar_google' %}"
+         data-ux_mode="redirect"
+         data-auto_prompt="false"
+         data-locale="es-419"></div>
+    <div class="flex justify-center">
+      <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large" data-text="continue_with" data-shape="pill" data-logo_alignment="center" data-width="320"></div>
+    </div>
+  {% endif %}
+
+  <p class="mt-6 text-center text-xs text-slate-500">
+    {% if modo == "registro" %}
+      ¿Ya tenés cuenta? <a href="{% url 'web:ingresar' %}" class="font-semibold text-brand-600 hover:underline">Iniciá sesión</a>
+    {% else %}
+      ¿Todavía no tenés cuenta? <a href="{% url 'web:registrarse' %}" class="font-semibold text-brand-600 hover:underline">Registrate gratis</a>
+    {% endif %}
+  </p>
 {% endblock %}
 
 {% block scripts %}
