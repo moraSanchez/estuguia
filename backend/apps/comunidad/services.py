@@ -122,3 +122,33 @@ def moderar_respuestas(respuestas, *, aprobar):
     )
     ids = list(respuestas.values_list("pk", flat=True))
     return Respuesta.objects.filter(pk__in=ids).update(estado=estado)
+
+
+def ocultar_publicaciones(publicaciones, *, admin):
+    """Oculta sin borrar (ej. denuncia aceptada). Devuelve la cantidad."""
+    ids = list(publicaciones.values_list("pk", flat=True))
+    with transaction.atomic():
+        cantidad = Publicacion.objects.filter(pk__in=ids).update(
+            estado=Publicacion.Estado.OCULTA, moderada_por=admin,
+            moderada_en=timezone.now(),
+        )
+        Denuncia.objects.filter(publicacion_id__in=ids).update(revisada=True)
+    return cantidad
+
+
+def desestimar_denuncias(denuncias):
+    """Marca denuncias como revisadas sin tocar la publicación."""
+    ids = list(denuncias.values_list("pk", flat=True))
+    return Denuncia.objects.filter(pk__in=ids, revisada=False).update(
+        revisada=True
+    )
+
+
+def eliminar(queryset):
+    """Borra publicaciones, respuestas o denuncias (en cascada).
+
+    Devuelve la cantidad de objetos del modelo pedido que se borraron.
+    """
+    ids = list(queryset.values_list("pk", flat=True))
+    _, por_modelo = queryset.model.objects.filter(pk__in=ids).delete()
+    return por_modelo.get(queryset.model._meta.label, 0)

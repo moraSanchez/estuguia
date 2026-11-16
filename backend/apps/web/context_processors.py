@@ -11,6 +11,7 @@ PESTANAS = {
     "comunidad": "comunidad",
     "comunidad_publicar": "comunidad",
     "panel": "panel",
+    "panel_moderacion": "panel",
 }
 
 

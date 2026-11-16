@@ -1,0 +1,11 @@
+{# Botón de moderación de un clic. Recibe objeto, pk, accion, etiqueta, icono, variante y opcional confirmar. #}
+<form method="post" action="{% url 'web:panel_moderacion' %}" class="lg:w-full"{% if confirmar %} data-confirmar="{{ confirmar }}"{% endif %}>
+  {% csrf_token %}
+  <input type="hidden" name="objeto" value="{{ objeto }}">
+  <input type="hidden" name="pk" value="{{ pk }}">
+  <input type="hidden" name="accion" value="{{ accion }}">
+  <input type="hidden" name="next" value="{{ volver }}">
+  <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition cursor-pointer {% if variante == 'ok' %}btn-gradient-primary text-white border-transparent{% elif variante == 'peligro' %}bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100{% else %}bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}">
+    <i data-lucide="{{ icono }}" class="w-3.5 h-3.5"></i> {{ etiqueta }}
+  </button>
+</form>

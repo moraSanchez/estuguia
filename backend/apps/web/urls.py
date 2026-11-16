@@ -39,6 +39,11 @@ urlpatterns = [
     ),
     # Panel de revisión del catálogo (solo equipo)
     path("panel/", views.panel, name="panel"),
+    path(
+        "panel/moderacion/",
+        views.panel_moderacion,
+        name="panel_moderacion",
+    ),
     path("terminos/", views.terminos, name="terminos"),
     path("privacidad/", views.privacidad, name="privacidad"),
     # Cuenta

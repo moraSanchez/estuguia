@@ -1,0 +1,141 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block titulo %}Moderación de la comunidad | EstuGuia{% endblock %}
+
+{% block contenido %}
+<main id="moderacion" class="flex-1 bg-slate-50">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-28 md:pb-16 space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+          <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Panel de administración
+        </span>
+        <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Moderación de la comunidad</h1>
+        <p class="mt-2 text-sm text-slate-600 max-w-xl">Revisá consultas, reseñas, respuestas y denuncias en menos de 72 h. Publicar o rechazar es inmediato; eliminar pide confirmación y borra también las respuestas y denuncias.</p>
+        <div class="mt-4">{% include "web/parciales/panel_pestanas.html" %}</div>
+      </div>
+      <a href="{% url 'admin:comunidad_publicacion_changelist' %}" class="self-start md:self-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600 hover:text-brand-600 shrink-0">
+        <i data-lucide="settings" class="w-3.5 h-3.5"></i> Ver en Django Admin
+      </a>
+    </div>
+
+    <!-- Resumen -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {% with r=resumen_moderacion %}
+      <a href="?filtro=pendientes" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Publicaciones en moderación</span><span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="hourglass" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ r.pendientes }}</div>
+      </a>
+      <a href="?filtro=denunciadas" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Con denuncias sin revisar</span><span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center"><i data-lucide="flag" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ r.denunciadas }}</div>
+      </a>
+      <a href="#respuestas" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Respuestas en moderación</span><span class="w-9 h-9 rounded-xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center"><i data-lucide="message-circle-reply" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ r.respuestas }}</div>
+      </a>
+      <a href="?filtro=ocultas" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Ocultas</span><span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center"><i data-lucide="eye-off" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ r.ocultas }}</div>
+      </a>
+      {% endwith %}
+    </div>
+
+    <!-- Publicaciones -->
+    <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10" aria-labelledby="titulo-publicaciones">
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <h2 id="titulo-publicaciones" class="font-display font-bold text-lg text-slate-900">Publicaciones</h2>
+        <nav class="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Filtrar publicaciones">
+          {% for clave, etiqueta, cantidad in filtros %}
+            <a href="?filtro={{ clave }}" class="chip{% if clave == filtro %} activo{% endif %}"{% if clave == filtro %} aria-current="page"{% endif %}>{{ etiqueta }}{% if cantidad is not None %} <span class="ml-1 text-[11px] opacity-70">{{ cantidad }}</span>{% endif %}</a>
+          {% endfor %}
+        </nav>
+      </div>
+
+      <ul class="divide-y divide-slate-100">
+        {% for p in pagina %}
+          <li class="p-4 sm:p-5 flex flex-col lg:flex-row gap-4" id="publicacion-{{ p.pk }}">
+            <div class="flex-1 min-w-0 space-y-2">
+              <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                <span class="px-2.5 py-1 rounded-full {% if p.estado == 'publicada' %}bg-emerald-50 text-emerald-700{% elif p.estado == 'pendiente' %}bg-amber-50 text-amber-700{% elif p.estado == 'oculta' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ p.get_estado_display }}</span>
+                <span class="px-2.5 py-1 rounded-full bg-indigoSoft-50 text-indigoSoft-600">{{ p.get_tipo_display }}{% if p.categoria %} · {{ p.get_categoria_display }}{% endif %}</span>
+                {% if p.instituto %}<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">{{ p.instituto.nombre|truncatechars:40 }}{% if p.puntaje %} · {{ p.puntaje }}/5{% endif %}</span>{% endif %}
+                {% if p.denuncias_sin_revisar %}<span class="px-2.5 py-1 rounded-full bg-rose-500 text-white inline-flex items-center gap-1"><i data-lucide="flag" class="w-3 h-3"></i> {{ p.denuncias_sin_revisar }} denuncia{{ p.denuncias_sin_revisar|pluralize }}</span>{% endif %}
+              </div>
+              <h3 class="font-semibold text-slate-900">{{ p.titulo }}</h3>
+              <p class="text-sm text-slate-600 whitespace-pre-line break-words">{{ p.texto|truncatechars:600 }}</p>
+              <p class="text-[11px] text-slate-400">{{ p.alias_autor }} ({{ p.autor.email }}) · {{ p.get_relacion_display }} · {{ p.creada_en|date:"d/m/Y H:i" }}{% if p.moderada_por %} · moderada por {{ p.moderada_por.nombre|default:p.moderada_por.email }}{% endif %}</p>
+              {% if p.denuncias_pendientes %}
+                <ul class="mt-2 space-y-1 p-3 rounded-2xl bg-rose-50/70 border border-rose-100 text-xs text-rose-800">
+                  {% for d in p.denuncias_pendientes %}
+                    <li class="flex gap-2"><i data-lucide="flag" class="w-3.5 h-3.5 mt-0.5 shrink-0"></i> {{ d.motivo|default:"Sin motivo" }} <span class="text-rose-400">· {{ d.creada_en|date:"d/m H:i" }}</span></li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+
+            <div class="flex lg:flex-col flex-wrap gap-2 lg:w-44 shrink-0">
+              {% if p.estado != 'publicada' %}
+                {% include "web/parciales/boton_moderar.html" with objeto="publicacion" pk=p.pk accion="publicar" etiqueta="Publicar" icono="check" variante="ok" %}
+              {% endif %}
+              {% if p.estado != 'rechazada' %}
+                {% include "web/parciales/boton_moderar.html" with objeto="publicacion" pk=p.pk accion="rechazar" etiqueta="Rechazar" icono="x" variante="neutro" %}
+              {% endif %}
+              {% if p.denuncias_sin_revisar %}
+                {% if p.estado != 'oculta' %}
+                  {% include "web/parciales/boton_moderar.html" with objeto="publicacion" pk=p.pk accion="ocultar" etiqueta="Ocultar" icono="eye-off" variante="neutro" %}
+                {% endif %}
+                {% include "web/parciales/boton_moderar.html" with objeto="publicacion" pk=p.pk accion="desestimar" etiqueta="Desestimar denuncias" icono="flag-off" variante="neutro" %}
+              {% endif %}
+              {% include "web/parciales/boton_moderar.html" with objeto="publicacion" pk=p.pk accion="eliminar" etiqueta="Eliminar" icono="trash-2" variante="peligro" confirmar="¿Eliminar esta publicación con sus respuestas y denuncias? No se puede deshacer." %}
+            </div>
+          </li>
+        {% empty %}
+          <li class="px-5 py-12 text-center text-sm text-slate-500">
+            <i data-lucide="party-popper" class="w-6 h-6 mx-auto mb-2 text-emerald-500"></i>
+            No hay publicaciones en esta lista. ¡Todo al día!
+          </li>
+        {% endfor %}
+      </ul>
+
+      {% if pagina.has_other_pages %}
+        <nav class="px-5 py-4 border-t border-slate-100 flex items-center justify-end gap-2" aria-label="Paginación">
+          {% if pagina.has_previous %}<a href="?filtro={{ filtro }}&page={{ pagina.previous_page_number }}" class="chip">←</a>{% endif %}
+          <span class="text-xs text-slate-500">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+          {% if pagina.has_next %}<a href="?filtro={{ filtro }}&page={{ pagina.next_page_number }}" class="chip">→</a>{% endif %}
+        </nav>
+      {% endif %}
+    </section>
+
+    <!-- Respuestas pendientes -->
+    <section id="respuestas" class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10" aria-labelledby="titulo-respuestas">
+      <div class="p-4 sm:p-5 border-b border-slate-100">
+        <h2 id="titulo-respuestas" class="font-display font-bold text-lg text-slate-900">Respuestas en moderación</h2>
+      </div>
+      <ul class="divide-y divide-slate-100">
+        {% for r in respuestas %}
+          <li class="p-4 sm:p-5 flex flex-col lg:flex-row gap-4">
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <p class="text-[11px] font-semibold text-slate-400">En respuesta a <span class="text-slate-600">«{{ r.publicacion.titulo|truncatechars:60 }}»</span></p>
+              <p class="text-sm text-slate-700 whitespace-pre-line break-words">{{ r.texto|truncatechars:500 }}</p>
+              <p class="text-[11px] text-slate-400">{{ r.alias_autor }} ({{ r.autor.email }}) · {{ r.get_relacion_display }} · {{ r.creada_en|date:"d/m/Y H:i" }}</p>
+            </div>
+            <div class="flex lg:flex-col flex-wrap gap-2 lg:w-44 shrink-0">
+              {% include "web/parciales/boton_moderar.html" with objeto="respuesta" pk=r.pk accion="publicar" etiqueta="Publicar" icono="check" variante="ok" %}
+              {% include "web/parciales/boton_moderar.html" with objeto="respuesta" pk=r.pk accion="rechazar" etiqueta="Rechazar" icono="x" variante="neutro" %}
+              {% include "web/parciales/boton_moderar.html" with objeto="respuesta" pk=r.pk accion="eliminar" etiqueta="Eliminar" icono="trash-2" variante="peligro" confirmar="¿Eliminar esta respuesta? No se puede deshacer." %}
+            </div>
+          </li>
+        {% empty %}
+          <li class="px-5 py-10 text-center text-sm text-slate-500">No hay respuestas esperando moderación.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/panel.js' %}" defer></script>
+{% endblock %}

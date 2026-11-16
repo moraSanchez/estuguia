@@ -43,7 +43,12 @@ from apps.catalogo.models import (
 )
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
-from apps.comunidad.models import Relacion, alias
+from apps.comunidad.models import (
+    Publicacion,
+    Relacion,
+    Respuesta,
+    alias,
+)
 from apps.cuentas import google, servicios
 from apps.cuentas.models import AvatarUsuario
 from apps.monitoreo import selectors as monitoreo_selectors
@@ -546,11 +551,105 @@ def panel(request):
             "solo_incompletas": solo_incompletas,
             "orden": orden,
             "opciones_orden": OPCIONES_ORDEN_PANEL,
+            "resumen_moderacion": comunidad_selectors.resumen_moderacion(),
             "hay_areas": catalogo_selectors.areas_estudio().exists(),
             "listas_para_publicar": (
                 resumen["borradores"] - resumen["incompletas"]
             ),
             "querystring": sin_pagina.urlencode(),
+            "volver": request.get_full_path(),
+        },
+    )
+
+
+# ---------------------------------------------------------------------
+# Moderación de la comunidad desde el panel (mismas reglas que el admin)
+# ---------------------------------------------------------------------
+ACCIONES_MODERACION = {
+    "publicacion": {"publicar", "rechazar", "ocultar", "desestimar",
+                    "eliminar"},
+    "respuesta": {"publicar", "rechazar", "eliminar"},
+}
+
+
+def _moderar(request, objeto, pk, accion):
+    """Aplica una acción de moderación y devuelve el mensaje."""
+    if objeto == "respuesta":
+        respuestas = Respuesta.objects.filter(pk=pk)
+        if not respuestas.exists():
+            return None
+        if accion == "eliminar":
+            comunidad_services.eliminar(respuestas)
+            return "Respuesta eliminada."
+        aprobar = accion == "publicar"
+        comunidad_services.moderar_respuestas(respuestas, aprobar=aprobar)
+        return "Respuesta publicada." if aprobar else "Respuesta rechazada."
+
+    publicaciones = Publicacion.objects.filter(pk=pk)
+    publicacion = publicaciones.first()
+    if publicacion is None:
+        return None
+    titulo = f"«{publicacion.titulo}»"
+    if accion == "eliminar":
+        comunidad_services.eliminar(publicaciones)
+        return f"{titulo} eliminada junto con sus respuestas y denuncias."
+    if accion == "ocultar":
+        comunidad_services.ocultar_publicaciones(
+            publicaciones, admin=request.user
+        )
+        return f"{titulo} quedó oculta."
+    if accion == "desestimar":
+        comunidad_services.desestimar_denuncias(publicacion.denuncias.all())
+        return f"Denuncias de {titulo} desestimadas."
+    aprobar = accion == "publicar"
+    comunidad_services.moderar_publicaciones(
+        publicaciones, admin=request.user, aprobar=aprobar
+    )
+    return f"{titulo} {'publicada' if aprobar else 'rechazada'}."
+
+
+@solo_equipo
+def panel_moderacion(request):
+    volver = reverse("web:panel_moderacion")
+    if request.method == "POST":
+        objeto = request.POST.get("objeto", "")
+        accion = request.POST.get("accion", "")
+        pk = request.POST.get("pk", "")
+        if accion in ACCIONES_MODERACION.get(objeto, ()) and pk.isdigit():
+            mensaje = _moderar(request, objeto, int(pk), accion)
+            if mensaje:
+                messages.success(request, mensaje)
+            else:
+                messages.warning(request, "Ese elemento ya no existe.")
+        else:
+            messages.error(request, "Acción de moderación no válida.")
+        return redirect(_destino_seguro(request, volver))
+
+    filtro = request.GET.get("filtro", "pendientes")
+    if filtro not in comunidad_selectors.FILTROS_MODERACION:
+        filtro = "pendientes"
+    pagina = Paginator(
+        comunidad_selectors.cola_moderacion(filtro), 15
+    ).get_page(request.GET.get("page"))
+    for publicacion in pagina.object_list:
+        publicacion.alias_autor = alias(publicacion.autor)
+    respuestas = list(comunidad_selectors.respuestas_pendientes()[:30])
+    for respuesta in respuestas:
+        respuesta.alias_autor = alias(respuesta.autor)
+    resumen = comunidad_selectors.resumen_moderacion()
+    return render(
+        request,
+        "web/panel_moderacion.html",
+        {
+            "pagina": pagina,
+            "filtro": filtro,
+            "filtros": [
+                (clave, etiqueta, resumen.get(clave))
+                for clave, (etiqueta, _) in
+                comunidad_selectors.FILTROS_MODERACION.items()
+            ],
+            "respuestas": respuestas,
+            "resumen_moderacion": resumen,
             "volver": request.get_full_path(),
         },
     )

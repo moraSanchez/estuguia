@@ -1,6 +1,15 @@
-// Panel de revisión: seleccionar todas las filas, contar la selección y
-// habilitar "Publicar" solo cuando hay carreras marcadas.
+// Panel del equipo.
+// - Formularios con data-confirmar: piden confirmación antes de enviarse
+//   (ej. "Eliminar" en Moderación).
+// - Revisión del catálogo: seleccionar todas las filas, contar la selección
+//   y habilitar "Publicar" solo cuando hay carreras marcadas.
 (function () {
+  document.querySelectorAll("form[data-confirmar]").forEach((formulario) => {
+    formulario.addEventListener("submit", (evento) => {
+      if (!window.confirm(formulario.dataset.confirmar)) evento.preventDefault();
+    });
+  });
+
   const form = document.querySelector("[data-panel]");
   if (!form) return;
   const todas = form.querySelector("[data-seleccionar-todas]");
