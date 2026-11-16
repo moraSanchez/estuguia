@@ -12,6 +12,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from apps.catalogo.ingesta.scraping.cliente import ClienteEtico
+from apps.catalogo.models import Instituto
 from apps.comunidad import selectors as comunidad_selectors
 from apps.monitoreo import selectors as monitoreo_selectors
 from apps.monitoreo import services as monitoreo_services
@@ -24,6 +25,14 @@ from apps.monitoreo.models import (
 from apps.monitoreo.vigilancia import Resultado
 
 from .views import _destino_seguro, solo_equipo
+
+# Etiquetas cortas para los filtros de fuentes.
+ETIQUETAS_ESTADO_FUENTE = {
+    MonitorFuente.Estado.ACTIVO: "Activos",
+    MonitorFuente.Estado.PAUSADO: "Pausados",
+    MonitorFuente.Estado.CON_ERROR: "Con error",
+    MonitorFuente.Estado.EXCLUIDO: "Excluidos",
+}
 
 # "Chequear ahora" corre dentro de la request: robots.txt + la página con
 # timeout de 10 s y 1 s entre ambos, por debajo del timeout del servidor.
@@ -84,6 +93,24 @@ def _chequear(request, pk):
         messages.warning(request, aviso)
 
 
+def _importar_sitios(request):
+    """Crea las fuentes que falten desde el sitio web de los institutos."""
+    creados = vigilancia.sincronizar_monitores(Instituto.objects.all())
+    if creados:
+        messages.success(
+            request,
+            f"Se agregaron {len(creados)} sitio(s) de institutos al "
+            "monitoreo. Usá «Chequear ahora» para revisarlos por primera "
+            "vez.",
+        )
+    else:
+        messages.info(
+            request,
+            "No había sitios nuevos para importar: todos los institutos con "
+            "sitio web ya están en el monitoreo.",
+        )
+
+
 def _revisar_alerta(request, alerta, accion):
     if accion == "revisar":
         cantidad = monitoreo_services.marcar_alertas_revisadas(
@@ -114,7 +141,9 @@ def panel_monitoreo(request):
     if request.method == "POST":
         accion = request.POST.get("accion", "")
         pk = request.POST.get("pk", "")
-        if not pk.isdigit():
+        if accion == "importar":
+            _importar_sitios(request)
+        elif not pk.isdigit():
             messages.error(request, "Acción de monitoreo no válida.")
         elif accion == "chequear":
             _chequear(request, int(pk))
@@ -158,7 +187,7 @@ def panel_monitoreo(request):
             ],
             "fuentes": fuentes,
             "estado_fuentes": estado_fuentes,
-            "estados_fuente": MonitorFuente.Estado.choices,
+            "estados_fuente": list(ETIQUETAS_ESTADO_FUENTE.items()),
             "resumen_fuentes": monitoreo_selectors.resumen_fuentes(),
             "corrida": monitoreo_selectors.ultima_corrida(),
             "alertas": resumen,

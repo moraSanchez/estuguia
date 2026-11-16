@@ -12,7 +12,7 @@
           <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Panel de administración
         </span>
         <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Monitoreo de fuentes</h1>
-        <p class="mt-2 text-sm text-slate-600 max-w-xl">Las webs de los institutos se revisan solas y cada cambio queda acá como alerta. El monitoreo no publica nada: verificá el dato en la fuente, actualizá la carrera si hace falta y marcá la alerta como revisada.</p>
+        <p class="mt-2 text-sm text-slate-600 max-w-xl">Revisá el estado de los sitios web oficiales de los institutos y las alertas de cambios detectados. Nada se publica solo: verificá el dato en el sitio oficial, actualizá la carrera si hace falta y marcá la alerta como revisada.</p>
         <div class="mt-4">{% include "web/parciales/panel_pestanas.html" %}</div>
       </div>
     </div>
@@ -38,7 +38,7 @@
         <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Última corrida</span><span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="history" class="w-4 h-4"></i></span></div>
         {% if corrida %}
           <div class="mt-3 font-display font-extrabold text-xl text-slate-900">{{ corrida.iniciada_en|date:"d/m H:i" }}</div>
-          <p class="text-[11px] text-slate-400 mt-0.5">{{ corrida.get_origen_display }}{% if corrida.lanzada_por %} · {{ corrida.lanzada_por.nombre|default:corrida.lanzada_por.email }}{% endif %}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">{% if corrida.origen == 'panel' %}Desde el panel{% else %}Revisión automática{% endif %}{% if corrida.lanzada_por %} · {{ corrida.lanzada_por.nombre|default:corrida.lanzada_por.email }}{% endif %}</p>
           <p class="text-[11px] text-slate-500 mt-1">{{ corrida.fuentes_revisadas }} revisada{{ corrida.fuentes_revisadas|pluralize }} · {{ corrida.cambios }} cambio{{ corrida.cambios|pluralize }} · {{ corrida.errores }} error{{ corrida.errores|pluralize:"es" }}</p>
         {% else %}
           <div class="mt-3 font-display font-extrabold text-xl text-slate-900">Nunca</div>
@@ -139,15 +139,18 @@
 
     <!-- Fuentes -->
     <section id="fuentes" class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10" aria-labelledby="titulo-fuentes">
-      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <h2 id="titulo-fuentes" class="font-display font-bold text-lg text-slate-900">Fuentes vigiladas</h2>
-          <p class="text-xs text-slate-500 mt-0.5">«Chequear ahora» revisa una sola URL y puede tardar unos segundos. La corrida completa se hace con <code class="px-1 rounded bg-slate-100">python manage.py monitorear_fuentes</code>.</p>
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div>
+            <h2 id="titulo-fuentes" class="font-display font-bold text-lg text-slate-900">Fuentes vigiladas</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Estado de cada sitio oficial vigilado. Con «Chequear ahora» podés revisar uno en el momento; puede tardar unos segundos.</p>
+          </div>
+          {% include "web/parciales/boton_importar_sitios.html" %}
         </div>
-        <nav class="flex gap-2 overflow-x-auto no-scrollbar shrink-0" aria-label="Filtrar fuentes">
+        <nav class="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Filtrar fuentes">
           <a href="?fuentes=#fuentes" class="chip{% if not estado_fuentes %} activo{% endif %}">Todas</a>
           {% for valor, etiqueta in estados_fuente %}
-            <a href="?fuentes={{ valor }}#fuentes" class="chip{% if valor == estado_fuentes %} activo{% endif %}"{% if valor == estado_fuentes %} aria-current="page"{% endif %}>{{ etiqueta|truncatechars:12 }}</a>
+            <a href="?fuentes={{ valor }}#fuentes" class="chip{% if valor == estado_fuentes %} activo{% endif %}"{% if valor == estado_fuentes %} aria-current="page"{% endif %}>{{ etiqueta }}</a>
           {% endfor %}
         </nav>
       </div>
@@ -184,7 +187,11 @@
         {% empty %}
           <li class="px-5 py-12 text-center text-sm text-slate-500">
             <i data-lucide="radar" class="w-6 h-6 mx-auto mb-2 text-slate-400"></i>
-            {% if estado_fuentes %}No hay fuentes en este estado.{% else %}Todavía no hay fuentes vigiladas. Crealas desde el sitio web de cada instituto con <code class="px-1 rounded bg-slate-100">python manage.py monitorear_fuentes --sincronizar</code>.{% endif %}
+            {% if estado_fuentes %}No hay sitios en este estado.{% else %}
+              <p>Todavía no hay sitios vigilados.</p>
+              <p class="mt-1 text-xs text-slate-400">Importá los sitios web cargados en la ficha de cada instituto para empezar a recibir alertas.</p>
+              <div class="mt-4 inline-flex">{% include "web/parciales/boton_importar_sitios.html" %}</div>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>

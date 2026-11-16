@@ -1,0 +1,9 @@
+{# Crea las fuentes vigiladas que falten a partir del sitio web de cada instituto. Usa "volver". #}
+<form method="post" action="{% url 'web:panel_monitoreo' %}" class="shrink-0">
+  {% csrf_token %}
+  <input type="hidden" name="accion" value="importar">
+  <input type="hidden" name="next" value="{{ volver }}#fuentes">
+  <button type="submit" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border border-transparent btn-gradient-primary text-white cursor-pointer">
+    <i data-lucide="download" class="w-3.5 h-3.5"></i> Importar sitios de institutos
+  </button>
+</form>

@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from apps.catalogo.ingesta.scraping.cliente import ClienteEtico
+from apps.catalogo.models import Instituto
 from apps.catalogo.tests.red_falsa import ERROR_SSL, SesionFalsa, html, robots
 from apps.monitoreo.models import AlertaCambio, CorridaMonitoreo, MonitorFuente
 
@@ -200,3 +201,57 @@ def test_tarjeta_del_panel_lleva_al_monitoreo(cliente_admin):
     html_panel = cliente_admin.get(reverse("web:panel")).content.decode()
     assert reverse(URL) in html_panel
     assert "/admin/monitoreo/" not in html_panel
+
+
+def test_sin_textos_tecnicos(cliente_admin, monitor):
+    html_pagina = cliente_admin.get(reverse(URL)).content.decode()
+    assert "manage.py" not in html_pagina
+    assert "--sincronizar" not in html_pagina
+    assert "Importar sitios de institutos" in html_pagina
+
+
+def test_estado_vacio_ofrece_importar(cliente_admin):
+    html_pagina = cliente_admin.get(reverse(URL)).content.decode()
+    assert "Todavía no hay sitios vigilados." in html_pagina
+    assert 'value="importar"' in html_pagina
+
+
+def test_filtros_de_fuentes_con_etiquetas_cortas(cliente_admin):
+    respuesta = cliente_admin.get(reverse(URL))
+    assert respuesta.context["estados_fuente"] == [
+        ("activo", "Activos"),
+        ("pausado", "Pausados"),
+        ("con_error", "Con error"),
+        ("excluido", "Excluidos"),
+    ]
+    assert "Excluido (a" not in respuesta.content.decode()
+
+
+def test_importar_sitios(cliente_admin, instituto):
+    instituto.sitio_web = SITIO
+    instituto.save()
+    Instituto.objects.create(
+        nombre="Sin web", gestion=Instituto.Gestion.ESTATAL
+    )
+
+    respuesta = _accion(cliente_admin, "importar", "")
+
+    assert respuesta.status_code == 302
+    assert list(MonitorFuente.objects.values_list("url", flat=True)) == [
+        SITIO
+    ]
+    mensajes = [str(m) for m in respuesta.wsgi_request._messages]
+    assert any("Se agregaron 1 sitio(s)" in m for m in mensajes)
+
+    respuesta = _accion(cliente_admin, "importar", "")
+    assert MonitorFuente.objects.count() == 1
+    mensajes = [str(m) for m in respuesta.wsgi_request._messages]
+    assert any("No había sitios nuevos" in m for m in mensajes)
+
+
+def test_importar_solo_equipo(client, estudiante, instituto):
+    instituto.sitio_web = SITIO
+    instituto.save()
+    client.force_login(estudiante)
+    assert _accion(client, "importar", "").url == reverse("web:inicio")
+    assert not MonitorFuente.objects.exists()
