@@ -13,6 +13,8 @@ from apps.catalogo.models import Instituto, OfertaSede, Sede
 ORDEN_CARRERAS = {
     "nombre": ["nombre", "id"],
     "-nombre": ["-nombre", "-id"],
+    "instituto": ["instituto__nombre", "nombre", "id"],
+    "-instituto": ["-instituto__nombre", "nombre", "id"],
     "duracion": ["duracion_anios", "nombre", "id"],
     "-duracion": ["-duracion_anios", "nombre", "id"],
 }

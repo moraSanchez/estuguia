@@ -100,11 +100,20 @@ class ComunidadTests:
 
 class PanelTests:
     def test_solo_equipo(self, client, estudiante):
-        assert client.get(reverse("web:panel")).status_code == 302
+        visitante = client.get(reverse("web:panel"))
+        assert visitante.status_code == 302
+        assert visitante.url.startswith(reverse("web:ingresar"))
         client.force_login(estudiante)
         respuesta = client.get(reverse("web:panel"))
         assert respuesta.status_code == 302
-        assert reverse("web:ingresar") in respuesta.url
+        assert respuesta.url == reverse("web:inicio")
+        # Tampoco puede publicar por POST.
+        assert client.post(reverse("web:panel")).url == reverse("web:inicio")
+
+    def test_pestana_oculta_fuera_del_equipo(self, client, estudiante):
+        assert "Panel admin" not in client.get("/").content.decode()
+        client.force_login(estudiante)
+        assert "Panel admin" not in client.get("/").content.decode()
 
     def test_resumen_y_filtros(self, cliente_admin, carrera, instituto,
                                fuente):
@@ -142,3 +151,35 @@ class PanelTests:
             entidad="catalogo.Carrera", entidad_id=carrera.pk,
             campo="estado", admin=administradora,
         ).exists()
+
+    def test_publicar_una_fila_ignora_las_marcadas(
+        self, cliente_admin, carrera, instituto, area, fuente
+    ):
+        otra = Carrera.objects.create(
+            instituto=instituto, area=area, nombre="Enfermería",
+            titulo="Enfermero/a", duracion_anios=3, fuente=fuente,
+        )
+        cliente_admin.post(
+            reverse("web:panel"),
+            {"carreras": [otra.pk], "publicar_una": carrera.pk},
+        )
+        carrera.refresh_from_db()
+        otra.refresh_from_db()
+        assert carrera.estado == Carrera.Estado.PUBLICADA
+        assert otra.estado == Carrera.Estado.BORRADOR
+        respuesta = cliente_admin.get(reverse("web:panel"),
+                                      {"estado": "publicada"})
+        assert respuesta.context["resumen"]["publicadas"] == 1
+        assert [c.pk for c in respuesta.context["pagina"]] == [carrera.pk]
+
+    @pytest.mark.parametrize(
+        "orden, esperado",
+        [("nombre", ["Analista de Sistemas", "Zoología"]),
+         ("-nombre", ["Zoología", "Analista de Sistemas"])],
+    )
+    def test_orden_alfabetico(self, cliente_admin, carrera, instituto,
+                              fuente, orden, esperado):
+        Carrera.objects.create(instituto=instituto, nombre="Zoología",
+                               fuente=fuente)
+        respuesta = cliente_admin.get(reverse("web:panel"), {"orden": orden})
+        assert [c.nombre for c in respuesta.context["pagina"]] == esperado

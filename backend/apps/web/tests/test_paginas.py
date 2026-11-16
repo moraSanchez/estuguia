@@ -168,3 +168,10 @@ def test_instituto_sin_carreras_publicadas_da_404(client):
     instituto = Instituto.objects.create(nombre="Vacío", gestion="privada")
     respuesta = client.get(reverse("web:ficha_instituto", args=[instituto.pk]))
     assert respuesta.status_code == 404
+
+
+@pytest.mark.parametrize("orden", ["instituto", "-instituto", "-nombre"])
+def test_buscar_acepta_orden_alfabetico(client, publicada, orden):
+    respuesta = client.get(reverse("web:buscar"), {"orden": orden})
+    assert respuesta.context["orden"] == orden
+    assert respuesta.context["total"] == 1

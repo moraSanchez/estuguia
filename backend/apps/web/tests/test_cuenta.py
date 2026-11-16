@@ -263,3 +263,12 @@ def test_enlace_de_restablecer_invalido(client, estudiante):
     )
     assert respuesta.status_code == 200
     assert not respuesta.context["validlink"]
+
+
+def test_login_del_equipo_va_al_panel(client, administradora):
+    respuesta = client.post(
+        reverse("web:ingresar"),
+        {"email": administradora.email, "password": "clave-segura-123"},
+    )
+    assert respuesta.url == reverse("web:panel")
+    assert client.get(reverse("web:ingresar")).url == reverse("web:panel")

@@ -10,11 +10,13 @@ wireframe es una página: inicio, buscar, test vocacional, comunidad y
 panel (solo equipo).
 """
 from collections import OrderedDict
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Prefetch, Q
@@ -46,6 +48,7 @@ from apps.cuentas import google, servicios
 from apps.monitoreo import selectors as monitoreo_selectors
 from apps.vocacional import selectors as vocacional_selectors
 
+from .context_processors import es_equipo
 from .forms import (
     INPUT_CONTRASENA,
     DeclaracionesGoogleForm,
@@ -73,10 +76,20 @@ PROVINCIAS_POR_ZONA = {
 }
 OPCIONES_TURNO = [("mañana", "Mañana"), ("tarde", "Tarde"), ("noche", "Noche")]
 OPCIONES_ORDEN = [
-    ("nombre", "Nombre (A - Z)"),
-    ("-nombre", "Nombre (Z - A)"),
+    ("nombre", "Carrera (A – Z)"),
+    ("-nombre", "Carrera (Z – A)"),
+    ("instituto", "Instituto (A – Z)"),
+    ("-instituto", "Instituto (Z – A)"),
     ("duracion", "Duración (más corta)"),
     ("-duracion", "Duración (más larga)"),
+]
+# Orden del listado del panel de revisión.
+OPCIONES_ORDEN_PANEL = [
+    ("recientes", "Más recientes"),
+    ("nombre", "Carrera (A – Z)"),
+    ("-nombre", "Carrera (Z – A)"),
+    ("instituto", "Instituto (A – Z)"),
+    ("-instituto", "Instituto (Z – A)"),
 ]
 
 
@@ -114,6 +127,13 @@ def _grupos_de_filtros(request):
             }
         )
     return grupos
+
+
+def _inicio_de(usuario):
+    """Adónde va cada cuenta al ingresar si no pidió otra página."""
+    return reverse("web:panel") if es_equipo(usuario) else reverse(
+        "web:buscar"
+    )
 
 
 def _destino_seguro(request, por_defecto):
@@ -436,41 +456,73 @@ def comunidad_denunciar(request, pk):
 # ---------------------------------------------------------------------
 # Panel de revisión del catálogo (solo equipo; mismas reglas que el admin)
 # ---------------------------------------------------------------------
-solo_equipo = user_passes_test(
-    lambda u: u.is_active and u.is_staff, login_url="web:ingresar"
-)
+def solo_equipo(vista):
+    """Visitantes: al login. Cuentas sin permisos: al inicio, con aviso."""
+
+    @wraps(vista)
+    def envoltura(request, *args, **kwargs):
+        if es_equipo(request.user):
+            return vista(request, *args, **kwargs)
+        if not request.user.is_authenticated:
+            return redirect_to_login(
+                request.get_full_path(), reverse("web:ingresar")
+            )
+        messages.error(
+            request, "Esa sección es solo para el equipo de EstuGuia."
+        )
+        return redirect("web:inicio")
+
+    return envoltura
+
+
+def _publicar_desde_panel(request):
+    # "Publicar" de una fila publica solo esa carrera, aunque haya otras
+    # casillas marcadas; el botón general publica las marcadas.
+    elegida = request.POST.get("publicar_una", "")
+    valores = [elegida] if elegida else request.POST.getlist("carreras")
+    ids = [int(i) for i in valores if i.isdigit()]
+    if not ids:
+        messages.warning(request, "Seleccioná al menos una carrera.")
+        return
+    resultado = catalogo_services.publicar_carreras(
+        catalogo_selectors.carreras_para_revisar().filter(pk__in=ids),
+        admin=request.user,
+    )
+    if resultado.publicadas:
+        messages.success(
+            request,
+            f"{resultado.publicadas} carrera(s) publicada(s) y "
+            "verificada(s) hoy. Ya se ven en el buscador.",
+        )
+    for carrera, faltantes in resultado.incompletas[:5]:
+        messages.warning(
+            request,
+            f"No se publicó «{carrera.nombre}»: falta {', '.join(faltantes)}."
+            " Completalo con «Completar datos».",
+        )
+    if len(resultado.incompletas) > 5:
+        messages.warning(
+            request,
+            f"Y {len(resultado.incompletas) - 5} carrera(s) más sin "
+            "publicar por falta de datos.",
+        )
 
 
 @solo_equipo
 def panel(request):
     if request.method == "POST":
-        ids = [int(i) for i in request.POST.getlist("carreras") if i.isdigit()]
-        if not ids:
-            messages.warning(request, "Seleccioná al menos una carrera.")
-        else:
-            resultado = catalogo_services.publicar_carreras(
-                catalogo_selectors.carreras_para_revisar().filter(pk__in=ids),
-                admin=request.user,
-            )
-            if resultado.publicadas:
-                messages.success(
-                    request,
-                    f"{resultado.publicadas} carrera(s) publicada(s) y "
-                    "verificada(s) hoy.",
-                )
-            if resultado.incompletas:
-                messages.warning(
-                    request,
-                    f"{len(resultado.incompletas)} sin publicar: les faltan "
-                    "área, título o duración.",
-                )
+        _publicar_desde_panel(request)
         return redirect(_destino_seguro(request, reverse("web:panel")))
 
     estado = request.GET.get("estado", "")
     texto = request.GET.get("q", "")
     solo_incompletas = request.GET.get("incompletas") == "1"
+    orden = request.GET.get("orden", "recientes")
+    if orden not in dict(OPCIONES_ORDEN_PANEL):
+        orden = "recientes"
     carreras = catalogo_selectors.carreras_para_revisar(
-        estado=estado, texto=texto, solo_incompletas=solo_incompletas
+        estado=estado, texto=texto, solo_incompletas=solo_incompletas,
+        orden=orden,
     )
     pagina = Paginator(carreras, 25).get_page(request.GET.get("page"))
     resumen = catalogo_selectors.resumen_catalogo()
@@ -491,6 +543,12 @@ def panel(request):
             ],
             "q": texto,
             "solo_incompletas": solo_incompletas,
+            "orden": orden,
+            "opciones_orden": OPCIONES_ORDEN_PANEL,
+            "hay_areas": catalogo_selectors.areas_estudio().exists(),
+            "listas_para_publicar": (
+                resumen["borradores"] - resumen["incompletas"]
+            ),
             "querystring": sin_pagina.urlencode(),
             "volver": request.get_full_path(),
         },
@@ -508,19 +566,34 @@ def privacidad(request):
 # ---------------------------------------------------------------------
 # Cuenta: ingresar, registrarse, Google, salir
 # ---------------------------------------------------------------------
+def _bienvenida_equipo(request, usuario):
+    if es_equipo(usuario):
+        messages.success(
+            request,
+            f"Hola, {usuario.nombre or usuario.email}. Entraste como parte "
+            "del equipo: desde acá revisás el catálogo, y en «Django Admin» "
+            "editás todos los datos.",
+        )
+
+
 def ingresar(request):
     if request.user.is_authenticated:
-        return redirect("web:buscar")
+        return redirect(_inicio_de(request.user))
     form = LoginForm(request.POST or None, request=request)
     if request.method == "POST" and form.is_valid():
         login(request, form.usuario)
         if not form.cleaned_data["recordar"]:
             request.session.set_expiry(0)  # se cierra con el navegador
-        return redirect(_destino_seguro(request, reverse("web:buscar")))
+        _bienvenida_equipo(request, form.usuario)
+        return redirect(_destino_seguro(request, _inicio_de(form.usuario)))
     return render(
         request,
         "web/cuenta/ingresar.html",
-        {"form": form, "modo": "login", "next": request.GET.get("next", "")},
+        {
+            "form": form,
+            "modo": "login",
+            "next": request.POST.get("next") or request.GET.get("next", ""),
+        },
     )
 
 
@@ -597,7 +670,8 @@ def _ingresar_con_identidad(request, identidad, *, declaraciones):
     if creado:
         messages.success(request, "¡Cuenta creada! Completá tu perfil.")
         return redirect("web:perfil")
-    return redirect("web:buscar")
+    _bienvenida_equipo(request, usuario)
+    return redirect(_inicio_de(usuario))
 
 
 @require_POST

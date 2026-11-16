@@ -60,12 +60,25 @@
       </a>
     </div>
 
+    {% if listas_para_publicar == 0 and resumen.borradores %}
+      <div class="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm" role="status">
+        <i data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
+        {% if not hay_areas %}
+        <p>Todavía no hay <strong>áreas de estudio</strong> cargadas, y sin área ninguna carrera se puede publicar. <a href="{% url 'admin:catalogo_areaestudio_add' %}" class="font-semibold underline">Cargá las áreas en Django Admin</a> y después completá cada carrera.</p>
+        {% else %}
+        <p>Ningún borrador está listo para publicar: a {% if resumen.incompletas == resumen.borradores %}todos{% else %}{{ resumen.incompletas }}{% endif %} les falta área, título o duración. Abrí <strong>«Completar datos»</strong> en cada carrera, cargá lo que falta y volvé acá para publicarla.</p>
+        {% endif %}
+      </div>
+    {% elif listas_para_publicar %}
+      <p class="text-xs font-semibold text-slate-500"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>{{ listas_para_publicar }} borrador{{ listas_para_publicar|pluralize:"es" }} con datos completos, listo{{ listas_para_publicar|pluralize }} para publicar.</p>
+    {% endif %}
+
     <!-- Filtros + tabla -->
     <div class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10">
       <form method="get" class="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <nav class="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Filtrar por estado">
           {% for valor, etiqueta, cantidad in estados %}
-            <a href="?estado={{ valor }}&q={{ q|urlencode }}{% if solo_incompletas %}&incompletas=1{% endif %}" class="chip{% if valor == estado %} activo{% endif %}"{% if valor == estado %} aria-current="page"{% endif %}>
+            <a href="?estado={{ valor }}&q={{ q|urlencode }}&orden={{ orden }}{% if solo_incompletas %}&incompletas=1{% endif %}" class="chip{% if valor == estado %} activo{% endif %}"{% if valor == estado %} aria-current="page"{% endif %}>
               {{ etiqueta }} <span class="ml-1 text-[11px] opacity-70">{{ cantidad }}</span>
             </a>
           {% endfor %}
@@ -77,6 +90,14 @@
             <label for="panel-texto" class="sr-only">Buscar en el catálogo</label>
             <input id="panel-texto" name="q" type="search" value="{{ q }}" placeholder="Carrera o instituto…" class="w-full sm:w-56 pl-9 pr-4 py-2 rounded-full bg-slate-50 border border-slate-200/80 text-sm focus:outline-none focus:border-brand-500 focus:bg-white">
           </div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-500 whitespace-nowrap">
+            Ordenar
+            <select name="orden" onchange="this.form.submit()" class="rounded-full border border-slate-200/80 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-brand-500 focus:bg-white">
+              {% for valor, etiqueta in opciones_orden %}
+                <option value="{{ valor }}" {% if valor == orden %}selected{% endif %}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </label>
           <label class="filtro-check whitespace-nowrap"><input type="checkbox" name="incompletas" value="1" onchange="this.form.submit()" {% if solo_incompletas %}checked{% endif %}> Solo faltan datos</label>
         </div>
       </form>
@@ -86,7 +107,7 @@
         <input type="hidden" name="next" value="{{ volver }}">
         <div class="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 border-b border-slate-100">
           <span class="text-xs font-semibold text-slate-500" data-contador-seleccion>0 seleccionadas</span>
-          <button type="submit" class="btn-gradient-primary px-4 py-2 rounded-full text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+          <button type="submit" data-publicar-seleccion class="btn-gradient-primary px-4 py-2 rounded-full text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
             <i data-lucide="send" class="w-3.5 h-3.5"></i> Publicar y marcar verificadas hoy
           </button>
         </div>
@@ -109,7 +130,7 @@
                 {% with faltan=carrera.campos_faltantes_para_publicar %}
                 <tr class="hover:bg-brand-50/30 transition">
                   <td class="px-4 py-3">
-                    {% if carrera.estado == 'borrador' %}<input type="checkbox" name="carreras" value="{{ carrera.pk }}" aria-label="Seleccionar {{ carrera.nombre }}" class="accent-indigoSoft-600" data-fila>{% endif %}
+                    {% if carrera.estado == 'borrador' and not faltan %}<input type="checkbox" name="carreras" value="{{ carrera.pk }}" aria-label="Seleccionar {{ carrera.nombre }}" class="accent-indigoSoft-600" data-fila>{% endif %}
                   </td>
                   <td class="px-2 py-3">
                     <p class="font-semibold text-slate-900">{{ carrera.nombre }}</p>
@@ -141,7 +162,7 @@
                     {% elif faltan %}
                       <a href="{% url 'admin:catalogo_carrera_change' carrera.pk %}" class="px-3 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-700 hover:bg-amber-100">Completar datos</a>
                     {% else %}
-                      <button type="submit" name="carreras" value="{{ carrera.pk }}" class="btn-gradient-primary px-3.5 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer">Publicar</button>
+                      <button type="submit" name="publicar_una" value="{{ carrera.pk }}" class="btn-gradient-primary px-3.5 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer">Publicar</button>
                     {% endif %}
                   </td>
                 </tr>

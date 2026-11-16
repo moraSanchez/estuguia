@@ -6,20 +6,20 @@
 
 {% block tarjeta %}
   <div class="mb-6 text-center">
-    <div class="inline-flex items-center justify-center w-14 h-14 bg-blue-50 rounded-2xl border border-blue-100 mb-3">
+    <div class="inline-flex items-center justify-center w-14 h-14 bg-brand-50 rounded-2xl border border-brand-100 mb-3">
       <span class="text-2xl" aria-hidden="true">🎓</span>
     </div>
-    <h1 class="text-2xl font-black text-gray-900 tracking-tight">
-      ¡Hola, <span class="text-blue-600">{{ user.nombre|default:"estudiante" }}</span>!
+    <h1 class="text-2xl font-black text-slate-900 tracking-tight">
+      ¡Hola, <span class="text-brand-600">{{ user.nombre|default:"estudiante" }}</span>!
     </h1>
-    <p class="text-xs text-gray-400 font-medium mt-1">Completá tu perfil para recibir recomendaciones personalizadas</p>
+    <p class="text-xs text-slate-400 font-medium mt-1">Completá tu perfil para recibir recomendaciones personalizadas</p>
   </div>
 
   <!-- Barra de progreso -->
   <div class="flex items-center gap-2 mb-8">
-    <div class="flex-1 h-1.5 rounded-full bg-blue-600"></div>
-    <div class="flex-1 h-1.5 rounded-full bg-gray-200" data-barra-paso2></div>
-    <span data-texto-paso class="text-[10px] font-bold text-gray-400 uppercase tracking-wider ml-1">Paso 1 de 2</span>
+    <div class="flex-1 h-1.5 rounded-full bg-brand-600"></div>
+    <div class="flex-1 h-1.5 rounded-full bg-slate-200" data-barra-paso2></div>
+    <span data-texto-paso class="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Paso 1 de 2</span>
   </div>
 
   <form method="post" id="perfil-form" class="space-y-5" novalidate
@@ -28,18 +28,18 @@
 
     <!-- PASO 1: Áreas de interés -->
     <div data-paso="1">
-      <h2 class="text-sm font-black text-gray-800 mb-1">¿Qué te interesa estudiar?</h2>
-      <p class="text-[11px] text-gray-400 font-medium mb-4">Elegí una o más áreas. Podés cambiarlas cuando quieras.</p>
+      <h2 class="text-sm font-black text-slate-800 mb-1">¿Qué te interesa estudiar?</h2>
+      <p class="text-[11px] text-slate-400 font-medium mb-4">Elegí una o más áreas. Podés cambiarlas cuando quieras.</p>
       <div class="grid grid-cols-2 gap-2">
         {% for opcion in form.areas_interes %}
           <label class="cursor-pointer">
             <input type="checkbox" name="{{ opcion.data.name }}" value="{{ opcion.data.value }}" id="{{ opcion.id_for_label }}" {% if opcion.data.selected %}checked{% endif %} class="sr-only peer">
-            <div class="peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 border border-gray-300 rounded-xl p-3 text-center text-xs font-bold text-gray-600 hover:border-blue-400 transition">
+            <div class="peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 border border-slate-300 rounded-xl p-3 text-center text-xs font-bold text-slate-600 hover:border-brand-400 transition">
               {{ opcion.choice_label }}
             </div>
           </label>
         {% empty %}
-          <p class="col-span-2 text-xs text-gray-400">Todavía no hay áreas de estudio cargadas.</p>
+          <p class="col-span-2 text-xs text-slate-400">Todavía no hay áreas de estudio cargadas.</p>
         {% endfor %}
       </div>
       {% for error in form.areas_interes.errors %}
@@ -49,20 +49,20 @@
 
     <!-- PASO 2: Nombre y zona -->
     <div data-paso="2" class="hidden space-y-3">
-      <h2 class="text-sm font-black text-gray-800 mb-4">¿Dónde querés estudiar?</h2>
+      <h2 class="text-sm font-black text-slate-800 mb-4">¿Dónde querés estudiar?</h2>
       {% include "web/parciales/campo.html" with campo=form.localidad %}
       {% include "web/parciales/campo.html" with campo=form.nombre %}
     </div>
 
     <!-- Navegación -->
     <div class="flex gap-3 pt-2">
-      <button type="button" data-btn-atras class="hidden flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-3 rounded-xl transition text-sm">← Atrás</button>
-      <button type="button" data-btn-siguiente class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">Siguiente →</button>
-      <button type="submit" data-btn-finalizar class="hidden flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">¡Empezar a explorar! 🚀</button>
+      <button type="button" data-btn-atras class="hidden flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-3 rounded-xl transition text-sm">← Atrás</button>
+      <button type="button" data-btn-siguiente class="flex-1 bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">Siguiente →</button>
+      <button type="submit" data-btn-finalizar class="hidden flex-1 bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">¡Empezar a explorar! 🚀</button>
     </div>
 
     <div class="text-center">
-      <a href="{% url 'web:buscar' %}" class="text-xs font-semibold text-gray-400 hover:text-gray-600 transition">Omitir por ahora →</a>
+      <a href="{% url 'web:buscar' %}" class="text-xs font-semibold text-slate-400 hover:text-slate-600 transition">Omitir por ahora →</a>
     </div>
   </form>
 {% endblock %}
