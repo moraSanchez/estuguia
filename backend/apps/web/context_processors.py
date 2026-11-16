@@ -8,10 +8,24 @@ PESTANAS = {
     "ficha_carrera": "buscar",
     "ficha_instituto": "buscar",
     "test_vocacional": "test",
+    "test_resultado": "test",
+    "test_resultado_guardado": "test",
     "comunidad": "comunidad",
     "comunidad_publicar": "comunidad",
     "panel": "panel",
+    "panel_moderacion": "panel",
+    "panel_carrera": "panel",
 }
+
+
+def es_equipo(usuario):
+    """Equipo de EstuGuia: staff o superusuario activo."""
+    return bool(
+        usuario is not None
+        and usuario.is_authenticated
+        and usuario.is_active
+        and (usuario.is_staff or usuario.is_superuser)
+    )
 
 
 def sitio(request):
@@ -21,6 +35,8 @@ def sitio(request):
         # Sección activa del menú (para resaltar el link).
         "seccion": seccion,
         "pestana": PESTANAS.get(seccion, ""),
+        # Solo el equipo ve la pestaña del panel (staff o superusuario).
+        "es_equipo": es_equipo(getattr(request, "user", None)),
         # Client ID web de Google Sign-In; sin él no se muestra el botón.
         "google_client_id": settings.GOOGLE_OAUTH_WEB_CLIENT_ID,
         "contacto_email": settings.CONTACTO_EMAIL,

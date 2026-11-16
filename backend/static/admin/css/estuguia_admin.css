@@ -487,13 +487,135 @@ input[type=submit].default:hover,
     filter: brightness(1.05);
 }
 
+/* Barra de acciones masivas: selector y "Ejecutar" en píldora */
 #changelist .actions {
     background: var(--eg-slate-50);
     border-bottom: 1px solid var(--eg-slate-100);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
 }
 
-#changelist .actions .button {
-    padding: 0.375rem 0.85rem;
+#changelist .actions label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--eg-slate-500);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+#changelist .actions select {
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 16rem;
+    border: 1px solid var(--eg-slate-200);
+    border-radius: 9999px;
+    background-color: #fff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    color: var(--eg-slate-800);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0.5rem 2.25rem 0.5rem 1rem;
+    cursor: pointer;
+}
+
+#changelist .actions .button,
+#changelist .actions button[name=index] {
+    background: var(--eg-degrade);
+    border: none;
+    border-radius: 9999px;
+    box-shadow: var(--eg-sombra-boton);
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0.5rem 1.1rem;
+    cursor: pointer;
+}
+
+#changelist .actions .button:hover,
+#changelist .actions button[name=index]:hover {
+    box-shadow: var(--eg-sombra-boton-hover);
+    filter: brightness(1.05);
+}
+
+#changelist .actions .action-counter,
+#changelist .actions .all,
+#changelist .actions .question,
+#changelist .actions .clear {
+    color: var(--eg-slate-500);
+    font-size: 0.75rem;
+}
+
+/* Columna "Acciones": botones directos por fila */
+.eg-acciones-fila {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    justify-content: flex-end;
+}
+
+.eg-pill,
+a.eg-pill:link,
+a.eg-pill:visited {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    font-family: var(--font-family-primary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 0.35rem 0.8rem;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.eg-pill--ok {
+    background: var(--eg-emerald-50);
+    border-color: var(--eg-emerald-200);
+    color: var(--eg-emerald-700);
+}
+
+.eg-pill--ok:hover {
+    background: #d1fae5;
+}
+
+.eg-pill--neutro {
+    background: #fff;
+    border-color: var(--eg-slate-200);
+    color: var(--eg-slate-600);
+}
+
+.eg-pill--neutro:hover {
+    background: var(--eg-slate-50);
+    color: var(--eg-slate-900);
+}
+
+a.eg-pill--peligro:link,
+a.eg-pill--peligro:visited,
+.eg-pill--peligro {
+    background: var(--eg-rose-50);
+    border-color: var(--eg-rose-200);
+    color: var(--eg-rose-700);
+}
+
+a.eg-pill--peligro:hover,
+.eg-pill--peligro:hover {
+    background: #ffe4e6;
+    color: var(--eg-rose-700);
+}
+
+#result_list td.field-acciones,
+#result_list th.column-acciones {
+    text-align: right;
 }
 
 /* ---------------------------------------------------------------------

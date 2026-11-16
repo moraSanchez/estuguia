@@ -1,0 +1,143 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block titulo %}Editar {{ carrera.nombre }} | EstuGuia{% endblock %}
+
+{% block contenido %}
+<main id="editor-carrera" class="flex-1 bg-slate-50">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-28 md:pb-16 space-y-6">
+    <div class="space-y-4">
+      <a href="{{ volver }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-brand-600"><i data-lucide="arrow-left" class="w-4 h-4"></i> Volver al catálogo</a>
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div class="min-w-0">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+            <i data-lucide="pencil-line" class="w-3.5 h-3.5"></i> Editor de carrera
+          </span>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">{{ carrera.nombre }}</h1>
+          <p class="mt-1 text-sm text-slate-600">{{ carrera.instituto.nombre }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold {% if carrera.estado == 'publicada' %}bg-emerald-50 text-emerald-700{% elif carrera.estado == 'dada_de_baja' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+            <span class="w-1.5 h-1.5 rounded-full {% if carrera.estado == 'publicada' %}bg-emerald-500{% elif carrera.estado == 'dada_de_baja' %}bg-rose-500{% else %}bg-slate-400{% endif %}"></span>{{ carrera.get_estado_display }}
+          </span>
+          {% if carrera.verificado_en %}<span class="text-xs text-slate-500">Verificada el {{ carrera.verificado_en|date:"d/m/Y" }}</span>{% endif %}
+          {% if carrera.estado == 'publicada' %}<a href="{% url 'web:ficha_carrera' carrera.pk %}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline">Ver ficha pública <i data-lucide="external-link" class="w-3 h-3"></i></a>{% endif %}
+        </div>
+      </div>
+      {% if faltan and carrera.estado != 'publicada' %}
+        <div class="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm" role="status">
+          <i data-lucide="circle-alert" class="w-5 h-5 shrink-0 mt-0.5"></i>
+          <p>Para publicarla falta: <strong>{{ faltan|join:", " }}</strong>. Completalo abajo y tocá «Guardar y publicar».</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <form method="post" novalidate class="space-y-6">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ volver }}">
+
+      {% if form.non_field_errors %}
+        <div class="p-3 text-sm font-semibold rounded-2xl bg-rose-50 border border-rose-200 text-rose-700" role="alert">{{ form.non_field_errors|join:" " }}</div>
+      {% endif %}
+
+      <!-- Datos -->
+      <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8 space-y-4">
+        <h2 class="font-display font-bold text-lg text-slate-900">Datos de la carrera</h2>
+        {% include "web/parciales/campo.html" with campo=form.nombre %}
+        <div class="grid sm:grid-cols-2 gap-4">
+          {% include "web/parciales/campo.html" with campo=form.titulo %}
+          {% include "web/parciales/campo.html" with campo=form.area %}
+          {% include "web/parciales/campo.html" with campo=form.duracion_anios %}
+        </div>
+        {% include "web/parciales/campo.html" with campo=form.requisitos %}
+      </section>
+
+      <!-- Fuente -->
+      <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8 space-y-4">
+        <div>
+          <h2 class="font-display font-bold text-lg text-slate-900">Fuente del dato</h2>
+          <p class="text-xs text-slate-500">De dónde sale la información. Queda registrada en la auditoría de cada cambio.</p>
+        </div>
+        <div>
+          {% include "web/parciales/campo.html" with campo=form.fuente %}
+          <p class="text-[11px] text-slate-400 mt-1">{{ form.fuente.help_text }}</p>
+          {% if carrera.fuente.url_o_documento|slice:":4" == "http" %}
+            <a href="{{ carrera.fuente.url_o_documento }}" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline break-all"><i data-lucide="link" class="w-3 h-3 shrink-0"></i> Abrir la fuente actual</a>
+          {% endif %}
+        </div>
+        <details class="rounded-2xl border border-slate-200 p-4"{% if form.nueva_fuente_tipo.value or form.nueva_fuente_url.errors %} open{% endif %}>
+          <summary class="cursor-pointer text-sm font-semibold text-slate-700">Cargar una fuente nueva</summary>
+          <div class="grid sm:grid-cols-3 gap-4 mt-4">
+            {% include "web/parciales/campo.html" with campo=form.nueva_fuente_tipo %}
+            <div class="sm:col-span-2">{% include "web/parciales/campo.html" with campo=form.nueva_fuente_url %}</div>
+            {% include "web/parciales/campo.html" with campo=form.nueva_fuente_fecha %}
+          </div>
+        </details>
+      </section>
+
+      <!-- Ofertas por sede -->
+      <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8 space-y-4">
+        <div>
+          <h2 class="font-display font-bold text-lg text-slate-900">Dónde se dicta</h2>
+          <p class="text-xs text-slate-500">Sede, modalidad y turnos. Solo se pueden elegir sedes de {{ carrera.instituto.nombre }}.</p>
+        </div>
+        {{ ofertas.management_form }}
+        {% for error in ofertas.non_form_errors %}<p class="text-xs text-rose-600 font-semibold" role="alert">{{ error }}</p>{% endfor %}
+        {% if ofertas.forms.0.fields.sede.queryset.exists %}
+          <div class="space-y-3" data-filas="ofertas">
+            {% for f in ofertas %}
+              {% include "web/parciales/fila_oferta.html" with f=f %}
+            {% endfor %}
+          </div>
+          <template data-vacio="ofertas">{% include "web/parciales/fila_oferta.html" with f=ofertas.empty_form %}</template>
+          <button type="button" data-agregar="ofertas" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-brand-400 hover:text-brand-600 cursor-pointer"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar sede</button>
+        {% else %}
+          <p class="text-sm text-slate-500">Este instituto todavía no tiene sedes cargadas.</p>
+        {% endif %}
+      </section>
+
+      <!-- Períodos de inscripción -->
+      <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8 space-y-4">
+        <div>
+          <h2 class="font-display font-bold text-lg text-slate-900">Inscripción</h2>
+          <p class="text-xs text-slate-500">Fechas por ciclo lectivo. Se guardan con la fuente de la carrera.</p>
+        </div>
+        {{ periodos.management_form }}
+        {% for error in periodos.non_form_errors %}<p class="text-xs text-rose-600 font-semibold" role="alert">{{ error }}</p>{% endfor %}
+        <div class="space-y-3" data-filas="periodos">
+          {% for f in periodos %}
+            {% include "web/parciales/fila_periodo.html" with f=f %}
+          {% endfor %}
+        </div>
+        <template data-vacio="periodos">{% include "web/parciales/fila_periodo.html" with f=periodos.empty_form %}</template>
+        <button type="button" data-agregar="periodos" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-brand-400 hover:text-brand-600 cursor-pointer"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar período</button>
+      </section>
+
+      <!-- Acciones -->
+      <div class="sticky bottom-20 md:bottom-4 z-30 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 p-3 sm:p-4 rounded-3xl barra-vidrio border border-white shadow-xl shadow-indigoSoft-600/10">
+        {% if carrera.estado != 'dada_de_baja' %}
+          <button type="submit" name="accion" value="baja" formnovalidate data-confirmar-boton="¿Dar de baja «{{ carrera.nombre }}»? Deja de mostrarse en el sitio (no se borra)." class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold hover:bg-rose-100 cursor-pointer">
+            <i data-lucide="archive" class="w-4 h-4"></i> Dar de baja
+          </button>
+        {% else %}<span></span>{% endif %}
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button type="submit" name="accion" value="guardar" class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:border-brand-200 hover:text-brand-600 cursor-pointer">
+            <i data-lucide="save" class="w-4 h-4"></i> Guardar cambios
+          </button>
+          <button type="submit" name="accion" value="publicar" class="btn-gradient-primary inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full text-white text-sm font-semibold cursor-pointer">
+            {% if carrera.estado == 'publicada' %}
+              <i data-lucide="badge-check" class="w-4 h-4"></i> Guardar y marcar verificada hoy
+            {% else %}
+              <i data-lucide="send" class="w-4 h-4"></i> Guardar y publicar
+            {% endif %}
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/panel.js' %}" defer></script>
+{% endblock %}

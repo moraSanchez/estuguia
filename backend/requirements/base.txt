@@ -9,6 +9,9 @@ django-environ==0.14.0
 # se declara porque cuentas.google la usa directamente)
 google-auth==2.62.2
 
+# Foto de perfil: validación, recorte y compresión (cuentas.avatar)
+pillow==12.0.0
+
 # Base de datos: PostgreSQL + pgvector
 psycopg[binary]==3.3.9
 pgvector==0.5.1

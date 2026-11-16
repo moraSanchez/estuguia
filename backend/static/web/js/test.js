@@ -1,217 +1,132 @@
-// Test vocacional RIASEC (RF07, RF08): puntaje con reglas fijas, sin IA.
-// A iguales respuestas, igual resultado. Los datos (preguntas, áreas y
-// carreras afines) vienen del servidor en #datos-test.
+// Test vocacional RIASEC (RF07, RF08, RF21).
+// Las preguntas están en bloques de 4 tarjetas con respuestas en píldoras
+// (radios reales del formulario). El navegador solo pagina y muestra el
+// progreso: el puntaje lo calcula el servidor con reglas fijas.
 (function () {
   const nodoDatos = document.getElementById("datos-test");
-  if (!nodoDatos) return;
-  const { preguntas, areas } = JSON.parse(nodoDatos.textContent);
-
-  const DIMENSIONES = {
-    R: ["Realista", "actividades prácticas, con herramientas o al aire libre"],
-    I: ["Investigador", "analizar, investigar y resolver problemas"],
-    A: ["Artístico", "crear, diseñar y expresarte"],
-    S: ["Social", "enseñar, cuidar y ayudar a otras personas"],
-    E: ["Emprendedor", "liderar, organizar y convencer"],
-    C: ["Convencional", "ordenar, registrar y seguir procedimientos"],
-  };
-  const ORDEN = ["R", "I", "A", "S", "E", "C"];
+  const form = document.getElementById("test-form");
+  if (!nodoDatos || !form) return;
+  const { total } = JSON.parse(nodoDatos.textContent);
 
   const $ = (id) => document.getElementById(id);
   const intro = $("test-intro");
-  const seccionPreguntas = $("test-preguntas");
-  const seccionResultado = $("test-resultado");
+  const cargando = $("test-cargando");
+  const bloques = [...form.querySelectorAll("[data-bloque]")];
+  const ultimo = bloques.length - 1; // el contexto
   const btnAnterior = $("test-anterior");
   const btnSiguiente = $("test-siguiente");
+  const btnEnviar = $("test-enviar");
+  let actual = 0;
 
-  let respuestas = [];
-  let paso = 0;
+  const preguntasDe = (bloque) => [...bloque.querySelectorAll("[data-pregunta]")];
+  const respondida = (pregunta) => !!pregunta.querySelector("input:checked");
+  const iconos = () => window.lucide && window.lucide.createIcons();
 
-  function crear(tag, clases, texto) {
-    const el = document.createElement(tag);
-    if (clases) el.className = clases;
-    if (texto !== undefined) el.textContent = texto;
-    return el;
+  function respondidas() {
+    return form.querySelectorAll("[data-pregunta] input:checked").length;
   }
 
-  function iconos() {
-    if (window.lucide) window.lucide.createIcons();
+  function mostrarBoton(boton, visible) {
+    boton.classList.toggle("hidden", !visible);
+    boton.classList.toggle("inline-flex", visible);
   }
 
-  function mostrar(seccion) {
-    [intro, seccionPreguntas, seccionResultado].forEach((s) => {
-      s.hidden = s !== seccion;
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function iniciar() {
-    respuestas = new Array(preguntas.length).fill(null);
-    paso = 0;
-    mostrar(seccionPreguntas);
-    renderPregunta();
-  }
-
-  function renderPregunta() {
-    const total = preguntas.length;
-    const respondidas = respuestas.filter((v) => v !== null).length;
-    const porcentaje = Math.round((respondidas / total) * 100);
-    $("test-paso").textContent = `Pregunta ${paso + 1} de ${total}`;
-    $("test-porcentaje").textContent = `${porcentaje}%`;
+  function actualizar() {
+    const hechas = respondidas();
+    const porcentaje = Math.round(((hechas + (actual === ultimo ? 1 : 0)) / (total + 1)) * 100);
+    $("test-respondidas").textContent = hechas;
     $("test-barra").style.width = `${porcentaje}%`;
     $("test-barra-contenedor").setAttribute("aria-valuenow", porcentaje);
-    $("test-enunciado").textContent = `${preguntas[paso].texto}?`;
-
-    const escala = $("test-escala");
-    escala.replaceChildren();
-    [1, 2, 3, 4, 5].forEach((valor) => {
-      const elegida = respuestas[paso] === valor;
-      const boton = crear("button", `opcion-escala${elegida ? " elegida" : ""}`, String(valor));
-      boton.type = "button";
-      boton.setAttribute("role", "radio");
-      boton.setAttribute("aria-checked", String(elegida));
-      boton.addEventListener("click", () => responder(valor));
-      escala.appendChild(boton);
+    $("test-paso").textContent = actual === ultimo
+      ? "Último paso: contanos de vos"
+      : `Bloque ${actual + 1} de ${ultimo}`;
+    form.querySelectorAll("[data-punto]").forEach((punto) => {
+      const i = Number(punto.dataset.punto);
+      punto.classList.toggle("bg-indigoSoft-600", i < actual);
+      punto.classList.toggle("bg-brand-400", i === actual);
+      punto.classList.toggle("bg-slate-200", i > actual);
     });
 
-    btnAnterior.disabled = paso === 0;
-    btnSiguiente.disabled = respuestas[paso] === null;
-    btnSiguiente.textContent = paso === total - 1 ? "Ver resultado" : "Siguiente";
+    const pendientes = actual === ultimo ? [] : preguntasDe(bloques[actual]).filter((p) => !respondida(p));
+    btnSiguiente.disabled = pendientes.length > 0;
+    // Nunca los dos a la vez: "Siguiente" en los bloques y "Ver resultado"
+    // solo en el último paso. Se usa la clase "hidden" (el atributo hidden
+    // no alcanza: lo pisa la clase inline-flex de Tailwind).
+    mostrarBoton(btnSiguiente, actual !== ultimo);
+    mostrarBoton(btnEnviar, actual === ultimo);
+    btnAnterior.style.visibility = actual === 0 ? "hidden" : "visible";
+    $("test-faltan").textContent = pendientes.length
+      ? `Te ${pendientes.length === 1 ? "falta 1 respuesta" : `faltan ${pendientes.length} respuestas`} en este bloque`
+      : "";
   }
 
-  function responder(valor) {
-    respuestas[paso] = valor;
-    renderPregunta();
-    // Avanza solo para agilizar, salvo en la última pregunta.
-    if (paso < preguntas.length - 1) setTimeout(() => avanzar(1), 220);
-  }
-
-  function avanzar(delta) {
-    if (delta > 0 && respuestas[paso] === null) return;
-    if (delta > 0 && paso === preguntas.length - 1) {
-      mostrarResultado();
-      return;
-    }
-    paso = Math.min(Math.max(paso + delta, 0), preguntas.length - 1);
-    renderPregunta();
-  }
-
-  // Suma por dimensión normalizada a 0-100 (reglas fijas).
-  function calcularPuntajes() {
-    const puntajes = {};
-    ORDEN.forEach((d) => {
-      const valores = preguntas
-        .map((p, i) => (p.dim === d ? respuestas[i] : null))
-        .filter((v) => v !== null);
-      if (!valores.length) {
-        puntajes[d] = 0;
-        return;
-      }
-      const suma = valores.reduce((a, b) => a + b, 0);
-      const minimo = valores.length;
-      const maximo = valores.length * 5;
-      puntajes[d] = Math.round(((suma - minimo) / (maximo - minimo)) * 100);
-    });
-    return puntajes;
-  }
-
-  function mostrarResultado() {
-    const puntajes = calcularPuntajes();
-    // Empates: se respeta el orden R-I-A-S-E-C.
-    const ranking = [...ORDEN].sort(
-      (a, b) => puntajes[b] - puntajes[a] || ORDEN.indexOf(a) - ORDEN.indexOf(b)
-    );
-    const [d1, d2] = ranking;
-    $("res-codigo").textContent = ranking.slice(0, 3).join("");
-
-    const resumen = $("res-resumen");
-    resumen.replaceChildren(
-      "Tu mayor afinidad es con el perfil ",
-      crear("strong", "text-slate-800", DIMENSIONES[d1][0]),
-      ` (${DIMENSIONES[d1][1]}), seguido por el `,
-      crear("strong", "text-slate-800", DIMENSIONES[d2][0]),
-      ` (${DIMENSIONES[d2][1]}).`
-    );
-
-    const barras = $("res-barras");
-    barras.replaceChildren();
-    ranking.forEach((d) => {
-      const fila = crear("div");
-      const etiquetas = crear("div", "flex justify-between text-xs font-semibold");
-      etiquetas.append(
-        crear("span", "text-slate-700", `${d} · ${DIMENSIONES[d][0]}`),
-        crear("span", "text-slate-500", `${puntajes[d]}%`)
-      );
-      const fondo = crear("div", "mt-1 h-2.5 rounded-full bg-slate-100 overflow-hidden");
-      const barra = crear("div", "h-full rounded-full bg-gradient-to-r from-brand-600 to-indigoSoft-600");
-      barra.style.width = `${puntajes[d]}%`;
-      fondo.appendChild(barra);
-      fila.append(etiquetas, fondo);
-      barras.appendChild(fila);
-    });
-
-    // Afinidad de cada área = promedio de las dimensiones de su código.
-    const recomendadas = areas
-      .map((area) => {
-        const letras = [...area.riasec].filter((l) => l in puntajes);
-        const afinidad = letras.length
-          ? Math.round(letras.reduce((s, l) => s + puntajes[l], 0) / letras.length)
-          : 0;
-        return { ...area, afinidad };
-      })
-      .sort((a, b) => b.afinidad - a.afinidad || a.nombre.localeCompare(b.nombre, "es"))
-      .slice(0, 3);
-
-    const contenedorAreas = $("res-areas");
-    contenedorAreas.replaceChildren();
-    recomendadas.forEach((area, i) => {
-      const fila = crear(
-        "a",
-        `flex items-center gap-3 p-3 rounded-2xl ${i === 0 ? "bg-indigoSoft-50 border border-indigoSoft-100" : "bg-slate-50 border border-slate-100"} hover:bg-white transition`
-      );
-      fila.href = area.url;
-      const numero = crear(
-        "span",
-        `w-8 h-8 rounded-xl ${i === 0 ? "bg-indigoSoft-600 text-white" : "bg-white text-slate-600"} font-bold text-sm flex items-center justify-center shrink-0`,
-        String(i + 1)
-      );
-      const textos = crear("div", "flex-1");
-      textos.append(
-        crear("p", "font-semibold text-sm text-slate-900", area.nombre),
-        crear("p", "text-[11px] text-slate-500", `Código del área: ${area.riasec}`)
-      );
-      fila.append(numero, textos, crear("span", "text-sm font-bold text-indigoSoft-600", `${area.afinidad}%`));
-      contenedorAreas.appendChild(fila);
-    });
-
-    const contenedorCarreras = $("res-carreras");
-    contenedorCarreras.replaceChildren();
-    const afines = recomendadas.flatMap((a) => a.carreras).slice(0, 4);
-    if (!afines.length) {
-      contenedorCarreras.appendChild(
-        crear(
-          "p",
-          "p-3 rounded-2xl bg-slate-50 border border-slate-100 text-sm text-slate-500",
-          "Todavía no hay carreras publicadas en estas áreas. Explorá el buscador para ver toda la oferta."
-        )
-      );
-    }
-    afines.forEach((carrera) => {
-      const enlace = crear("a", "block p-3 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-white hover:border-indigoSoft-100 transition");
-      enlace.href = carrera.url;
-      enlace.append(
-        crear("p", "font-semibold text-sm text-slate-900", carrera.nombre),
-        crear("p", "text-[11px] text-slate-500", carrera.instituto)
-      );
-      contenedorCarreras.appendChild(enlace);
-    });
-
-    if (recomendadas.length) $("res-ver-afines").href = recomendadas[0].url;
-    mostrar(seccionResultado);
+  function irA(indice) {
+    actual = Math.max(0, Math.min(indice, ultimo));
+    bloques.forEach((b, i) => { b.hidden = i !== actual; });
+    actualizar();
+    window.scrollTo({ top: 0, behavior: "smooth" });
     iconos();
   }
 
+  function iniciar() {
+    intro.hidden = true;
+    form.hidden = false;
+    irA(0);
+  }
+
+  // Al responder: marca la tarjeta y baja a la próxima pregunta sin responder.
+  form.addEventListener("change", (evento) => {
+    const tarjeta = evento.target.closest("[data-pregunta]");
+    if (!tarjeta) return;
+    tarjeta.classList.add("border-indigoSoft-100");
+    const numero = tarjeta.querySelector("[data-numero]");
+    numero.classList.remove("bg-slate-100", "text-slate-500");
+    numero.classList.add("bg-indigoSoft-600", "text-white");
+    actualizar();
+    const siguiente = preguntasDe(bloques[actual]).find((p) => !respondida(p));
+    const destino = siguiente || $("test-navegacion");
+    setTimeout(() => destino.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+  });
+
+  btnSiguiente.addEventListener("click", () => {
+    if (!btnSiguiente.disabled) irA(actual + 1);
+  });
+  btnAnterior.addEventListener("click", () => irA(actual - 1));
   document.querySelectorAll("[data-test-iniciar]").forEach((b) => b.addEventListener("click", iniciar));
-  document.querySelectorAll("[data-test-reiniciar]").forEach((b) => b.addEventListener("click", () => mostrar(intro)));
-  btnAnterior.addEventListener("click", () => avanzar(-1));
-  btnSiguiente.addEventListener("click", () => avanzar(1));
+
+  form.addEventListener("submit", (evento) => {
+    if (respondidas() < total) {
+      evento.preventDefault();
+      const incompleto = bloques.findIndex((b, i) => i < ultimo && preguntasDe(b).some((p) => !respondida(p)));
+      irA(incompleto);
+      return;
+    }
+    // La pantalla de carga se muestra en el próximo cuadro para no cancelar
+    // el envío del formulario.
+    requestAnimationFrame(() => {
+      form.hidden = true;
+      cargando.hidden = false;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      iconos();
+      const textos = [
+        "Calculando tu puntaje RIASEC",
+        "Buscando áreas afines en el catálogo",
+        "Preparando tu devolución personalizada",
+      ];
+      let i = 0;
+      setInterval(() => {
+        i = Math.min(i + 1, textos.length - 1);
+        $("test-cargando-texto").textContent = textos[i];
+      }, 1800);
+    });
+  });
+
+  // Volver con "Atrás" desde el resultado: no quedar en la pantalla de carga.
+  window.addEventListener("pageshow", (evento) => {
+    if (evento.persisted && !cargando.hidden) {
+      cargando.hidden = true;
+      form.hidden = false;
+      irA(ultimo);
+    }
+  });
 })();

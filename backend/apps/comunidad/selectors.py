@@ -1,7 +1,7 @@
 """Lecturas de la app comunidad."""
 from django.db.models import Count, Prefetch, Q
 
-from .models import Publicacion, Respuesta
+from .models import Denuncia, Publicacion, Respuesta
 
 # Filtros de la pestaña Comunidad: (valor, etiqueta). "resenas" filtra por
 # tipo; el resto, por categoría de consulta.
@@ -73,3 +73,66 @@ def publicacion_visible(pk):
     return Publicacion.objects.filter(
         pk=pk, estado=Publicacion.Estado.PUBLICADA
     ).first()
+
+
+# ---------------------------------------------------------------------
+# Moderación (panel del equipo)
+# ---------------------------------------------------------------------
+FILTROS_MODERACION = {
+    "pendientes": ("En moderación", Q(estado=Publicacion.Estado.PENDIENTE)),
+    "denunciadas": ("Con denuncias", Q(denuncias_sin_revisar__gt=0)),
+    "ocultas": ("Ocultas", Q(estado=Publicacion.Estado.OCULTA)),
+    "publicadas": ("Publicadas", Q(estado=Publicacion.Estado.PUBLICADA)),
+    "rechazadas": ("Rechazadas", Q(estado=Publicacion.Estado.RECHAZADA)),
+}
+
+
+def _con_denuncias(queryset):
+    return queryset.annotate(
+        denuncias_sin_revisar=Count(
+            "denuncias", filter=Q(denuncias__revisada=False), distinct=True
+        )
+    )
+
+
+def cola_moderacion(filtro="pendientes"):
+    """Publicaciones para moderar, con sus denuncias sin revisar."""
+    _, condicion = FILTROS_MODERACION.get(
+        filtro, FILTROS_MODERACION["pendientes"]
+    )
+    return (
+        _con_denuncias(Publicacion.objects.all())
+        .filter(condicion)
+        .select_related("autor", "instituto", "moderada_por")
+        .prefetch_related(
+            Prefetch(
+                "denuncias",
+                queryset=Denuncia.objects.filter(revisada=False),
+                to_attr="denuncias_pendientes",
+            )
+        )
+        .order_by("-denuncias_sin_revisar", "creada_en")
+    )
+
+
+def respuestas_pendientes():
+    return (
+        Respuesta.objects.filter(estado=Respuesta.Estado.PENDIENTE)
+        .select_related("autor", "publicacion")
+        .order_by("creada_en")
+    )
+
+
+def resumen_moderacion():
+    """Contadores de las pestañas de moderación."""
+    totales = {
+        clave: _con_denuncias(Publicacion.objects.all())
+        .filter(condicion).count()
+        for clave, (_, condicion) in FILTROS_MODERACION.items()
+        if clave in ("pendientes", "denunciadas", "ocultas")
+    }
+    totales["respuestas"] = respuestas_pendientes().count()
+    totales["por_revisar"] = (
+        totales["pendientes"] + totales["denunciadas"] + totales["respuestas"]
+    )
+    return totales

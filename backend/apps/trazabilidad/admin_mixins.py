@@ -15,7 +15,12 @@ from django.contrib import admin
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 
 from .models import Auditoria, FuenteDato
-from .services import instantanea_desde_db, registrar_baja, registrar_cambios
+from .services import (
+    guardar_formset_auditado,
+    instantanea_desde_db,
+    registrar_baja,
+    registrar_cambios,
+)
 
 CAMPO_FUENTE_CAMBIO = "fuente_cambio"
 
@@ -69,22 +74,10 @@ class AuditoriaAdminMixin:
         )
 
     def save_formset(self, request, form, formset, change):
-        fuente_padre = self.fuente_de_formulario(form)
-        instancias = formset.save(commit=False)
-        for obj in formset.deleted_objects:
-            registrar_baja(
-                obj, admin=request.user,
-                fuente=fuente_propia(obj) or fuente_padre,
-            )
-            obj.delete()
-        for obj in instancias:
-            anteriores = instantanea_desde_db(obj)
-            obj.save()
-            registrar_cambios(
-                obj, anteriores, admin=request.user,
-                fuente=fuente_propia(obj) or fuente_padre,
-            )
-        formset.save_m2m()
+        guardar_formset_auditado(
+            formset, admin=request.user,
+            fuente_padre=self.fuente_de_formulario(form),
+        )
 
     def delete_model(self, request, obj):
         registrar_baja(obj, admin=request.user, fuente=fuente_propia(obj))

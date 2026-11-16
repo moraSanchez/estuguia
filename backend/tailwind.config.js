@@ -15,7 +15,7 @@ module.exports = {
     "./templates/**/*.html",
     "./apps/**/templates/**/*.html",
     "./apps/web/forms.py",
-    "./apps/web/views.py",
+    "./apps/web/*.py",
     "./static/web/js/**/*.js",
   ],
   theme: {

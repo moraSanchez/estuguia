@@ -10,15 +10,19 @@ wireframe es una página: inicio, buscar, test vocacional, comunidad y
 panel (solo equipo).
 """
 from collections import OrderedDict
+from functools import wraps
+from urllib.parse import quote
 
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -41,11 +45,24 @@ from apps.catalogo.models import (
 )
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
-from apps.comunidad.models import Relacion, alias
+from apps.comunidad.models import (
+    Publicacion,
+    Relacion,
+    Respuesta,
+    alias,
+)
 from apps.cuentas import google, servicios
+from apps.cuentas.models import AvatarUsuario
 from apps.monitoreo import selectors as monitoreo_selectors
+from apps.trazabilidad.services import (
+    guardar_formset_auditado,
+    instantanea_desde_db,
+    registrar_cambios,
+)
 from apps.vocacional import selectors as vocacional_selectors
+from apps.vocacional.ia.devolucion import Devolucion
 
+from .context_processors import es_equipo
 from .forms import (
     INPUT_CONTRASENA,
     DeclaracionesGoogleForm,
@@ -55,6 +72,7 @@ from .forms import (
     RecuperarContrasenaForm,
     RegistroForm,
 )
+from .forms_panel import CarreraPanelForm, OfertasFormSet, PeriodosFormSet
 
 PUBLICADA = Carrera.Estado.PUBLICADA
 BACKEND_SESION = "django.contrib.auth.backends.ModelBackend"
@@ -73,10 +91,20 @@ PROVINCIAS_POR_ZONA = {
 }
 OPCIONES_TURNO = [("mañana", "Mañana"), ("tarde", "Tarde"), ("noche", "Noche")]
 OPCIONES_ORDEN = [
-    ("nombre", "Nombre (A - Z)"),
-    ("-nombre", "Nombre (Z - A)"),
+    ("nombre", "Carrera (A – Z)"),
+    ("-nombre", "Carrera (Z – A)"),
+    ("instituto", "Instituto (A – Z)"),
+    ("-instituto", "Instituto (Z – A)"),
     ("duracion", "Duración (más corta)"),
     ("-duracion", "Duración (más larga)"),
+]
+# Orden del listado del panel de revisión.
+OPCIONES_ORDEN_PANEL = [
+    ("recientes", "Más recientes"),
+    ("nombre", "Carrera (A – Z)"),
+    ("-nombre", "Carrera (Z – A)"),
+    ("instituto", "Instituto (A – Z)"),
+    ("-instituto", "Instituto (Z – A)"),
 ]
 
 
@@ -114,6 +142,13 @@ def _grupos_de_filtros(request):
             }
         )
     return grupos
+
+
+def _inicio_de(usuario):
+    """Adónde va cada cuenta al ingresar si no pidió otra página."""
+    return reverse("web:panel") if es_equipo(usuario) else reverse(
+        "web:buscar"
+    )
 
 
 def _destino_seguro(request, por_defecto):
@@ -261,52 +296,6 @@ def ficha_instituto(request, pk):
     )
 
 
-# Áreas de referencia del test (código RIASEC) cuando todavía no hay
-# áreas cargadas en el catálogo.
-AREAS_REFERENCIA = [
-    ("Tecnología e IT", "IC"), ("Salud", "SI"), ("Profesorados", "SA"),
-    ("Diseño y Multimedia", "AE"), ("Gestión y Negocios", "EC"),
-    ("Gastronomía y Turismo", "RA"),
-]
-
-
-def test_vocacional(request):
-    """RF07/RF08: test RIASEC con reglas fijas (el puntaje no usa IA)."""
-    version, preguntas = vocacional_selectors.preguntas_test()
-    areas = list(catalogo_selectors.areas_estudio())
-    carreras = catalogo_selectors.carreras_por_area([a.pk for a in areas])
-    datos_areas = [
-        {
-            "id": area.pk,
-            "nombre": area.nombre,
-            "riasec": area.codigo_riasec,
-            "url": f"{reverse('web:buscar')}?area={area.pk}",
-            "carreras": [
-                {
-                    "nombre": c.nombre,
-                    "instituto": c.instituto.nombre,
-                    "url": reverse("web:ficha_carrera", args=[c.pk]),
-                }
-                for c in carreras.get(area.pk, [])
-            ],
-        }
-        for area in areas
-    ] or [
-        {"id": None, "nombre": nombre, "riasec": codigo,
-         "url": reverse("web:buscar"), "carreras": []}
-        for nombre, codigo in AREAS_REFERENCIA
-    ]
-    return render(
-        request,
-        "web/test_vocacional.html",
-        {
-            "version_test": version,
-            "datos_test": {"preguntas": preguntas, "areas": datos_areas},
-            "total_preguntas": len(preguntas),
-        },
-    )
-
-
 # ---------------------------------------------------------------------
 # Comunidad: consultas y reseñas (decisión 04)
 # ---------------------------------------------------------------------
@@ -436,41 +425,73 @@ def comunidad_denunciar(request, pk):
 # ---------------------------------------------------------------------
 # Panel de revisión del catálogo (solo equipo; mismas reglas que el admin)
 # ---------------------------------------------------------------------
-solo_equipo = user_passes_test(
-    lambda u: u.is_active and u.is_staff, login_url="web:ingresar"
-)
+def solo_equipo(vista):
+    """Visitantes: al login. Cuentas sin permisos: al inicio, con aviso."""
+
+    @wraps(vista)
+    def envoltura(request, *args, **kwargs):
+        if es_equipo(request.user):
+            return vista(request, *args, **kwargs)
+        if not request.user.is_authenticated:
+            return redirect_to_login(
+                request.get_full_path(), reverse("web:ingresar")
+            )
+        messages.error(
+            request, "Esa sección es solo para el equipo de EstuGuia."
+        )
+        return redirect("web:inicio")
+
+    return envoltura
+
+
+def _publicar_desde_panel(request):
+    # "Publicar" de una fila publica solo esa carrera, aunque haya otras
+    # casillas marcadas; el botón general publica las marcadas.
+    elegida = request.POST.get("publicar_una", "")
+    valores = [elegida] if elegida else request.POST.getlist("carreras")
+    ids = [int(i) for i in valores if i.isdigit()]
+    if not ids:
+        messages.warning(request, "Seleccioná al menos una carrera.")
+        return
+    resultado = catalogo_services.publicar_carreras(
+        catalogo_selectors.carreras_para_revisar().filter(pk__in=ids),
+        admin=request.user,
+    )
+    if resultado.publicadas:
+        messages.success(
+            request,
+            f"{resultado.publicadas} carrera(s) publicada(s) y "
+            "verificada(s) hoy. Ya se ven en el buscador.",
+        )
+    for carrera, faltantes in resultado.incompletas[:5]:
+        messages.warning(
+            request,
+            f"No se publicó «{carrera.nombre}»: falta {', '.join(faltantes)}."
+            " Completalo con «Completar datos».",
+        )
+    if len(resultado.incompletas) > 5:
+        messages.warning(
+            request,
+            f"Y {len(resultado.incompletas) - 5} carrera(s) más sin "
+            "publicar por falta de datos.",
+        )
 
 
 @solo_equipo
 def panel(request):
     if request.method == "POST":
-        ids = [int(i) for i in request.POST.getlist("carreras") if i.isdigit()]
-        if not ids:
-            messages.warning(request, "Seleccioná al menos una carrera.")
-        else:
-            resultado = catalogo_services.publicar_carreras(
-                catalogo_selectors.carreras_para_revisar().filter(pk__in=ids),
-                admin=request.user,
-            )
-            if resultado.publicadas:
-                messages.success(
-                    request,
-                    f"{resultado.publicadas} carrera(s) publicada(s) y "
-                    "verificada(s) hoy.",
-                )
-            if resultado.incompletas:
-                messages.warning(
-                    request,
-                    f"{len(resultado.incompletas)} sin publicar: les faltan "
-                    "área, título o duración.",
-                )
+        _publicar_desde_panel(request)
         return redirect(_destino_seguro(request, reverse("web:panel")))
 
     estado = request.GET.get("estado", "")
     texto = request.GET.get("q", "")
     solo_incompletas = request.GET.get("incompletas") == "1"
+    orden = request.GET.get("orden", "recientes")
+    if orden not in dict(OPCIONES_ORDEN_PANEL):
+        orden = "recientes"
     carreras = catalogo_selectors.carreras_para_revisar(
-        estado=estado, texto=texto, solo_incompletas=solo_incompletas
+        estado=estado, texto=texto, solo_incompletas=solo_incompletas,
+        orden=orden,
     )
     pagina = Paginator(carreras, 25).get_page(request.GET.get("page"))
     resumen = catalogo_selectors.resumen_catalogo()
@@ -491,7 +512,202 @@ def panel(request):
             ],
             "q": texto,
             "solo_incompletas": solo_incompletas,
+            "orden": orden,
+            "opciones_orden": OPCIONES_ORDEN_PANEL,
+            "resumen_moderacion": comunidad_selectors.resumen_moderacion(),
+            "hay_areas": catalogo_selectors.areas_estudio().exists(),
+            "listas_para_publicar": (
+                resumen["borradores"] - resumen["incompletas"]
+            ),
             "querystring": sin_pagina.urlencode(),
+            "volver": request.get_full_path(),
+        },
+    )
+
+
+# ---------------------------------------------------------------------
+# Editor de carreras del panel (mismas reglas y auditoría que el admin)
+# ---------------------------------------------------------------------
+def _guardar_carrera(request, form, ofertas, periodos):
+    """Guarda carrera, ofertas y períodos auditando cada cambio (RF15)."""
+    with transaction.atomic():
+        carrera = form.save(commit=False)
+        fuente_nueva = form.nueva_fuente()
+        if fuente_nueva is not None:
+            fuente_nueva.save()
+            carrera.fuente = fuente_nueva
+        anteriores = instantanea_desde_db(carrera)
+        carrera.save()
+        registrar_cambios(
+            carrera, anteriores, admin=request.user, fuente=carrera.fuente
+        )
+        guardar_formset_auditado(
+            ofertas, admin=request.user, fuente_padre=carrera.fuente
+        )
+
+        def completar_fuente(periodo):
+            if periodo.fuente_id is None:
+                periodo.fuente = carrera.fuente
+
+        guardar_formset_auditado(
+            periodos, admin=request.user, fuente_padre=carrera.fuente,
+            antes_de_guardar=completar_fuente,
+        )
+    return carrera
+
+
+@solo_equipo
+def panel_carrera(request, pk):
+    carrera = get_object_or_404(
+        Carrera.objects.select_related("instituto", "area", "fuente"), pk=pk
+    )
+    volver = _destino_seguro(request, reverse("web:panel"))
+    accion = request.POST.get("accion", "guardar")
+
+    if request.method == "POST" and accion == "baja":
+        catalogo_services.dar_de_baja_carreras(
+            Carrera.objects.filter(pk=carrera.pk), admin=request.user
+        )
+        messages.success(
+            request,
+            f"«{carrera.nombre}» quedó dada de baja: ya no se muestra.",
+        )
+        return redirect(volver)
+
+    datos = request.POST if request.method == "POST" else None
+    quiere_publicar = accion == "publicar"
+    form = CarreraPanelForm(
+        datos, instance=carrera, quiere_publicar=quiere_publicar
+    )
+    ofertas = OfertasFormSet(datos, instance=carrera, prefix="ofertas")
+    periodos = PeriodosFormSet(datos, instance=carrera, prefix="periodos")
+
+    if datos is not None:
+        if form.is_valid() and ofertas.is_valid() and periodos.is_valid():
+            carrera = _guardar_carrera(request, form, ofertas, periodos)
+            if quiere_publicar:
+                ya_publicada = carrera.estado == Carrera.Estado.PUBLICADA
+                catalogo_services.publicar_carreras(
+                    Carrera.objects.filter(pk=carrera.pk), admin=request.user
+                )
+                messages.success(
+                    request,
+                    f"«{carrera.nombre}» guardada y verificada hoy."
+                    if ya_publicada else
+                    f"«{carrera.nombre}» guardada, publicada y verificada "
+                    "hoy. Ya se ve en el buscador.",
+                )
+            else:
+                messages.success(request, "Cambios guardados y auditados.")
+            destino = reverse("web:panel_carrera", args=[carrera.pk])
+            return redirect(f"{destino}?next={quote(volver)}")
+        messages.error(request, "Revisá los campos marcados.")
+        carrera.refresh_from_db()
+
+    return render(
+        request,
+        "web/panel_carrera.html",
+        {
+            "carrera": carrera,
+            "form": form,
+            "ofertas": ofertas,
+            "periodos": periodos,
+            "faltan": carrera.campos_faltantes_para_publicar(),
+            "volver": volver,
+            "resumen_moderacion": comunidad_selectors.resumen_moderacion(),
+        },
+        status=400 if datos is not None else 200,
+    )
+
+
+# ---------------------------------------------------------------------
+# Moderación de la comunidad desde el panel (mismas reglas que el admin)
+# ---------------------------------------------------------------------
+ACCIONES_MODERACION = {
+    "publicacion": {"publicar", "rechazar", "ocultar", "desestimar",
+                    "eliminar"},
+    "respuesta": {"publicar", "rechazar", "eliminar"},
+}
+
+
+def _moderar(request, objeto, pk, accion):
+    """Aplica una acción de moderación y devuelve el mensaje."""
+    if objeto == "respuesta":
+        respuestas = Respuesta.objects.filter(pk=pk)
+        if not respuestas.exists():
+            return None
+        if accion == "eliminar":
+            comunidad_services.eliminar(respuestas)
+            return "Respuesta eliminada."
+        aprobar = accion == "publicar"
+        comunidad_services.moderar_respuestas(respuestas, aprobar=aprobar)
+        return "Respuesta publicada." if aprobar else "Respuesta rechazada."
+
+    publicaciones = Publicacion.objects.filter(pk=pk)
+    publicacion = publicaciones.first()
+    if publicacion is None:
+        return None
+    titulo = f"«{publicacion.titulo}»"
+    if accion == "eliminar":
+        comunidad_services.eliminar(publicaciones)
+        return f"{titulo} eliminada junto con sus respuestas y denuncias."
+    if accion == "ocultar":
+        comunidad_services.ocultar_publicaciones(
+            publicaciones, admin=request.user
+        )
+        return f"{titulo} quedó oculta."
+    if accion == "desestimar":
+        comunidad_services.desestimar_denuncias(publicacion.denuncias.all())
+        return f"Denuncias de {titulo} desestimadas."
+    aprobar = accion == "publicar"
+    comunidad_services.moderar_publicaciones(
+        publicaciones, admin=request.user, aprobar=aprobar
+    )
+    return f"{titulo} {'publicada' if aprobar else 'rechazada'}."
+
+
+@solo_equipo
+def panel_moderacion(request):
+    volver = reverse("web:panel_moderacion")
+    if request.method == "POST":
+        objeto = request.POST.get("objeto", "")
+        accion = request.POST.get("accion", "")
+        pk = request.POST.get("pk", "")
+        if accion in ACCIONES_MODERACION.get(objeto, ()) and pk.isdigit():
+            mensaje = _moderar(request, objeto, int(pk), accion)
+            if mensaje:
+                messages.success(request, mensaje)
+            else:
+                messages.warning(request, "Ese elemento ya no existe.")
+        else:
+            messages.error(request, "Acción de moderación no válida.")
+        return redirect(_destino_seguro(request, volver))
+
+    filtro = request.GET.get("filtro", "pendientes")
+    if filtro not in comunidad_selectors.FILTROS_MODERACION:
+        filtro = "pendientes"
+    pagina = Paginator(
+        comunidad_selectors.cola_moderacion(filtro), 15
+    ).get_page(request.GET.get("page"))
+    for publicacion in pagina.object_list:
+        publicacion.alias_autor = alias(publicacion.autor)
+    respuestas = list(comunidad_selectors.respuestas_pendientes()[:30])
+    for respuesta in respuestas:
+        respuesta.alias_autor = alias(respuesta.autor)
+    resumen = comunidad_selectors.resumen_moderacion()
+    return render(
+        request,
+        "web/panel_moderacion.html",
+        {
+            "pagina": pagina,
+            "filtro": filtro,
+            "filtros": [
+                (clave, etiqueta, resumen.get(clave))
+                for clave, (etiqueta, _) in
+                comunidad_selectors.FILTROS_MODERACION.items()
+            ],
+            "respuestas": respuestas,
+            "resumen_moderacion": resumen,
             "volver": request.get_full_path(),
         },
     )
@@ -508,19 +724,33 @@ def privacidad(request):
 # ---------------------------------------------------------------------
 # Cuenta: ingresar, registrarse, Google, salir
 # ---------------------------------------------------------------------
+def _bienvenida_equipo(request, usuario):
+    if es_equipo(usuario):
+        messages.success(
+            request,
+            f"Hola, {usuario.nombre or usuario.email}. Desde el panel revisás "
+            "el catálogo y moderás la comunidad.",
+        )
+
+
 def ingresar(request):
     if request.user.is_authenticated:
-        return redirect("web:buscar")
+        return redirect(_inicio_de(request.user))
     form = LoginForm(request.POST or None, request=request)
     if request.method == "POST" and form.is_valid():
         login(request, form.usuario)
         if not form.cleaned_data["recordar"]:
             request.session.set_expiry(0)  # se cierra con el navegador
-        return redirect(_destino_seguro(request, reverse("web:buscar")))
+        _bienvenida_equipo(request, form.usuario)
+        return redirect(_destino_seguro(request, _inicio_de(form.usuario)))
     return render(
         request,
         "web/cuenta/ingresar.html",
-        {"form": form, "modo": "login", "next": request.GET.get("next", "")},
+        {
+            "form": form,
+            "modo": "login",
+            "next": request.POST.get("next") or request.GET.get("next", ""),
+        },
     )
 
 
@@ -597,7 +827,8 @@ def _ingresar_con_identidad(request, identidad, *, declaraciones):
     if creado:
         messages.success(request, "¡Cuenta creada! Completá tu perfil.")
         return redirect("web:perfil")
-    return redirect("web:buscar")
+    _bienvenida_equipo(request, usuario)
+    return redirect(_inicio_de(usuario))
 
 
 @require_POST
@@ -652,9 +883,46 @@ class RestablecerContrasenaView(auth_views.PasswordResetConfirmView):
 # ---------------------------------------------------------------------
 @login_required
 def perfil(request):
-    form = PerfilForm(request.POST or None, instance=request.user)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "¡Listo! Guardamos tu perfil.")
-        return redirect("web:buscar")
-    return render(request, "web/cuenta/perfil.html", {"form": form})
+    form = PerfilForm(
+        request.POST or None, request.FILES or None, instance=request.user
+    )
+    if request.method == "POST":
+        if form.is_valid():
+            form.save()
+            messages.success(request, "¡Listo! Guardamos tu perfil.")
+            return redirect("web:perfil")
+        # Los cambios no se guardaron: se muestra lo que tiene la base.
+        request.user.refresh_from_db()
+    return render(
+        request,
+        "web/cuenta/perfil.html",
+        {"form": form, "historial": _historial_test(request.user)},
+        status=400 if form.errors else 200,
+    )
+
+
+def _historial_test(usuario):
+    """Resultados del test con un resumen de áreas para el perfil."""
+    resultados = list(vocacional_selectors.historial(usuario)[:20])
+    for resultado in resultados:
+        devolucion = Devolucion.desde_json(resultado.devolucion_ia)
+        resultado.con_ia = bool(devolucion and devolucion.es_ia)
+        resultado.areas_texto = ", ".join(
+            a["nombre"] for a in (devolucion.areas if devolucion else [])
+        )
+    return resultados
+
+
+@login_required
+def foto_perfil(request):
+    """Foto de la usuaria de la sesión (no se exponen las de otras)."""
+    foto = AvatarUsuario.objects.filter(usuario=request.user).first()
+    if foto is None:
+        raise Http404("Sin foto de perfil.")
+    respuesta = HttpResponse(
+        bytes(foto.imagen), content_type=foto.tipo_contenido
+    )
+    # La URL cambia con cada foto (?v=N): se puede guardar en caché.
+    respuesta["Cache-Control"] = "private, max-age=31536000, immutable"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta

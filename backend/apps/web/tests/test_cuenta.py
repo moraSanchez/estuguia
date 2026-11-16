@@ -214,7 +214,7 @@ def test_editar_perfil(client, estudiante, localidad, area):
         },
     )
 
-    assert respuesta.url == reverse("web:buscar")
+    assert respuesta.url == reverse("web:perfil")
     estudiante.refresh_from_db()
     assert estudiante.nombre == "Luna Pérez"
     assert estudiante.localidad == localidad
@@ -224,7 +224,7 @@ def test_editar_perfil(client, estudiante, localidad, area):
 def test_perfil_con_nombre_vacio(client, estudiante):
     client.force_login(estudiante)
     respuesta = client.post(reverse("web:perfil"), {"nombre": "   "})
-    assert respuesta.status_code == 200
+    assert respuesta.status_code == 400
     assert "nombre" in respuesta.context["form"].errors
 
 
@@ -263,3 +263,12 @@ def test_enlace_de_restablecer_invalido(client, estudiante):
     )
     assert respuesta.status_code == 200
     assert not respuesta.context["validlink"]
+
+
+def test_login_del_equipo_va_al_panel(client, administradora):
+    respuesta = client.post(
+        reverse("web:ingresar"),
+        {"email": administradora.email, "password": "clave-segura-123"},
+    )
+    assert respuesta.url == reverse("web:panel")
+    assert client.get(reverse("web:ingresar")).url == reverse("web:panel")

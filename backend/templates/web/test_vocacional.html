@@ -5,93 +5,166 @@
 
 {% block contenido %}
 <main id="test" class="flex-1 hero-sky-bg">
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 py-10 pb-28 md:pb-16">
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 py-10 pb-28 md:pb-16 space-y-5">
 
     <!-- Presentación -->
-    <section id="test-intro" class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10 text-center">
-      <div class="w-16 h-16 rounded-2xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mx-auto mb-5"><i data-lucide="compass" class="w-8 h-8"></i></div>
-      <span class="text-xs font-bold uppercase tracking-wider text-indigoSoft-600">Test vocacional RIASEC</span>
-      <h1 class="mt-1 font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Descubrí qué áreas van con vos</h1>
-      <p class="mt-3 text-slate-600 max-w-xl mx-auto">
-        Vas a ver <strong class="text-slate-800">{{ total_preguntas }}</strong> actividades. Indicá cuánto te gustaría hacer cada una, del 1 (nada) al 5 (mucho). Te lleva unos 3 minutos.
-      </p>
-      <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-          <i data-lucide="list-checks" class="w-4 h-4 text-brand-600"></i>
-          <p class="mt-1.5 text-xs text-slate-600"><strong class="text-slate-800">Reglas fijas:</strong> a iguales respuestas, igual resultado.</p>
+    <section id="test-intro" class="space-y-5">
+      <div class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center mx-auto mb-5"><i data-lucide="compass" class="w-8 h-8"></i></div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigoSoft-600">Test vocacional RIASEC</span>
+        <h1 class="mt-1 font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Descubrí qué áreas van con vos</h1>
+        <p class="mt-3 text-slate-600 max-w-xl mx-auto">
+          Son <strong class="text-slate-800">{{ total_preguntas }} actividades</strong> en {{ bloques|length }} bloques cortos y 3 preguntas sobre vos. Te lleva unos 5 minutos.
+        </p>
+        <ol class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+          <li class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+            <span class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><i data-lucide="list-checks" class="w-4 h-4"></i></span>
+            <p class="mt-2 text-xs text-slate-600"><strong class="text-slate-800">Cuestionario.</strong> Puntaje con reglas fijas: a iguales respuestas, igual resultado.</p>
+          </li>
+          <li class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+            <span class="w-8 h-8 rounded-xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center"><i data-lucide="message-circle-heart" class="w-4 h-4"></i></span>
+            <p class="mt-2 text-xs text-slate-600"><strong class="text-slate-800">Contanos de vos.</strong> Qué te gusta, qué evitás y cómo querés cursar.</p>
+          </li>
+          <li class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+            <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="sparkles" class="w-4 h-4"></i></span>
+            <p class="mt-2 text-xs text-slate-600"><strong class="text-slate-800">Devolución.</strong> Áreas afines y carreras reales de nuestro catálogo, explicadas con IA.</p>
+          </li>
+        </ol>
+        <div class="mt-6 p-3 rounded-xl bg-amber-50 border border-amber-100 text-[11px] sm:text-xs text-amber-800 leading-snug text-left">
+          <strong>Es una orientación inicial.</strong> El resultado no es un diagnóstico psicológico ni reemplaza el acompañamiento de un/a orientador/a vocacional. La IA redacta la devolución, pero no modifica tu puntaje.
         </div>
-        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-          <i data-lucide="pie-chart" class="w-4 h-4 text-indigoSoft-600"></i>
-          <p class="mt-1.5 text-xs text-slate-600"><strong class="text-slate-800">Afinidad por áreas,</strong> nunca "la carrera que tenés que estudiar".</p>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-          <i data-lucide="lock" class="w-4 h-4 text-emerald-600"></i>
-          <p class="mt-1.5 text-xs text-slate-600"><strong class="text-slate-800">Tu resultado es tuyo:</strong> no se comparte con institutos.</p>
-        </div>
+        {% if not user.is_authenticated %}
+          <p class="mt-4 text-xs text-slate-500"><a href="{% url 'web:ingresar' %}?next={% url 'web:test_vocacional' %}" class="font-semibold text-brand-600 hover:underline">Ingresá</a> si querés guardar tu resultado en tu perfil.</p>
+        {% endif %}
+        <button type="button" data-test-iniciar class="mt-6 btn-gradient-primary px-8 py-3.5 rounded-full text-white font-semibold inline-flex items-center gap-2 cursor-pointer">
+          Comenzar test <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+        <noscript><p class="mt-4 text-xs text-rose-600">El test necesita JavaScript activado.</p></noscript>
       </div>
-      <div class="mt-6 p-3 rounded-xl bg-amber-50 border border-amber-100 text-[11px] sm:text-xs text-amber-800 leading-snug text-left">
-        <strong>Aviso importante:</strong> los resultados son orientativos y surgen de un cuestionario con puntaje automático. No constituyen un diagnóstico psicológico ni reemplazan el asesoramiento de un orientador vocacional profesional.
-      </div>
-      <button type="button" data-test-iniciar class="mt-7 btn-gradient-primary px-8 py-3.5 rounded-full text-white font-semibold inline-flex items-center gap-2 cursor-pointer">
-        Comenzar test <i data-lucide="arrow-right" class="w-4 h-4"></i>
-      </button>
-      <noscript><p class="mt-4 text-xs text-rose-600">El test necesita JavaScript activado.</p></noscript>
+      {% include "web/parciales/orientacion_profesional.html" with compacta=True %}
     </section>
 
-    <!-- Preguntas -->
-    <section id="test-preguntas" hidden class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10">
-      <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
-        <span id="test-paso"></span>
-        <span id="test-porcentaje">0%</span>
+    <form id="test-form" method="post" action="{% url 'web:test_vocacional' %}" hidden>
+      {% csrf_token %}
+      <input type="hidden" name="version" value="{{ version_test }}">
+
+      <!-- Barra de progreso -->
+      <div id="test-progreso" class="sticky top-16 z-20 -mx-4 sm:mx-0 px-4 sm:px-5 py-3 sm:rounded-2xl barra-vidrio border border-white/70 shadow-sm mb-5">
+        <div class="flex items-center justify-between gap-3 text-xs font-semibold text-slate-600">
+          <span id="test-paso">Bloque 1 de {{ bloques|length }}</span>
+          <span><span id="test-respondidas">0</span>/{{ total_preguntas }} respondidas</span>
+        </div>
+        <div id="test-barra-contenedor" class="mt-2 h-2 rounded-full bg-slate-200/70 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progreso del test">
+          <div id="test-barra" class="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-brand-600 to-indigoSoft-600" style="width:0%"></div>
+        </div>
+        <ol class="mt-2.5 flex gap-1.5" aria-hidden="true">
+          {% for bloque in bloques %}<li class="flex-1 h-1 rounded-full bg-slate-200 transition-colors" data-punto="{{ forloop.counter0 }}"></li>{% endfor %}
+          <li class="flex-1 h-1 rounded-full bg-slate-200 transition-colors" data-punto="{{ bloques|length }}"></li>
+        </ol>
       </div>
-      <div id="test-barra-contenedor" class="mt-2 h-2.5 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <div id="test-barra" class="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-brand-600 to-indigoSoft-600" style="width:0%"></div>
-      </div>
-      <p class="mt-8 text-xs font-bold uppercase tracking-wider text-indigoSoft-600">¿Cuánto te gustaría…?</p>
-      <h2 id="test-enunciado" class="mt-2 font-display font-extrabold text-2xl sm:text-3xl text-slate-900 leading-snug min-h-[4.5rem]"></h2>
-      <div id="test-escala" class="mt-7 flex gap-2 sm:gap-3" role="radiogroup" aria-label="Respuesta de 1 a 5"></div>
-      <div class="mt-2 flex justify-between text-[11px] font-medium text-slate-400"><span>Nada</span><span>Mucho</span></div>
-      <div class="mt-9 flex items-center justify-between">
-        <button type="button" id="test-anterior" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+
+      <!-- Bloques de preguntas -->
+      {% for bloque in bloques %}
+        <section class="space-y-4" data-bloque="{{ forloop.counter0 }}" hidden aria-labelledby="titulo-bloque-{{ forloop.counter0 }}">
+          <div class="px-1">
+            <p class="text-xs font-bold uppercase tracking-wider text-indigoSoft-600">Bloque {{ forloop.counter }} de {{ bloques|length }}</p>
+            <h2 id="titulo-bloque-{{ forloop.counter0 }}" class="font-display font-extrabold text-2xl text-slate-900">¿Cuánto te gustaría…?</h2>
+          </div>
+          {% for indice, texto in bloque %}
+            <fieldset class="bg-white rounded-3xl border-2 border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6 transition-colors" data-pregunta="{{ indice }}">
+              <legend class="sr-only">Pregunta {{ indice|add:1 }}</legend>
+              <div class="flex items-start gap-3">
+                <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold flex items-center justify-center shrink-0" data-numero>{{ indice|add:1 }}</span>
+                <p class="pt-1 font-semibold text-slate-900 leading-snug">{{ texto }}?</p>
+              </div>
+              <div class="mt-4 grid grid-cols-5 gap-1.5 sm:gap-2">
+                {% for valor, etiqueta in opciones_escala %}
+                  <label class="cursor-pointer">
+                    <input type="radio" name="r{{ indice }}" value="{{ valor }}" class="peer sr-only">
+                    <span class="flex flex-col items-center justify-center gap-0.5 h-14 sm:h-16 rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 transition peer-hover:border-indigoSoft-200 peer-hover:bg-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-checked:border-transparent peer-checked:bg-gradient-to-br peer-checked:from-brand-600 peer-checked:to-indigoSoft-600 peer-checked:text-white peer-checked:shadow-md peer-checked:shadow-brand-600/30">
+                      <span class="font-display font-extrabold text-base sm:text-lg leading-none">{{ valor }}</span>
+                      <span class="text-[10px] sm:text-[11px] font-semibold leading-none">{{ etiqueta }}</span>
+                    </span>
+                  </label>
+                {% endfor %}
+              </div>
+            </fieldset>
+          {% endfor %}
+        </section>
+      {% endfor %}
+
+      <!-- Contexto: preguntas abiertas (RF21) -->
+      <section class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-8 space-y-5" data-bloque="{{ bloques|length }}" hidden>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-indigoSoft-600">Último paso · opcional</p>
+          <h2 class="mt-1 font-display font-extrabold text-2xl sm:text-3xl text-slate-900">Contanos un poco de vos</h2>
+          <p class="mt-1 text-sm text-slate-500">Con esto la devolución se adapta a lo que buscás. No escribas datos personales como tu nombre, teléfono o correo.</p>
+        </div>
+        <div>
+          <label for="ctx-gusta" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">¿Qué te gusta hacer o qué te entusiasma?</label>
+          <textarea id="ctx-gusta" name="gusta" rows="3" maxlength="500" placeholder="Ej.: me gusta armar cosas en la compu y ayudar a mis amigos cuando se les rompe algo." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800 outline-none focus:bg-white focus:border-brand-500 transition"></textarea>
+        </div>
+        <div>
+          <label for="ctx-evitar" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">¿Qué preferís evitar en una carrera o un trabajo?</label>
+          <textarea id="ctx-evitar" name="evitar" rows="2" maxlength="500" placeholder="Ej.: estar todo el día sentado/a o hablar en público." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800 outline-none focus:bg-white focus:border-brand-500 transition"></textarea>
+        </div>
+        <fieldset>
+          <legend class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">¿Cómo te gustaría cursar?</legend>
+          <div class="space-y-3">
+            <input id="ctx-zona" name="zona" maxlength="80" aria-label="Zona o localidad" placeholder="Zona o localidad (ej.: Morón, CABA)" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800 outline-none focus:bg-white focus:border-brand-500 transition">
+            <div>
+              <p class="text-xs text-slate-500 mb-1.5">Turno</p>
+              <div class="flex flex-wrap gap-2">
+                {% for valor, etiqueta in turnos %}
+                  <label class="cursor-pointer"><input type="radio" name="turno" value="{{ valor }}" class="peer sr-only"{% if not valor %} checked{% endif %}><span class="chip peer-checked:bg-indigoSoft-50 peer-checked:border-indigoSoft-100 peer-checked:text-indigoSoft-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500">{{ etiqueta }}</span></label>
+                {% endfor %}
+              </div>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500 mb-1.5">Modalidad</p>
+              <div class="flex flex-wrap gap-2">
+                {% for valor, etiqueta in modalidades %}
+                  <label class="cursor-pointer"><input type="radio" name="modalidad" value="{{ valor }}" class="peer sr-only"{% if not valor %} checked{% endif %}><span class="chip peer-checked:bg-indigoSoft-50 peer-checked:border-indigoSoft-100 peer-checked:text-indigoSoft-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500">{{ etiqueta }}</span></label>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        <p class="text-[11px] text-slate-400 flex items-start gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0 mt-0.5 text-indigoSoft-600"></i>
+          {% if ia_restantes %}
+            Te quedan {{ ia_restantes }} de {{ limite_ia }} devoluciones personalizadas con IA por hoy. A la IA solo le enviamos tu puntaje, lo que escribas acá y carreras de nuestro catálogo.
+          {% else %}
+            Hoy ya usaste tus {{ limite_ia }} análisis con IA: tu resultado se arma igual, con tu perfil y las carreras afines.
+          {% endif %}
+        </p>
+      </section>
+
+      <!-- Navegación -->
+      <div id="test-navegacion" class="mt-5 flex items-center justify-between gap-3">
+        <button type="button" id="test-anterior" class="inline-flex items-center gap-1.5 px-5 py-3 rounded-full bg-white/80 border border-white text-sm font-semibold text-slate-600 hover:bg-white cursor-pointer">
           <i data-lucide="arrow-left" class="w-4 h-4"></i> Anterior
         </button>
-        <button type="button" id="test-siguiente" disabled class="btn-gradient-primary inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full text-sm font-semibold text-white cursor-pointer">
-          Siguiente
+        <p id="test-faltan" class="hidden sm:block text-xs text-slate-500" aria-live="polite"></p>
+        <button type="button" id="test-siguiente" class="btn-gradient-primary inline-flex items-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-white cursor-pointer">
+          Siguiente <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+        <button type="submit" id="test-enviar" class="btn-gradient-primary hidden items-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-white cursor-pointer">
+          Ver resultado <i data-lucide="sparkles" class="w-4 h-4"></i>
         </button>
       </div>
-    </section>
+    </form>
 
-    <!-- Resultado -->
-    <section id="test-resultado" hidden class="space-y-5">
-      <div class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-6 sm:p-10">
-        <span class="text-xs font-bold uppercase tracking-wider text-indigoSoft-600">Tu perfil RIASEC</span>
-        <h1 class="mt-1 font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">
-          Código <span id="res-codigo" class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 to-indigoSoft-600"></span>
-        </h1>
-        <p id="res-resumen" class="mt-2 text-slate-600 max-w-xl"></p>
-        <div id="res-barras" class="mt-7 space-y-3"></div>
+    <!-- Pantalla de carga -->
+    <section id="test-cargando" hidden class="bg-white rounded-3xl shadow-xl shadow-brand-900/10 border border-white p-10 sm:p-14 text-center" role="status" aria-live="polite">
+      <div class="relative w-20 h-20 mx-auto">
+        <div class="absolute inset-0 rounded-full border-4 border-indigoSoft-100"></div>
+        <div class="absolute inset-0 rounded-full border-4 border-transparent border-t-indigoSoft-600 animate-spin"></div>
+        <i data-lucide="sparkles" class="absolute inset-0 m-auto w-8 h-8 text-indigoSoft-600"></i>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6">
-          <h2 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2"><i data-lucide="sparkles" class="w-5 h-5 text-indigoSoft-600"></i> Áreas recomendadas</h2>
-          <div id="res-areas" class="mt-4 space-y-2.5"></div>
-        </div>
-        <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6">
-          <h2 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2"><i data-lucide="graduation-cap" class="w-5 h-5 text-brand-600"></i> Carreras afines en CABA y GBA</h2>
-          <div id="res-carreras" class="mt-4 space-y-2.5"></div>
-        </div>
-      </div>
-      <div class="p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-[11px] sm:text-xs text-slate-500 leading-snug">
-        <strong>Aviso importante:</strong> el puntaje surge de reglas fijas RIASEC. Es orientativo y no reemplaza la consulta con un/a orientador/a vocacional. Verificá planes, costos y fechas directamente con cada instituto.
-      </div>
-      <div class="flex flex-col sm:flex-row gap-3">
-        <a id="res-ver-afines" href="{% url 'web:buscar' %}" class="flex-1 btn-gradient-primary py-3.5 rounded-full text-white font-semibold inline-flex items-center justify-center gap-2">
-          Ver carreras afines <i data-lucide="arrow-right" class="w-4 h-4"></i>
-        </a>
-        <button type="button" data-test-reiniciar class="flex-1 py-3.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer inline-flex items-center justify-center gap-2">
-          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Repetir test
-        </button>
-      </div>
+      <h2 class="mt-6 font-display font-extrabold text-2xl text-slate-900">Analizando tu perfil…</h2>
+      <p id="test-cargando-texto" class="mt-2 text-sm text-slate-500">Calculando tu puntaje RIASEC</p>
+      <p class="mt-6 text-[11px] text-slate-400">Puede tardar unos segundos.</p>
     </section>
   </div>
 </main>

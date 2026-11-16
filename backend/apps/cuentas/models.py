@@ -69,6 +69,19 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
         help_text="Claim 'sub' del ID token de Google Sign-In.",
     )
     nombre = models.CharField(max_length=150)
+    # Cómo se la saluda en el sitio (barra de navegación y perfil). Si está
+    # vacío se usa el primer nombre. No reemplaza al alias de la comunidad.
+    # db_default: el código de otras ramas (sin estos campos) puede seguir
+    # creando usuarios en la base compartida.
+    nombre_visible = models.CharField(
+        "nombre visible", max_length=40, blank=True, db_default=""
+    )
+    # Cambia cada vez que se sube o quita la foto: evita que el navegador
+    # muestre la anterior y permite saber si hay foto sin otra consulta.
+    # 0 = sin foto. La imagen está en AvatarUsuario.
+    avatar_version = models.PositiveIntegerField(
+        default=0, db_default=0, editable=False
+    )
     email = models.EmailField("correo electrónico", unique=True)
     rol = models.CharField(
         max_length=25, choices=Rol.choices, default=Rol.ESTUDIANTE
@@ -127,6 +140,49 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     @property
     def acepto_terminos(self):
         return self.acepta_terminos_en is not None
+
+    @property
+    def nombre_para_mostrar(self):
+        """Nombre visible o, si no hay, el primer nombre."""
+        if self.nombre_visible:
+            return self.nombre_visible
+        partes = (self.nombre or "").split()
+        return partes[0] if partes else self.email.split("@")[0]
+
+    @property
+    def iniciales(self):
+        partes = (self.nombre_visible or self.nombre or self.email).split()
+        return "".join(p[0] for p in partes[:2]).upper()
+
+    @property
+    def tiene_avatar(self):
+        return self.avatar_version > 0
+
+
+class AvatarUsuario(models.Model):
+    """Foto de perfil, ya recortada y comprimida (ver cuentas.avatar).
+
+    Está en su propia tabla para que la imagen no se lea en cada request
+    junto con el usuario de la sesión.
+    """
+
+    usuario = models.OneToOneField(
+        Usuario,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="avatar",
+    )
+    imagen = models.BinaryField()
+    tipo_contenido = models.CharField(max_length=30, default="image/webp")
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "avatar_usuario"
+        verbose_name = "foto de perfil"
+        verbose_name_plural = "fotos de perfil"
+
+    def __str__(self):
+        return f"Foto de {self.usuario}"
 
 
 class UsuarioAreaInteres(models.Model):

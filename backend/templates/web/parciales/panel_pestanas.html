@@ -1,0 +1,10 @@
+{# Pestañas del panel del equipo. Usa "seccion" y "resumen_moderacion". #}
+<nav class="inline-flex p-1 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-semibold" aria-label="Secciones del panel">
+  <a href="{% url 'web:panel' %}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full transition {% if seccion == 'panel' %}bg-indigoSoft-50 text-indigoSoft-600{% else %}text-slate-500 hover:text-slate-900{% endif %}"{% if seccion == 'panel' %} aria-current="page"{% endif %}>
+    <i data-lucide="graduation-cap" class="w-4 h-4"></i> Catálogo
+  </a>
+  <a href="{% url 'web:panel_moderacion' %}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full transition {% if seccion == 'panel_moderacion' %}bg-indigoSoft-50 text-indigoSoft-600{% else %}text-slate-500 hover:text-slate-900{% endif %}"{% if seccion == 'panel_moderacion' %} aria-current="page"{% endif %}>
+    <i data-lucide="shield-check" class="w-4 h-4"></i> Moderación
+    {% if resumen_moderacion.por_revisar %}<span class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold inline-flex items-center justify-center">{{ resumen_moderacion.por_revisar }}</span>{% endif %}
+  </a>
+</nav>

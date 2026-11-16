@@ -7,15 +7,16 @@
       <a href="{% url 'web:buscar' %}" class="nav-pestana{% if pestana == 'buscar' %} activa" aria-current="page{% endif %}">Buscar carreras</a>
       <a href="{% url 'web:test_vocacional' %}" class="nav-pestana{% if pestana == 'test' %} activa" aria-current="page{% endif %}">Test vocacional</a>
       <a href="{% url 'web:comunidad' %}" class="nav-pestana{% if pestana == 'comunidad' %} activa" aria-current="page{% endif %}">Comunidad</a>
-      {% if user.is_staff %}
+      {% if es_equipo %}
         <a href="{% url 'web:panel' %}" class="nav-pestana{% if pestana == 'panel' %} activa" aria-current="page{% endif %}">Panel admin</a>
       {% endif %}
     </div>
 
     <div class="flex items-center gap-2">
       {% if user.is_authenticated %}
-        <a href="{% url 'web:perfil' %}" class="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white text-slate-800 hover:text-brand-600 font-semibold text-sm shadow-sm border border-white/80 transition">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Mi perfil
+        <a href="{% url 'web:perfil' %}" class="inline-flex items-center gap-2 pl-1.5 pr-1.5 sm:pr-4 py-1.5 rounded-full bg-white text-slate-800 hover:text-brand-600 font-semibold text-sm shadow-sm border border-white/80 transition{% if seccion == 'perfil' %} ring-2 ring-brand-200{% endif %}" title="Mi perfil" aria-label="Mi perfil: {{ user.nombre_para_mostrar }}">
+          {% include "web/parciales/avatar.html" with clase="w-8 h-8 text-xs" %}
+          <span class="hidden sm:inline max-w-[9rem] truncate">{{ user.nombre_para_mostrar }}</span>
         </a>
         <form method="post" action="{% url 'web:salir' %}">
           {% csrf_token %}

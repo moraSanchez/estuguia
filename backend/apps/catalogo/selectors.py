@@ -14,6 +14,15 @@ INCOMPLETA = (
 
 ESTADOS_PANEL = ("borrador", "publicada")
 
+# Orden del listado del panel (el id desempata nombres repetidos).
+ORDEN_PANEL = {
+    "recientes": ["-pk"],
+    "nombre": ["nombre", "instituto__nombre", "pk"],
+    "-nombre": ["-nombre", "instituto__nombre", "pk"],
+    "instituto": ["instituto__nombre", "nombre", "pk"],
+    "-instituto": ["-instituto__nombre", "nombre", "pk"],
+}
+
 
 def areas_con_publicadas():
     """Áreas de estudio que tienen al menos una carrera publicada."""
@@ -70,8 +79,10 @@ def resumen_catalogo():
     )
 
 
-def carreras_para_revisar(*, estado="", texto="", solo_incompletas=False):
-    """Carreras del panel de revisión, de la más reciente a la más vieja."""
+def carreras_para_revisar(
+    *, estado="", texto="", solo_incompletas=False, orden="recientes"
+):
+    """Carreras del panel de revisión (por defecto, las más recientes)."""
     queryset = Carrera.objects.exclude(estado=Carrera.Estado.DADA_DE_BAJA)
     if estado in ESTADOS_PANEL:
         queryset = queryset.filter(estado=estado)
@@ -83,7 +94,7 @@ def carreras_para_revisar(*, estado="", texto="", solo_incompletas=False):
             | Q(instituto__nombre__icontains=palabra)
         )
     return queryset.select_related("instituto", "area", "fuente").order_by(
-        "-pk"
+        *ORDEN_PANEL.get(orden, ORDEN_PANEL["recientes"])
     )
 
 

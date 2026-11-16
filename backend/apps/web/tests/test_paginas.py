@@ -68,20 +68,11 @@ def test_buscar_zona_caba_incluye_nombre_oficial(client, publicada, sede):
     assert respuesta.context["total"] == 1
 
 
-def test_test_vocacional_con_areas_reales(client, publicada, area):
+def test_test_vocacional_sin_banco_usa_referencia(client):
     respuesta = client.get(reverse("web:test_vocacional"))
-    datos = respuesta.context["datos_test"]
-    assert len(datos["preguntas"]) == 12
-    [area_test] = datos["areas"]
-    assert area_test["riasec"] == "IR"
-    assert area_test["carreras"][0]["nombre"] == "Analista de Sistemas"
-    assert b'id="datos-test"' in respuesta.content
-
-
-def test_test_vocacional_sin_areas_usa_referencia(client):
-    datos = client.get(reverse("web:test_vocacional")).context["datos_test"]
-    assert len(datos["areas"]) == 6
-    assert all(a["carreras"] == [] for a in datos["areas"])
+    assert respuesta.context["total_preguntas"] == 12
+    assert len(respuesta.context["bloques"]) == 3  # 3 bloques de 4
+    assert b'name="r11"' in respuesta.content
 
 
 def test_buscar_muestra_solo_publicadas(client, publicada, instituto, area,
@@ -168,3 +159,10 @@ def test_instituto_sin_carreras_publicadas_da_404(client):
     instituto = Instituto.objects.create(nombre="Vacío", gestion="privada")
     respuesta = client.get(reverse("web:ficha_instituto", args=[instituto.pk]))
     assert respuesta.status_code == 404
+
+
+@pytest.mark.parametrize("orden", ["instituto", "-instituto", "-nombre"])
+def test_buscar_acepta_orden_alfabetico(client, publicada, orden):
+    respuesta = client.get(reverse("web:buscar"), {"orden": orden})
+    assert respuesta.context["orden"] == orden
+    assert respuesta.context["total"] == 1

@@ -1,70 +1,132 @@
 {% extends "web/cuenta/base_tarjeta.html" %}
 {% load static %}
 
-{% block titulo %}ESTUGUIA - Mi perfil{% endblock %}
-{% block ancho %}max-w-lg{% endblock %}
+{% block titulo %}Mi perfil | EstuGuia{% endblock %}
 
-{% block tarjeta %}
-  <div class="mb-6 text-center">
-    <div class="inline-flex items-center justify-center w-14 h-14 bg-blue-50 rounded-2xl border border-blue-100 mb-3">
-      <span class="text-2xl" aria-hidden="true">🎓</span>
-    </div>
-    <h1 class="text-2xl font-black text-gray-900 tracking-tight">
-      ¡Hola, <span class="text-blue-600">{{ user.nombre|default:"estudiante" }}</span>!
-    </h1>
-    <p class="text-xs text-gray-400 font-medium mt-1">Completá tu perfil para recibir recomendaciones personalizadas</p>
-  </div>
-
-  <!-- Barra de progreso -->
-  <div class="flex items-center gap-2 mb-8">
-    <div class="flex-1 h-1.5 rounded-full bg-blue-600"></div>
-    <div class="flex-1 h-1.5 rounded-full bg-gray-200" data-barra-paso2></div>
-    <span data-texto-paso class="text-[10px] font-bold text-gray-400 uppercase tracking-wider ml-1">Paso 1 de 2</span>
-  </div>
-
-  <form method="post" id="perfil-form" class="space-y-5" novalidate
-        data-paso-inicial="{% if form.nombre.errors or form.localidad.errors %}2{% else %}1{% endif %}">
+{% block tarjeta_completa %}
+<div class="w-full max-w-3xl space-y-5">
+  <form method="post" enctype="multipart/form-data" id="perfil-form" novalidate class="space-y-5">
     {% csrf_token %}
 
-    <!-- PASO 1: Áreas de interés -->
-    <div data-paso="1">
-      <h2 class="text-sm font-black text-gray-800 mb-1">¿Qué te interesa estudiar?</h2>
-      <p class="text-[11px] text-gray-400 font-medium mb-4">Elegí una o más áreas. Podés cambiarlas cuando quieras.</p>
-      <div class="grid grid-cols-2 gap-2">
+    {% if form.non_field_errors %}
+      <div class="p-3 text-sm font-semibold rounded-2xl flex items-start gap-2 bg-rose-50 border border-rose-200 text-rose-700" role="alert">
+        <i data-lucide="circle-alert" class="w-4 h-4 mt-0.5 shrink-0"></i> <span>{{ form.non_field_errors|join:" " }}</span>
+      </div>
+    {% endif %}
+
+    <!-- Encabezado con foto -->
+    <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 overflow-hidden">
+      <div class="h-24 sm:h-28" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);"></div>
+      <div class="px-6 sm:px-8 pb-6 -mt-12 sm:-mt-14 flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-6">
+        <div class="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0">
+          <div data-vista-previa class="w-full h-full">
+            {% include "web/parciales/avatar.html" with clase="w-24 h-24 sm:w-28 sm:h-28 text-3xl ring-4" %}
+          </div>
+          <label for="{{ form.foto.id_for_label }}" class="absolute -bottom-1 -right-1 w-9 h-9 rounded-full bg-white border border-slate-200 shadow-md text-slate-700 hover:text-brand-600 flex items-center justify-center cursor-pointer transition" title="Cambiar foto">
+            <i data-lucide="camera" class="w-4 h-4"></i><span class="sr-only">Cambiar foto</span>
+          </label>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight truncate">¡Hola, {{ user.nombre_para_mostrar }}!</h1>
+          <p class="text-sm text-slate-500 truncate">{{ user.email }}{% if es_equipo %} · <span class="font-semibold text-indigoSoft-600">Equipo EstuGuia</span>{% endif %}</p>
+        </div>
+      </div>
+      <div class="px-6 sm:px-8 pb-6 flex flex-wrap items-center gap-3">
+        {{ form.foto }}
+        <label for="{{ form.foto.id_for_label }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:border-brand-200 hover:text-brand-600 cursor-pointer transition">
+          <i data-lucide="upload" class="w-4 h-4"></i> {% if user.tiene_avatar %}Cambiar foto{% else %}Subir foto{% endif %}
+        </label>
+        <span data-nombre-archivo class="text-xs text-slate-500"></span>
+        {% if user.tiene_avatar %}
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 cursor-pointer">{{ form.quitar_foto }} Quitar la foto actual</label>
+        {% endif %}
+        <p class="w-full text-[11px] text-slate-400">{{ form.foto.help_text }} Solo vos ves tu foto.</p>
+        {% for error in form.foto.errors %}
+          <p class="w-full text-[11px] text-rose-600 font-semibold" role="alert">{{ error }}</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Datos personales -->
+    <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8 space-y-4">
+      <div>
+        <h2 class="font-display font-bold text-lg text-slate-900">Tus datos</h2>
+        <p class="text-xs text-slate-500">Tu nombre completo no se muestra en la comunidad: allí aparecés como «Nombre I.».</p>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        {% include "web/parciales/campo.html" with campo=form.nombre %}
+        <div>
+          {% include "web/parciales/campo.html" with campo=form.nombre_visible %}
+          <p class="text-[11px] text-slate-400 mt-1">{{ form.nombre_visible.help_text }}</p>
+        </div>
+        <div>
+          <span class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Email</span>
+          <p class="px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-sm text-slate-500 truncate">{{ user.email }}</p>
+        </div>
+        {% include "web/parciales/campo.html" with campo=form.localidad %}
+      </div>
+    </section>
+
+    <!-- Áreas de interés -->
+    <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8">
+      <h2 class="font-display font-bold text-lg text-slate-900">¿Qué te interesa estudiar?</h2>
+      <p class="text-xs text-slate-500 mb-4">Elegí una o más áreas para recibir mejores recomendaciones.</p>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {% for opcion in form.areas_interes %}
           <label class="cursor-pointer">
             <input type="checkbox" name="{{ opcion.data.name }}" value="{{ opcion.data.value }}" id="{{ opcion.id_for_label }}" {% if opcion.data.selected %}checked{% endif %} class="sr-only peer">
-            <div class="peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 border border-gray-300 rounded-xl p-3 text-center text-xs font-bold text-gray-600 hover:border-blue-400 transition">
+            <div class="h-full peer-checked:bg-indigoSoft-50 peer-checked:text-indigoSoft-600 peer-checked:border-indigoSoft-200 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 border border-slate-200 rounded-2xl px-3 py-2.5 text-center text-xs font-semibold text-slate-600 hover:border-brand-200 transition">
               {{ opcion.choice_label }}
             </div>
           </label>
         {% empty %}
-          <p class="col-span-2 text-xs text-gray-400">Todavía no hay áreas de estudio cargadas.</p>
+          <p class="col-span-full text-xs text-slate-400">Todavía no hay áreas de estudio cargadas.</p>
         {% endfor %}
       </div>
       {% for error in form.areas_interes.errors %}
-        <p class="text-[11px] text-red-500 font-semibold mt-1">⚠️ {{ error }}</p>
+        <p class="text-[11px] text-rose-600 font-semibold mt-1" role="alert">{{ error }}</p>
       {% endfor %}
-    </div>
+    </section>
 
-    <!-- PASO 2: Nombre y zona -->
-    <div data-paso="2" class="hidden space-y-3">
-      <h2 class="text-sm font-black text-gray-800 mb-4">¿Dónde querés estudiar?</h2>
-      {% include "web/parciales/campo.html" with campo=form.localidad %}
-      {% include "web/parciales/campo.html" with campo=form.nombre %}
-    </div>
-
-    <!-- Navegación -->
-    <div class="flex gap-3 pt-2">
-      <button type="button" data-btn-atras class="hidden flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-3 rounded-xl transition text-sm">← Atrás</button>
-      <button type="button" data-btn-siguiente class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">Siguiente →</button>
-      <button type="submit" data-btn-finalizar class="hidden flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">¡Empezar a explorar! 🚀</button>
-    </div>
-
-    <div class="text-center">
-      <a href="{% url 'web:buscar' %}" class="text-xs font-semibold text-gray-400 hover:text-gray-600 transition">Omitir por ahora →</a>
+    <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+      <a href="{% url 'web:buscar' %}" class="text-center text-sm font-semibold text-slate-500 hover:text-brand-600 transition">Explorar carreras →</a>
+      <button type="submit" class="btn-gradient-primary px-6 py-3 rounded-full text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer">
+        <i data-lucide="save" class="w-4 h-4"></i> Guardar cambios
+      </button>
     </div>
   </form>
+
+  <!-- Historial del test vocacional (RF07) -->
+  <section id="historial-test" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="font-display font-bold text-lg text-slate-900">Tus resultados del test vocacional</h2>
+        <p class="text-xs text-slate-500">Solo vos los ves. Podés borrar cualquiera, con sus respuestas y la devolución.</p>
+      </div>
+      <a href="{% url 'web:test_vocacional' %}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-indigoSoft-50 text-indigoSoft-600 text-sm font-semibold hover:bg-indigoSoft-100"><i data-lucide="compass" class="w-4 h-4"></i> Hacer el test</a>
+    </div>
+    {% if historial %}
+      <ul class="mt-4 divide-y divide-slate-100">
+        {% for r in historial %}
+          <li class="py-3 flex flex-wrap items-center gap-3">
+            <span class="w-14 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigoSoft-600 text-white font-display font-extrabold text-sm flex items-center justify-center shrink-0">{{ r.puntajes.codigo|default:"—" }}</span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-slate-800">{{ r.fecha|date:"d/m/Y H:i" }}</p>
+              <p class="text-[11px] text-slate-500 truncate">{{ r.areas_texto|default:"Resultado del test" }}{% if r.con_ia %} · con IA{% endif %}</p>
+            </div>
+            <a href="{% url 'web:test_resultado_guardado' r.pk %}" class="px-3.5 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:text-brand-600">Ver</a>
+            <form method="post" action="{% url 'web:test_resultado_borrar' r.pk %}" data-confirmar="¿Borrar este resultado? No se puede deshacer.">
+              {% csrf_token %}
+              <button type="submit" class="px-3.5 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer">Borrar</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mt-4 text-sm text-slate-500">Todavía no hiciste el test con tu cuenta. Cuando lo hagas, vas a ver acá tus resultados.</p>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}
 
 {% block scripts %}

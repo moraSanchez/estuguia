@@ -1,7 +1,7 @@
 {% extends "web/cuenta/base_tarjeta.html" %}
 {% load static %}
 
-{% block titulo %}ESTUGUIA - {% if modo == "registro" %}Registrarse{% else %}Iniciar sesión{% endif %}{% endblock %}
+{% block titulo %}{% if modo == "registro" %}Crear cuenta{% else %}Iniciar sesión{% endif %} | EstuGuia{% endblock %}
 
 {% block head %}
   {% if modo == "login" and google_client_id %}
@@ -9,25 +9,27 @@
   {% endif %}
 {% endblock %}
 
+{% block ancho %}max-w-md{% endblock %}
+
 {% block tarjeta %}
-  <div class="mb-6">
-    {% if modo == "registro" %}
-      <h1 class="text-2xl font-black text-gray-900 tracking-tight">Creá tu cuenta</h1>
-      <p class="text-xs text-gray-400 font-medium mt-1">Registrate para hacer el test vocacional y guardar tus carreras favoritas.</p>
-    {% else %}
-      <h1 class="text-2xl font-black text-gray-900 tracking-tight">Bienvenido/a de nuevo</h1>
-      <p class="text-xs text-gray-400 font-medium mt-1">Ingresá a tu cuenta de ESTUGUIA</p>
-    {% endif %}
+  <div class="text-center mb-6">
+    <div class="inline-flex w-12 h-12 rounded-2xl bg-brand-600 text-white font-display font-extrabold items-center justify-center shadow-md shadow-brand-600/25 mb-4" aria-hidden="true">EG</div>
+    <h1 class="font-display font-extrabold text-2xl text-slate-900 tracking-tight">
+      {% if modo == "registro" %}Creá tu cuenta{% else %}Iniciá sesión{% endif %}
+    </h1>
+    <p class="text-sm text-slate-500 mt-1">
+      {% if modo == "registro" %}Hacé el test vocacional y participá en la comunidad.{% else %}Qué bueno verte de nuevo.{% endif %}
+    </p>
   </div>
 
-  <div class="flex border-b border-gray-200 mb-6 text-sm font-bold">
-    <a href="{% url 'web:ingresar' %}" class="pb-3 mr-6 border-b-2 transition-all duration-200 {% if modo == 'login' %}text-blue-600 border-blue-600{% else %}text-gray-400 border-transparent hover:text-gray-600{% endif %}">Iniciar sesión</a>
-    <a href="{% url 'web:registrarse' %}" class="pb-3 border-b-2 transition-all duration-200 {% if modo == 'registro' %}text-blue-600 border-blue-600{% else %}text-gray-400 border-transparent hover:text-gray-600{% endif %}">Registrarse</a>
-  </div>
+  <nav class="grid grid-cols-2 p-1 mb-6 rounded-full bg-slate-100 text-sm font-semibold" aria-label="Tipo de acceso">
+    <a href="{% url 'web:ingresar' %}" class="text-center py-2 rounded-full transition {% if modo == 'login' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'login' %} aria-current="page"{% endif %}>Iniciar sesión</a>
+    <a href="{% url 'web:registrarse' %}" class="text-center py-2 rounded-full transition {% if modo == 'registro' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'registro' %} aria-current="page"{% endif %}>Registrarse</a>
+  </nav>
 
   {% if form.non_field_errors %}
-    <div class="mb-4 p-3 text-xs font-semibold rounded-xl flex items-center gap-2 bg-red-50 border border-red-200 text-red-600" role="alert">
-      <span>⚠️</span> <span>{{ form.non_field_errors|join:" " }}</span>
+    <div class="mb-4 p-3 text-sm font-semibold rounded-2xl flex items-start gap-2 bg-rose-50 border border-rose-200 text-rose-700" role="alert">
+      <i data-lucide="circle-alert" class="w-4 h-4 mt-0.5 shrink-0"></i> <span>{{ form.non_field_errors|join:" " }}</span>
     </div>
   {% endif %}
 
@@ -53,16 +55,15 @@
       </div>
     {% endif %}
 
-    <div class="pt-2">
-      <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md text-center block">
-        {% if modo == "registro" %}Registrarme y comenzar{% else %}Ingresar{% endif %}
-      </button>
-    </div>
+    <button type="submit" class="w-full btn-gradient-primary text-white font-semibold py-3 rounded-full text-sm inline-flex items-center justify-center gap-2 cursor-pointer">
+      {% if modo == "registro" %}Registrarme y comenzar{% else %}Ingresar{% endif %}
+      <i data-lucide="arrow-right" class="w-4 h-4"></i>
+    </button>
   </form>
 
   {% if modo == "login" and google_client_id %}
-    <div class="relative py-4 flex items-center justify-center text-[11px] uppercase font-bold text-gray-400">
-      <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-200"></div></div>
+    <div class="relative py-5 flex items-center justify-center text-[11px] uppercase font-bold text-slate-400">
+      <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
       <span class="relative bg-white px-3">o continuá con</span>
     </div>
     {# Google Identity Services: envía el ID token por POST a login_uri. #}
@@ -76,6 +77,14 @@
       <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large" data-text="continue_with" data-shape="pill" data-logo_alignment="center" data-width="320"></div>
     </div>
   {% endif %}
+
+  <p class="mt-6 text-center text-xs text-slate-500">
+    {% if modo == "registro" %}
+      ¿Ya tenés cuenta? <a href="{% url 'web:ingresar' %}" class="font-semibold text-brand-600 hover:underline">Iniciá sesión</a>
+    {% else %}
+      ¿Todavía no tenés cuenta? <a href="{% url 'web:registrarse' %}" class="font-semibold text-brand-600 hover:underline">Registrate gratis</a>
+    {% endif %}
+  </p>
 {% endblock %}
 
 {% block scripts %}

@@ -1,7 +1,7 @@
 """Rutas del sitio web con plantillas de Django."""
 from django.urls import path
 
-from . import views
+from . import views, views_test
 
 app_name = "web"
 
@@ -14,7 +14,37 @@ urlpatterns = [
         views.ficha_instituto,
         name="ficha_instituto",
     ),
-    path("test-vocacional/", views.test_vocacional, name="test_vocacional"),
+    # Test vocacional RIASEC con devolución por IA (RF07, RF08, RF21)
+    path(
+        "test-vocacional/",
+        views_test.test_vocacional,
+        name="test_vocacional",
+    ),
+    path(
+        "test-vocacional/resultado/",
+        views_test.test_resultado,
+        name="test_resultado",
+    ),
+    path(
+        "test-vocacional/resultados/<int:pk>/",
+        views_test.test_resultado_guardado,
+        name="test_resultado_guardado",
+    ),
+    path(
+        "test-vocacional/resultado/regenerar/",
+        views_test.test_resultado_regenerar_sesion,
+        name="test_resultado_regenerar_sesion",
+    ),
+    path(
+        "test-vocacional/resultados/<int:pk>/regenerar/",
+        views_test.test_resultado_regenerar,
+        name="test_resultado_regenerar",
+    ),
+    path(
+        "test-vocacional/resultados/<int:pk>/borrar/",
+        views_test.test_resultado_borrar,
+        name="test_resultado_borrar",
+    ),
     # Comunidad: consultas y reseñas (decisión 04)
     path("comunidad/", views.comunidad, name="comunidad"),
     path(
@@ -39,6 +69,16 @@ urlpatterns = [
     ),
     # Panel de revisión del catálogo (solo equipo)
     path("panel/", views.panel, name="panel"),
+    path(
+        "panel/carreras/<int:pk>/",
+        views.panel_carrera,
+        name="panel_carrera",
+    ),
+    path(
+        "panel/moderacion/",
+        views.panel_moderacion,
+        name="panel_moderacion",
+    ),
     path("terminos/", views.terminos, name="terminos"),
     path("privacidad/", views.privacidad, name="privacidad"),
     # Cuenta
@@ -52,6 +92,7 @@ urlpatterns = [
     ),
     path("salir/", views.salir, name="salir"),
     path("perfil/", views.perfil, name="perfil"),
+    path("perfil/foto/", views.foto_perfil, name="foto_perfil"),
     path(
         "cuenta/recuperar/",
         views.recuperar_contrasena,

@@ -206,7 +206,9 @@
         <div class="mt-1">{{ form.categoria }}</div>
         {% for error in form.categoria.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
       </div>
-      <div data-solo-resena class="grid grid-cols-3 gap-2">
+      {# El grid va adentro: una clase de display pisaría el atributo hidden. #}
+      <div data-solo-resena>
+      <div class="grid grid-cols-3 gap-2">
         <div class="col-span-2">
           <label for="{{ form.instituto.id_for_label }}" class="text-xs font-semibold text-slate-600">{{ form.instituto.label }}</label>
           <div class="mt-1">{{ form.instituto }}</div>
@@ -217,6 +219,7 @@
           <div class="mt-1">{{ form.puntaje }}</div>
           {% for error in form.puntaje.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
         </div>
+      </div>
       </div>
       {% for campo in form %}
         {% if campo.name == 'titulo' or campo.name == 'texto' or campo.name == 'relacion' %}

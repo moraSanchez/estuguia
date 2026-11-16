@@ -120,6 +120,36 @@ class TestRespuesta(models.Model):
         return f"{self.resultado_id}/{self.pregunta_id} = {self.valor}"
 
 
+class ConsultaIA(models.Model):
+    """Cada devolución pedida a la IA (para los límites diarios).
+
+    Se cuenta por usuario si inició sesión y por sesión del navegador si
+    no. No guarda el contenido: solo quién, cuándo y si salió bien.
+    """
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="consultas_ia",
+    )
+    sesion = models.CharField(max_length=64, blank=True)
+    creada_en = models.DateTimeField(default=timezone.now, db_index=True)
+    modelo = models.CharField(max_length=60, blank=True)
+    exitosa = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "consulta_ia"
+        verbose_name = "consulta a la IA"
+        verbose_name_plural = "consultas a la IA"
+        ordering = ["-creada_en"]
+
+    def __str__(self):
+        estado = "ok" if self.exitosa else "falló"
+        return f"{self.creada_en:%d/%m/%Y %H:%M} ({estado})"
+
+
 class CarreraEmbedding(models.Model):
     """Extensión C5: vector semántico de una carrera para el RAG."""
 
