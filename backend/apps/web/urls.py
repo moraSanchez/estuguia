@@ -40,6 +40,11 @@ urlpatterns = [
     # Panel de revisión del catálogo (solo equipo)
     path("panel/", views.panel, name="panel"),
     path(
+        "panel/carreras/<int:pk>/",
+        views.panel_carrera,
+        name="panel_carrera",
+    ),
+    path(
         "panel/moderacion/",
         views.panel_moderacion,
         name="panel_moderacion",

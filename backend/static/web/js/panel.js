@@ -10,6 +10,32 @@
     });
   });
 
+  // Botones que piden confirmación (ej. "Dar de baja" en el editor).
+  document.querySelectorAll("[data-confirmar-boton]").forEach((boton) => {
+    boton.addEventListener("click", (evento) => {
+      if (!window.confirm(boton.dataset.confirmarBoton)) evento.preventDefault();
+    });
+  });
+
+  // Editor de carreras: "Agregar sede / período" clona la fila vacía del
+  // formset de Django y actualiza TOTAL_FORMS.
+  document.querySelectorAll("[data-agregar]").forEach((boton) => {
+    const prefijo = boton.dataset.agregar;
+    const filas = document.querySelector(`[data-filas="${prefijo}"]`);
+    const vacio = document.querySelector(`[data-vacio="${prefijo}"]`);
+    const total = document.getElementById(`id_${prefijo}-TOTAL_FORMS`);
+    if (!filas || !vacio || !total) return;
+    boton.addEventListener("click", () => {
+      const indice = Number(total.value);
+      const html = vacio.innerHTML.replaceAll("__prefix__", String(indice));
+      filas.insertAdjacentHTML("beforeend", html);
+      total.value = String(indice + 1);
+      if (window.lucide) window.lucide.createIcons();
+      const primero = filas.lastElementChild.querySelector("select, input:not([type=hidden])");
+      if (primero) primero.focus();
+    });
+  });
+
   const form = document.querySelector("[data-panel]");
   if (!form) return;
   const todas = form.querySelector("[data-seleccionar-todas]");

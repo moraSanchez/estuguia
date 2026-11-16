@@ -131,7 +131,7 @@
                     {% if carrera.estado == 'borrador' and not faltan %}<input type="checkbox" name="carreras" value="{{ carrera.pk }}" aria-label="Seleccionar {{ carrera.nombre }}" class="accent-indigoSoft-600" data-fila>{% endif %}
                   </td>
                   <td class="px-2 py-3">
-                    <p class="font-semibold text-slate-900">{{ carrera.nombre }}</p>
+                    <a href="{% url 'web:panel_carrera' carrera.pk %}?next={{ volver|urlencode }}" class="font-semibold text-slate-900 hover:text-brand-600">{{ carrera.nombre }}</a>
                     {% if carrera.titulo %}<p class="text-[11px] text-slate-400">{{ carrera.titulo }}</p>{% endif %}
                   </td>
                   <td class="px-2 py-3 text-slate-600">{{ carrera.instituto.nombre }}</td>
@@ -156,9 +156,9 @@
                   </td>
                   <td class="px-4 py-3 text-right whitespace-nowrap">
                     {% if carrera.estado == 'publicada' %}
-                      <a href="{% url 'admin:catalogo_carrera_change' carrera.pk %}" class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Revisar</a>
+                      <a href="{% url 'web:panel_carrera' carrera.pk %}?next={{ volver|urlencode }}" class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Revisar</a>
                     {% elif faltan %}
-                      <a href="{% url 'admin:catalogo_carrera_change' carrera.pk %}" class="px-3 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-700 hover:bg-amber-100">Completar datos</a>
+                      <a href="{% url 'web:panel_carrera' carrera.pk %}?next={{ volver|urlencode }}" class="px-3 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-700 hover:bg-amber-100">Completar datos</a>
                     {% else %}
                       <button type="submit" name="publicar_una" value="{{ carrera.pk }}" class="btn-gradient-primary px-3.5 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer">Publicar</button>
                     {% endif %}

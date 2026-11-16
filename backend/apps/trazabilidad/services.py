@@ -136,3 +136,34 @@ def registrar_baja(instancia, *, admin, fuente=None):
         fuente=fuente,
         admin=admin,
     )
+
+
+def guardar_formset_auditado(formset, *, admin, fuente_padre=None,
+                             antes_de_guardar=None):
+    """Guarda un formset inline registrando altas, cambios y bajas.
+
+    La fuente de cada registro es la suya propia (si el modelo tiene
+    ``fuente``) o ``fuente_padre``. ``antes_de_guardar(obj)`` permite
+    completar campos que no están en el formulario.
+    """
+    instancias = formset.save(commit=False)
+    for obj in formset.deleted_objects:
+        registrar_baja(
+            obj, admin=admin, fuente=_fuente_de(obj) or fuente_padre
+        )
+        obj.delete()
+    for obj in instancias:
+        if antes_de_guardar is not None:
+            antes_de_guardar(obj)
+        anteriores = instantanea_desde_db(obj)
+        obj.save()
+        registrar_cambios(
+            obj, anteriores, admin=admin,
+            fuente=_fuente_de(obj) or fuente_padre,
+        )
+    formset.save_m2m()
+
+
+def _fuente_de(instancia):
+    fuente = getattr(instancia, "fuente", None)
+    return fuente if isinstance(fuente, FuenteDato) else None
