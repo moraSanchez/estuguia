@@ -26,6 +26,11 @@
     return form.querySelectorAll("[data-pregunta] input:checked").length;
   }
 
+  function mostrarBoton(boton, visible) {
+    boton.classList.toggle("hidden", !visible);
+    boton.classList.toggle("inline-flex", visible);
+  }
+
   function actualizar() {
     const hechas = respondidas();
     const porcentaje = Math.round(((hechas + (actual === ultimo ? 1 : 0)) / (total + 1)) * 100);
@@ -44,8 +49,11 @@
 
     const pendientes = actual === ultimo ? [] : preguntasDe(bloques[actual]).filter((p) => !respondida(p));
     btnSiguiente.disabled = pendientes.length > 0;
-    btnSiguiente.hidden = actual === ultimo;
-    btnEnviar.hidden = actual !== ultimo;
+    // Nunca los dos a la vez: "Siguiente" en los bloques y "Ver resultado"
+    // solo en el último paso. Se usa la clase "hidden" (el atributo hidden
+    // no alcanza: lo pisa la clase inline-flex de Tailwind).
+    mostrarBoton(btnSiguiente, actual !== ultimo);
+    mostrarBoton(btnEnviar, actual === ultimo);
     btnAnterior.style.visibility = actual === 0 ? "hidden" : "visible";
     $("test-faltan").textContent = pendientes.length
       ? `Te ${pendientes.length === 1 ? "falta 1 respuesta" : `faltan ${pendientes.length} respuestas`} en este bloque`
