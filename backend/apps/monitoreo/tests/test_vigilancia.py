@@ -12,7 +12,6 @@ from apps.catalogo.tests.red_falsa import (
     ERROR_SSL,
     RespuestaFalsa,
     SesionFalsa,
-    html,
     robots,
 )
 from apps.monitoreo import vigilancia
@@ -48,15 +47,28 @@ PAGINA_OTRO_CAMBIO = PAGINA_V1.replace(
 )
 
 
+class SesionRenovable(SesionFalsa):
+    """Como ``SesionFalsa``, pero las páginas guardadas como texto se
+    sirven con una respuesta nueva en cada pedido (el cuerpo de
+    ``RespuestaFalsa`` se consume al leerlo)."""
+
+    def get(self, url, timeout=None, stream=False):
+        cuerpo = self.rutas.get(url)
+        if isinstance(cuerpo, str):
+            self.pedidos.append(url)
+            return RespuestaFalsa(url, 200, cuerpo)
+        return super().get(url, timeout=timeout, stream=stream)
+
+
 class RedVariable:
     """Sesión falsa cuyo contenido se puede cambiar entre chequeos."""
 
     def __init__(self, pagina=PAGINA_V1):
-        self.rutas = {**robots(SITIO), **html(URL, pagina)}
-        self.sesion = SesionFalsa(self.rutas)
+        self.rutas = {**robots(SITIO), URL: pagina}
+        self.sesion = SesionRenovable(self.rutas)
 
     def servir(self, pagina):
-        self.rutas[URL] = RespuestaFalsa(URL, 200, pagina)
+        self.rutas[URL] = pagina
 
     def caer(self, error=ERROR_SSL):
         self.rutas[URL] = error
