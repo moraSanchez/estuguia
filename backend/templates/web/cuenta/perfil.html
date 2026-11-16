@@ -95,6 +95,37 @@
       </button>
     </div>
   </form>
+
+  <!-- Historial del test vocacional (RF07) -->
+  <section id="historial-test" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="font-display font-bold text-lg text-slate-900">Tus resultados del test vocacional</h2>
+        <p class="text-xs text-slate-500">Solo vos los ves. Podés borrar cualquiera, con sus respuestas y la devolución.</p>
+      </div>
+      <a href="{% url 'web:test_vocacional' %}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-indigoSoft-50 text-indigoSoft-600 text-sm font-semibold hover:bg-indigoSoft-100"><i data-lucide="compass" class="w-4 h-4"></i> Hacer el test</a>
+    </div>
+    {% if historial %}
+      <ul class="mt-4 divide-y divide-slate-100">
+        {% for r in historial %}
+          <li class="py-3 flex flex-wrap items-center gap-3">
+            <span class="w-14 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigoSoft-600 text-white font-display font-extrabold text-sm flex items-center justify-center shrink-0">{{ r.puntajes.codigo|default:"—" }}</span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-slate-800">{{ r.fecha|date:"d/m/Y H:i" }}</p>
+              <p class="text-[11px] text-slate-500 truncate">{{ r.areas_texto|default:"Resultado del test" }}{% if r.con_ia %} · con IA{% endif %}</p>
+            </div>
+            <a href="{% url 'web:test_resultado_guardado' r.pk %}" class="px-3.5 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:text-brand-600">Ver</a>
+            <form method="post" action="{% url 'web:test_resultado_borrar' r.pk %}" data-confirmar="¿Borrar este resultado? No se puede deshacer.">
+              {% csrf_token %}
+              <button type="submit" class="px-3.5 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer">Borrar</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mt-4 text-sm text-slate-500">Todavía no hiciste el test con tu cuenta. Cuando lo hagas, vas a ver acá tus resultados.</p>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}
 

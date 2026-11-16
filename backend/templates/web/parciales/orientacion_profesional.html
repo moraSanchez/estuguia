@@ -1,0 +1,19 @@
+{# Tarjeta de orientación vocacional profesional por WhatsApp. Usa "whatsapp_orientacion" y opcional "compacta". #}
+<section class="relative overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-white p-6 sm:p-7 shadow-lg shadow-emerald-600/5 {% if compacta %}text-left{% endif %}" aria-labelledby="titulo-orientacion">
+  <div class="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-emerald-100/60 blur-2xl" aria-hidden="true"></div>
+  <div class="relative flex flex-col sm:flex-row sm:items-center gap-5">
+    <div class="w-14 h-14 rounded-2xl bg-white border border-emerald-100 shadow-sm text-emerald-600 flex items-center justify-center shrink-0">
+      <i data-lucide="heart-handshake" class="w-7 h-7"></i>
+    </div>
+    <div class="flex-1 min-w-0">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Acompañamiento profesional</span>
+      <h2 id="titulo-orientacion" class="mt-0.5 font-display font-bold text-lg text-slate-900">¿Querés profundizar con un/a orientador/a vocacional?</h2>
+      <p class="mt-1 text-sm text-slate-600">{% if compacta %}Si te quedan dudas, podés consultar y sacar un turno con una persona especializada.{% else %}El test es un buen punto de partida. Si querés charlar tus dudas, revisar opciones o sacar un turno de orientación vocacional, consultá por WhatsApp.{% endif %}</p>
+    </div>
+    <a href="{{ whatsapp_orientacion }}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-600/25 transition shrink-0">
+      <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.79-1.47-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.5h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.08 1.75-.72 2-1.41.25-.69.25-1.28.17-1.41-.07-.12-.27-.2-.57-.35zM12.04 21.8h-.01a9.8 9.8 0 0 1-5-1.37l-.36-.21-3.72.98 1-3.63-.24-.37a9.82 9.82 0 0 1-1.5-5.24c0-5.43 4.42-9.85 9.86-9.85a9.8 9.8 0 0 1 6.97 2.89 9.79 9.79 0 0 1 2.88 6.97c0 5.43-4.42 9.85-9.85 9.85zm8.39-18.24A11.78 11.78 0 0 0 12.04 0C5.5 0 .17 5.32.17 11.87c0 2.1.55 4.14 1.6 5.94L.07 24l6.33-1.66a11.86 11.86 0 0 0 5.64 1.44h.01c6.54 0 11.87-5.33 11.87-11.88 0-3.17-1.24-6.16-3.49-8.4z"/></svg>
+      Consultar por WhatsApp
+    </a>
+  </div>
+  <p class="relative mt-4 text-[11px] text-slate-400">Se abre WhatsApp con un mensaje listo para enviar. No compartimos tu resultado: vos decidís qué contar.</p>
+</section>

@@ -21,3 +21,10 @@
     vista.replaceChildren(img);
   });
 })();
+
+// Historial del test: confirmar antes de borrar un resultado.
+document.querySelectorAll("form[data-confirmar]").forEach((formulario) => {
+  formulario.addEventListener("submit", (evento) => {
+    if (!window.confirm(formulario.dataset.confirmar)) evento.preventDefault();
+  });
+});

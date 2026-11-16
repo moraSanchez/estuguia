@@ -1,0 +1,192 @@
+{% extends "web/base.html" %}
+
+{% block titulo %}Tu resultado {{ perfil.codigo }} | EstuGuia{% endblock %}
+
+{% block contenido %}
+<main id="test-resultado" class="flex-1 bg-slate-50">
+  <!-- Hero -->
+  <section class="hero-sky-bg">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-8">
+      <div class="relative overflow-hidden rounded-[2rem] p-6 sm:p-10 text-white shadow-2xl shadow-brand-900/20" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);">
+        <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-white/10 blur-2xl" aria-hidden="true"></div>
+        <div class="absolute -left-10 bottom-0 w-48 h-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true"></div>
+        <div class="relative grid md:grid-cols-5 gap-8 items-center">
+          <div class="md:col-span-3">
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <span class="px-3 py-1 rounded-full bg-white/15 border border-white/20">Tu perfil RIASEC{% if fecha %} · {{ fecha|date:"d/m/Y" }}{% endif %}</span>
+              {% if devolucion.es_ia %}
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 border border-white/20"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Devolución con IA</span>
+              {% else %}
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 border border-white/20"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i> Devolución orientativa</span>
+              {% endif %}
+            </div>
+            <div class="mt-5 flex items-center gap-2" aria-label="Código {{ perfil.codigo }}">
+              {% for d in codigo_detalle %}
+                <span class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white text-indigoSoft-600 font-display font-extrabold text-3xl sm:text-4xl flex items-center justify-center shadow-lg shadow-brand-900/20">{{ d.letra }}</span>
+              {% endfor %}
+            </div>
+            <p class="mt-3 text-sm text-white/80">{% for d in codigo_detalle %}{{ d.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+            <h1 class="mt-4 font-display font-extrabold text-2xl sm:text-3xl leading-tight">{{ devolucion.titulo }}</h1>
+            <p class="mt-3 text-white/90 leading-relaxed">{{ devolucion.resumen }}</p>
+          </div>
+          <!-- Radar RIASEC -->
+          <div class="md:col-span-2">
+            <svg viewBox="0 0 240 240" class="w-full max-w-[280px] mx-auto" role="img" aria-label="Gráfico de tus 6 dimensiones RIASEC">
+              {% for poligono in radar.grilla %}
+                <polygon points="{{ poligono }}" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="1"></polygon>
+              {% endfor %}
+              {% for eje in radar.ejes %}
+                <line x1="{{ radar.centro }}" y1="{{ radar.centro }}" x2="{{ eje.x }}" y2="{{ eje.y }}" stroke="rgba(255,255,255,0.2)" stroke-width="1"></line>
+              {% endfor %}
+              <polygon points="{{ radar.perfil }}" fill="rgba(255,255,255,0.35)" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"></polygon>
+              {% for eje in radar.ejes %}
+                <text x="{{ eje.lx }}" y="{{ eje.ly }}" text-anchor="middle" dominant-baseline="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="800" font-size="{% if eje.destacada %}17{% else %}13{% endif %}" fill="{% if eje.destacada %}#ffffff{% else %}rgba(255,255,255,0.65){% endif %}">{{ eje.letra }}</text>
+              {% endfor %}
+            </svg>
+          </div>
+        </div>
+      </div>
+      {% if aviso_respaldo %}
+        <p class="mt-4 p-3 rounded-2xl bg-amber-50 border border-amber-100 text-xs text-amber-800 flex items-start gap-2"><i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i> {{ aviso_respaldo }}</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 pb-28 md:pb-16 space-y-6">
+
+    <!-- Dimensiones -->
+    <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8" aria-labelledby="titulo-dimensiones">
+      <h2 id="titulo-dimensiones" class="font-display font-bold text-lg text-slate-900 flex items-center gap-2"><span class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><i data-lucide="bar-chart-3" class="w-4 h-4"></i></span> Tus 6 dimensiones</h2>
+      <div class="mt-6 grid md:grid-cols-2 gap-x-10 gap-y-5">
+        {% for d in dimensiones %}
+          <div>
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-xl {{ d.suave }} font-display font-extrabold flex items-center justify-center shrink-0">{{ d.letra }}</span>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-baseline justify-between gap-2">
+                  <p class="font-semibold text-sm {% if d.destacada %}text-slate-900{% else %}text-slate-600{% endif %}">{{ d.nombre }}{% if d.destacada %} <span class="ml-1 text-[10px] font-bold uppercase tracking-wider text-indigoSoft-600">Tu perfil</span>{% endif %}</p>
+                  <span class="text-sm font-bold text-slate-700">{{ d.puntaje }}%</span>
+                </div>
+                <div class="mt-1.5 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full {{ d.barra }}{% if not d.destacada %} opacity-60{% endif %}" style="width: {{ d.puntaje }}%"></div>
+                </div>
+              </div>
+            </div>
+            <p class="mt-1.5 pl-12 text-[11px] text-slate-500">{{ d.le_gusta|capfirst }}.</p>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <div class="grid lg:grid-cols-5 gap-6">
+      <!-- Fortalezas -->
+      <section class="lg:col-span-2 bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6" aria-labelledby="titulo-fortalezas">
+        <h2 id="titulo-fortalezas" class="font-display font-bold text-lg text-slate-900 flex items-center gap-2"><span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center"><i data-lucide="star" class="w-4 h-4"></i></span> Tus fortalezas</h2>
+        <ul class="mt-5 space-y-3">
+          {% for fortaleza in devolucion.fortalezas %}
+            <li class="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100 text-sm text-slate-700"><i data-lucide="check" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5"></i> {{ fortaleza }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <!-- Áreas afines -->
+      <section class="lg:col-span-3 bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6" aria-labelledby="titulo-areas">
+        <h2 id="titulo-areas" class="font-display font-bold text-lg text-slate-900 flex items-center gap-2"><span class="w-9 h-9 rounded-xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center"><i data-lucide="compass" class="w-4 h-4"></i></span> Áreas afines</h2>
+        <div class="mt-5 space-y-3">
+          {% for area in areas %}
+            <article class="p-4 rounded-2xl border {% if forloop.first %}bg-indigoSoft-50/60 border-indigoSoft-100{% else %}bg-slate-50 border-slate-100{% endif %}">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-7 h-7 rounded-lg {% if forloop.first %}bg-indigoSoft-600 text-white{% else %}bg-white text-slate-600 border border-slate-200{% endif %} text-xs font-bold flex items-center justify-center shrink-0">{{ forloop.counter }}</span>
+                  <h3 class="font-semibold text-slate-900 truncate">{{ area.nombre }}</h3>
+                </div>
+                <span class="shrink-0 text-xs font-bold text-indigoSoft-600">{{ area.afinidad }}% afín</span>
+              </div>
+              <div class="mt-2 h-1.5 rounded-full bg-white overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-brand-600 to-indigoSoft-600" style="width: {{ area.afinidad }}%"></div></div>
+              <p class="mt-2.5 text-sm text-slate-600">{{ area.por_que }}</p>
+              <a href="{{ area.url }}" class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-indigoSoft-600">Ver carreras del área <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></a>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <!-- Carreras recomendadas -->
+    <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8" aria-labelledby="titulo-carreras">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <h2 id="titulo-carreras" class="font-display font-bold text-lg text-slate-900 flex items-center gap-2"><span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="graduation-cap" class="w-4 h-4"></i></span> Carreras recomendadas</h2>
+        <p class="text-[11px] text-slate-400">De nuestro catálogo de CABA y GBA, en orden de afinidad.</p>
+      </div>
+      {% if carreras %}
+        <div class="mt-5 grid md:grid-cols-2 gap-4">
+          {% for item in carreras %}
+            {% with c=item.carrera %}
+            <article class="flex flex-col p-5 rounded-2xl border border-slate-100 bg-slate-50/60 hover:bg-white hover:border-indigoSoft-100 hover:shadow-lg hover:shadow-indigoSoft-600/5 transition">
+              <div class="flex items-start gap-3">
+                <span class="w-8 h-8 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">{{ forloop.counter }}</span>
+                <div class="flex-1 min-w-0">
+                  <h3 class="font-semibold text-slate-900 leading-snug">{{ c.nombre }}</h3>
+                  <p class="mt-0.5 text-xs text-slate-500 flex items-center gap-1"><i data-lucide="building-2" class="w-3.5 h-3.5 shrink-0"></i> <span class="truncate">{{ c.instituto.nombre }}</span></p>
+                </div>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                {% if item.area %}<span class="px-2.5 py-1 rounded-full bg-indigoSoft-50 text-indigoSoft-600">{{ item.area }}</span>{% endif %}
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600"><i data-lucide="map-pin" class="w-3 h-3"></i> {% if item.modalidades %}{{ item.modalidades|join:", " }}{% else %}Modalidad a confirmar{% endif %}</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600"><i data-lucide="clock" class="w-3 h-3"></i> {% if item.turnos %}{{ item.turnos|join:", " }}{% else %}Turno a confirmar{% endif %}</span>
+                {% if not item.publicada %}<span class="px-2.5 py-1 rounded-full bg-slate-200/70 text-slate-600" title="Está en nuestro catálogo; todavía verificamos sus datos con la fuente oficial">En revisión</span>{% endif %}
+              </div>
+              <p class="mt-3 text-sm text-slate-600 flex-1">{{ item.motivo }}</p>
+              <div class="mt-4 flex flex-wrap gap-2">
+                {% if item.publicada %}
+                  <a href="{% url 'web:ficha_carrera' c.pk %}" class="btn-gradient-primary px-4 py-2 rounded-full text-white text-xs font-semibold inline-flex items-center gap-1.5">Ver ficha <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></a>
+                {% endif %}
+                <a href="{{ item.url_similares }}" class="px-4 py-2 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:border-brand-200 hover:text-brand-600 inline-flex items-center gap-1.5"><i data-lucide="search" class="w-3.5 h-3.5"></i> Buscar similares</a>
+              </div>
+            </article>
+            {% endwith %}
+          {% endfor %}
+        </div>
+        <p class="mt-4 text-[11px] text-slate-400">"En revisión": la carrera está en nuestro catálogo, pero todavía verificamos sus datos con la fuente oficial. Confirmá modalidad, turnos y fechas con el instituto.</p>
+      {% else %}
+        <p class="mt-5 p-4 rounded-2xl bg-slate-50 border border-slate-100 text-sm text-slate-500">Todavía no tenemos carreras cargadas para estas áreas. Explorá el buscador para ver toda la oferta.</p>
+      {% endif %}
+    </section>
+
+    {% if devolucion.proximos_pasos %}
+      <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8" aria-labelledby="titulo-pasos">
+        <h2 id="titulo-pasos" class="font-display font-bold text-lg text-slate-900 flex items-center gap-2"><span class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><i data-lucide="footprints" class="w-4 h-4"></i></span> Próximos pasos</h2>
+        <ol class="mt-5 grid sm:grid-cols-3 gap-3">
+          {% for paso in devolucion.proximos_pasos %}
+            <li class="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-sm text-slate-700"><span class="block w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold flex items-center justify-center mb-2">{{ forloop.counter }}</span>{{ paso }}</li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+
+    <!-- Orientación profesional -->
+    {% include "web/parciales/orientacion_profesional.html" %}
+
+    <div class="p-4 rounded-2xl bg-white border border-slate-200/60 text-[11px] sm:text-xs text-slate-500 leading-snug flex items-start gap-2">
+      <i data-lucide="shield-check" class="w-4 h-4 text-slate-400 shrink-0 mt-0.5"></i>
+      <p><strong>Es una orientación inicial.</strong> El puntaje surge de reglas fijas RIASEC{% if devolucion.es_ia %} y el texto lo redactó una IA a partir de tu puntaje y de lo que escribiste, sin modificarlo{% endif %}. No reemplaza la consulta con un/a orientador/a vocacional. Verificá planes, costos y fechas directamente con cada instituto.</p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-3">
+      <a href="{{ url_principal }}" class="flex-1 btn-gradient-primary py-3.5 rounded-full text-white font-semibold inline-flex items-center justify-center gap-2">
+        Explorar carreras afines <i data-lucide="arrow-right" class="w-4 h-4"></i>
+      </a>
+      <a href="{% url 'web:test_vocacional' %}" class="flex-1 py-3.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-2">
+        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Repetir test
+      </a>
+      {% if guardado %}
+        <a href="{% url 'web:perfil' %}#historial-test" class="flex-1 py-3.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-2">
+          <i data-lucide="history" class="w-4 h-4"></i> Ver mi historial
+        </a>
+      {% endif %}
+    </div>
+    {% if not guardado %}
+      <p class="text-center text-xs text-slate-500"><a href="{% url 'web:ingresar' %}?next={% url 'web:test_vocacional' %}" class="font-semibold text-brand-600 hover:underline">Ingresá o creá tu cuenta</a> para guardar tus resultados en tu perfil.</p>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

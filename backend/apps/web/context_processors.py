@@ -8,6 +8,8 @@ PESTANAS = {
     "ficha_carrera": "buscar",
     "ficha_instituto": "buscar",
     "test_vocacional": "test",
+    "test_resultado": "test",
+    "test_resultado_guardado": "test",
     "comunidad": "comunidad",
     "comunidad_publicar": "comunidad",
     "panel": "panel",

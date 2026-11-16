@@ -60,6 +60,7 @@ from apps.trazabilidad.services import (
     registrar_cambios,
 )
 from apps.vocacional import selectors as vocacional_selectors
+from apps.vocacional.ia.devolucion import Devolucion
 
 from .context_processors import es_equipo
 from .forms import (
@@ -292,52 +293,6 @@ def ficha_instituto(request, pk):
     )
     return render(
         request, "web/ficha_instituto.html", {"instituto": instituto}
-    )
-
-
-# Áreas de referencia del test (código RIASEC) cuando todavía no hay
-# áreas cargadas en el catálogo.
-AREAS_REFERENCIA = [
-    ("Tecnología e IT", "IC"), ("Salud", "SI"), ("Profesorados", "SA"),
-    ("Diseño y Multimedia", "AE"), ("Gestión y Negocios", "EC"),
-    ("Gastronomía y Turismo", "RA"),
-]
-
-
-def test_vocacional(request):
-    """RF07/RF08: test RIASEC con reglas fijas (el puntaje no usa IA)."""
-    version, preguntas = vocacional_selectors.preguntas_test()
-    areas = list(catalogo_selectors.areas_estudio())
-    carreras = catalogo_selectors.carreras_por_area([a.pk for a in areas])
-    datos_areas = [
-        {
-            "id": area.pk,
-            "nombre": area.nombre,
-            "riasec": area.codigo_riasec,
-            "url": f"{reverse('web:buscar')}?area={area.pk}",
-            "carreras": [
-                {
-                    "nombre": c.nombre,
-                    "instituto": c.instituto.nombre,
-                    "url": reverse("web:ficha_carrera", args=[c.pk]),
-                }
-                for c in carreras.get(area.pk, [])
-            ],
-        }
-        for area in areas
-    ] or [
-        {"id": None, "nombre": nombre, "riasec": codigo,
-         "url": reverse("web:buscar"), "carreras": []}
-        for nombre, codigo in AREAS_REFERENCIA
-    ]
-    return render(
-        request,
-        "web/test_vocacional.html",
-        {
-            "version_test": version,
-            "datos_test": {"preguntas": preguntas, "areas": datos_areas},
-            "total_preguntas": len(preguntas),
-        },
     )
 
 
@@ -941,9 +896,21 @@ def perfil(request):
     return render(
         request,
         "web/cuenta/perfil.html",
-        {"form": form},
+        {"form": form, "historial": _historial_test(request.user)},
         status=400 if form.errors else 200,
     )
+
+
+def _historial_test(usuario):
+    """Resultados del test con un resumen de áreas para el perfil."""
+    resultados = list(vocacional_selectors.historial(usuario)[:20])
+    for resultado in resultados:
+        devolucion = Devolucion.desde_json(resultado.devolucion_ia)
+        resultado.con_ia = bool(devolucion and devolucion.es_ia)
+        resultado.areas_texto = ", ".join(
+            a["nombre"] for a in (devolucion.areas if devolucion else [])
+        )
+    return resultados
 
 
 @login_required

@@ -1,7 +1,7 @@
 """Rutas del sitio web con plantillas de Django."""
 from django.urls import path
 
-from . import views
+from . import views, views_test
 
 app_name = "web"
 
@@ -14,7 +14,27 @@ urlpatterns = [
         views.ficha_instituto,
         name="ficha_instituto",
     ),
-    path("test-vocacional/", views.test_vocacional, name="test_vocacional"),
+    # Test vocacional RIASEC con devolución por IA (RF07, RF08, RF21)
+    path(
+        "test-vocacional/",
+        views_test.test_vocacional,
+        name="test_vocacional",
+    ),
+    path(
+        "test-vocacional/resultado/",
+        views_test.test_resultado,
+        name="test_resultado",
+    ),
+    path(
+        "test-vocacional/resultados/<int:pk>/",
+        views_test.test_resultado_guardado,
+        name="test_resultado_guardado",
+    ),
+    path(
+        "test-vocacional/resultados/<int:pk>/borrar/",
+        views_test.test_resultado_borrar,
+        name="test_resultado_borrar",
+    ),
     # Comunidad: consultas y reseñas (decisión 04)
     path("comunidad/", views.comunidad, name="comunidad"),
     path(
