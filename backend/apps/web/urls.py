@@ -52,6 +52,7 @@ urlpatterns = [
     ),
     path("salir/", views.salir, name="salir"),
     path("perfil/", views.perfil, name="perfil"),
+    path("perfil/foto/", views.foto_perfil, name="foto_perfil"),
     path(
         "cuenta/recuperar/",
         views.recuperar_contrasena,

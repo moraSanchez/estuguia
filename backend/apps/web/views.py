@@ -20,7 +20,7 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Prefetch, Q
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -45,6 +45,7 @@ from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
 from apps.comunidad.models import Relacion, alias
 from apps.cuentas import google, servicios
+from apps.cuentas.models import AvatarUsuario
 from apps.monitoreo import selectors as monitoreo_selectors
 from apps.vocacional import selectors as vocacional_selectors
 
@@ -726,9 +727,34 @@ class RestablecerContrasenaView(auth_views.PasswordResetConfirmView):
 # ---------------------------------------------------------------------
 @login_required
 def perfil(request):
-    form = PerfilForm(request.POST or None, instance=request.user)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "¡Listo! Guardamos tu perfil.")
-        return redirect("web:buscar")
-    return render(request, "web/cuenta/perfil.html", {"form": form})
+    form = PerfilForm(
+        request.POST or None, request.FILES or None, instance=request.user
+    )
+    if request.method == "POST":
+        if form.is_valid():
+            form.save()
+            messages.success(request, "¡Listo! Guardamos tu perfil.")
+            return redirect("web:perfil")
+        # Los cambios no se guardaron: se muestra lo que tiene la base.
+        request.user.refresh_from_db()
+    return render(
+        request,
+        "web/cuenta/perfil.html",
+        {"form": form},
+        status=400 if form.errors else 200,
+    )
+
+
+@login_required
+def foto_perfil(request):
+    """Foto de la usuaria de la sesión (no se exponen las de otras)."""
+    foto = AvatarUsuario.objects.filter(usuario=request.user).first()
+    if foto is None:
+        raise Http404("Sin foto de perfil.")
+    respuesta = HttpResponse(
+        bytes(foto.imagen), content_type=foto.tipo_contenido
+    )
+    # La URL cambia con cada foto (?v=N): se puede guardar en caché.
+    respuesta["Cache-Control"] = "private, max-age=31536000, immutable"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta

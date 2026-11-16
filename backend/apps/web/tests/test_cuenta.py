@@ -214,7 +214,7 @@ def test_editar_perfil(client, estudiante, localidad, area):
         },
     )
 
-    assert respuesta.url == reverse("web:buscar")
+    assert respuesta.url == reverse("web:perfil")
     estudiante.refresh_from_db()
     assert estudiante.nombre == "Luna Pérez"
     assert estudiante.localidad == localidad
@@ -224,7 +224,7 @@ def test_editar_perfil(client, estudiante, localidad, area):
 def test_perfil_con_nombre_vacio(client, estudiante):
     client.force_login(estudiante)
     respuesta = client.post(reverse("web:perfil"), {"nombre": "   "})
-    assert respuesta.status_code == 200
+    assert respuesta.status_code == 400
     assert "nombre" in respuesta.context["form"].errors
 
 

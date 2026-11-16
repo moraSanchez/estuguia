@@ -9,7 +9,7 @@ from django.contrib.auth import authenticate, password_validation
 from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo.models import AreaEstudio, Localidad
 from apps.comunidad.models import Publicacion, Relacion
-from apps.cuentas import servicios
+from apps.cuentas import avatar, servicios
 from apps.cuentas.models import Usuario
 
 # Clases del sistema visual (wireframe) para inputs y selects.
@@ -170,18 +170,46 @@ class RecuperarContrasenaForm(forms.Form):
 
 
 class PerfilForm(forms.ModelForm):
-    """RF03: nombre, zona y áreas de interés."""
+    """RF03: nombre, nombre visible, foto, zona y áreas de interés."""
+
+    foto = forms.FileField(
+        label="Foto de perfil",
+        required=False,
+        help_text="JPG, PNG, WebP o GIF, hasta 5 MB. Se recorta cuadrada.",
+        widget=forms.FileInput(
+            attrs={
+                "accept": "image/jpeg,image/png,image/webp,image/gif",
+                "class": "sr-only",
+                "data-input-foto": "",
+            }
+        ),
+    )
+    quitar_foto = forms.BooleanField(
+        label="Quitar la foto actual",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": CHECKBOX}),
+    )
 
     class Meta:
         model = Usuario
-        fields = ["nombre", "localidad", "areas_interes"]
+        fields = ["nombre", "nombre_visible", "localidad", "areas_interes"]
         labels = {
-            "nombre": "Tu nombre",
+            "nombre": "Nombre y apellido",
+            "nombre_visible": "Nombre visible",
             "localidad": "Zona donde vivís o querés estudiar",
             "areas_interes": "Áreas que te interesan",
         }
+        help_texts = {
+            "nombre_visible": (
+                "Cómo te saludamos en el sitio. Si lo dejás vacío, usamos tu "
+                "primer nombre."
+            ),
+        }
         widgets = {
             "nombre": forms.TextInput(attrs=_input("Nombre y apellido")),
+            "nombre_visible": forms.TextInput(
+                attrs=_input("Ej.: Luna", autocomplete="nickname")
+            ),
             "localidad": forms.Select(attrs={"class": INPUT}),
             "areas_interes": forms.CheckboxSelectMultiple,
         }
@@ -192,12 +220,32 @@ class PerfilForm(forms.ModelForm):
         self.fields["localidad"].empty_label = "Seleccioná una zona..."
         self.fields["areas_interes"].queryset = AreaEstudio.objects.all()
         self.fields["areas_interes"].required = False
+        self.foto_procesada = None
 
     def clean_nombre(self):
         nombre = self.cleaned_data["nombre"].strip()
         if not nombre:
             raise forms.ValidationError("El nombre no puede quedar vacío.")
         return nombre
+
+    def clean_nombre_visible(self):
+        return " ".join(self.cleaned_data.get("nombre_visible", "").split())
+
+    def clean_foto(self):
+        foto = self.cleaned_data.get("foto")
+        if foto:
+            # Se procesa acá para mostrar el error junto al campo.
+            self.foto_procesada = avatar.procesar_imagen(foto)
+        return foto
+
+    def save(self, commit=True):
+        usuario = super().save(commit=commit)
+        if commit:
+            if self.foto_procesada:
+                avatar.guardar_bytes(usuario, self.foto_procesada)
+            elif self.cleaned_data.get("quitar_foto"):
+                avatar.quitar_avatar(usuario)
+        return usuario
 
 
 class PublicacionForm(forms.Form):

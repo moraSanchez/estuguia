@@ -1,0 +1,6 @@
+{# Foto de perfil de la usuaria de la sesión o sus iniciales. Recibe "clase" (tamaño). #}
+{% if user.tiene_avatar %}
+  <img src="{% url 'web:foto_perfil' %}?v={{ user.avatar_version }}" alt="" width="256" height="256" class="{{ clase|default:'w-8 h-8' }} rounded-full object-cover ring-2 ring-white shadow-sm shrink-0" data-avatar>
+{% else %}
+  <span class="{{ clase|default:'w-8 h-8' }} rounded-full text-white font-display font-bold flex items-center justify-center ring-2 ring-white shadow-sm shrink-0 select-none" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);" aria-hidden="true" data-avatar>{{ user.iniciales|default:"?" }}</span>
+{% endif %}

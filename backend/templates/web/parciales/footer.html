@@ -1,19 +1,59 @@
-<footer class="bg-white border-t border-slate-100 py-10 pb-24 md:pb-10 mt-auto">
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-500">
-    <div class="flex items-center gap-2.5">
-      <div class="w-7 h-7 rounded-lg bg-brand-600 text-white font-display font-bold text-xs flex items-center justify-center">EG</div>
-      <span class="font-display font-bold text-slate-800">EstuGuia</span>
-      <span class="text-slate-300">•</span>
-      <span>CABA y GBA, Argentina</span>
+<footer class="mt-auto bg-white border-t border-slate-100" aria-labelledby="titulo-pie">
+  <h2 id="titulo-pie" class="sr-only">Pie de página</h2>
+  <!-- Línea de color de la marca -->
+  <div class="h-1" style="background: linear-gradient(90deg, #2563eb 0%, #4f46e5 50%, #60a5fa 100%);" aria-hidden="true"></div>
+
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-8">
+    <div class="grid gap-10 md:grid-cols-12">
+      <!-- Marca -->
+      <div class="md:col-span-5 space-y-4">
+        {% include "web/parciales/logo.html" %}
+        <p class="text-sm text-slate-500 leading-relaxed max-w-sm">Te ayudamos a elegir una carrera terciaria en CABA y GBA con información verificada en la fuente oficial de cada instituto.</p>
+        <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigoSoft-50 text-indigoSoft-600 text-xs font-semibold">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> CABA y GBA, Argentina
+        </span>
+      </div>
+
+      <!-- Explorar -->
+      <nav class="md:col-span-3" aria-label="Explorar">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Explorar</h3>
+        <ul class="space-y-2.5 text-sm">
+          <li><a href="{% url 'web:buscar' %}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition"><i data-lucide="search" class="w-4 h-4 text-slate-400"></i> Explorar carreras</a></li>
+          <li><a href="{% url 'web:test_vocacional' %}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition"><i data-lucide="compass" class="w-4 h-4 text-slate-400"></i> Test vocacional</a></li>
+          <li><a href="{% url 'web:comunidad' %}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition"><i data-lucide="messages-square" class="w-4 h-4 text-slate-400"></i> Comunidad</a></li>
+          {% if user.is_authenticated %}
+            <li><a href="{% url 'web:perfil' %}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition"><i data-lucide="user-round" class="w-4 h-4 text-slate-400"></i> Mi perfil</a></li>
+          {% else %}
+            <li><a href="{% url 'web:registrarse' %}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition"><i data-lucide="user-plus" class="w-4 h-4 text-slate-400"></i> Crear cuenta</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+
+      <!-- Legal y contacto -->
+      <nav class="md:col-span-4" aria-label="Legal y contacto">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Legal y contacto</h3>
+        <ul class="space-y-2.5 text-sm">
+          <li><a href="{% url 'web:terminos' %}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition"><i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i> Términos y Condiciones</a></li>
+          <li><a href="{% url 'web:privacidad' %}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition"><i data-lucide="shield-check" class="w-4 h-4 text-slate-400"></i> Política de privacidad</a></li>
+          {% if contacto_email %}
+            <li><a href="mailto:{{ contacto_email }}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition break-all"><i data-lucide="mail" class="w-4 h-4 text-slate-400 shrink-0"></i> {{ contacto_email }}</a></li>
+          {% endif %}
+        </ul>
+      </nav>
     </div>
-    <div class="text-center sm:text-right space-y-1">
-      <p>Protección de datos personales conforme a la <strong class="font-medium text-slate-700">Ley 25.326</strong> · Uso exclusivo +18 años.</p>
-      <p class="text-xs text-slate-400">
-        <a href="{% url 'web:terminos' %}" class="hover:text-slate-600">Términos y Condiciones</a> ·
-        <a href="{% url 'web:privacidad' %}" class="hover:text-slate-600">Privacidad</a> ·
-        <a href="mailto:{{ contacto_email }}" class="hover:text-slate-600">{{ contacto_email }}</a> ·
-        &copy; {% now "Y" %} EstuGuia
+
+    <!-- Aviso institucional -->
+    <div class="mt-10 p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-100 flex items-start gap-3">
+      <i data-lucide="info" class="w-4 h-4 text-indigoSoft-600 mt-0.5 shrink-0"></i>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        El equipo de EstuGuia carga y verifica la información a partir de fuentes públicas oficiales y de lo que informan los institutos; cada ficha muestra la fuente y la fecha de la última verificación. Los convenios no compran posiciones en los resultados. Antes de inscribirte, confirmá los datos con el instituto.
+        Protección de datos personales conforme a la <strong class="font-semibold text-slate-700">Ley 25.326</strong>. Uso exclusivo para mayores de 18 años.
       </p>
+    </div>
+
+    <div class="mt-6 pt-6 pb-16 md:pb-0 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+      <p>&copy; {% now "Y" %} EstuGuia. Hecho en Argentina.</p>
+      <p>Información verificada en fuentes oficiales.</p>
     </div>
   </div>
 </footer>
