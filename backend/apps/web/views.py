@@ -51,7 +51,7 @@ from apps.comunidad.models import (
     Respuesta,
     alias,
 )
-from apps.cuentas import google, servicios
+from apps.cuentas import derechos, google, servicios
 from apps.cuentas.models import AvatarUsuario
 from apps.estadisticas import selectors as estadisticas_selectors
 from apps.estadisticas import services as estadisticas_services
@@ -956,7 +956,12 @@ def perfil(request):
     return render(
         request,
         "web/cuenta/perfil.html",
-        {"form": form, "historial": _historial_test(request.user)},
+        {
+            "form": form,
+            "historial": _historial_test(request.user),
+            "puede_eliminarse": derechos.puede_eliminarse(request.user),
+            "frase_confirmacion": derechos.FRASE_CONFIRMACION,
+        },
         status=400 if form.errors else 200,
     )
 

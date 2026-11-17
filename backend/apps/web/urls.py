@@ -3,6 +3,7 @@ from django.urls import path
 
 from . import (
     views,
+    views_derechos,
     views_favoritos,
     views_institucional,
     views_monitoreo,
@@ -135,6 +136,17 @@ urlpatterns = [
     path("salir/", views.salir, name="salir"),
     path("perfil/", views.perfil, name="perfil"),
     path("perfil/foto/", views.foto_perfil, name="foto_perfil"),
+    # Ley 25.326: acceso y supresión de los datos (RF12, CU10).
+    path(
+        "perfil/mis-datos/",
+        views_derechos.descargar_mis_datos,
+        name="descargar_mis_datos",
+    ),
+    path(
+        "perfil/eliminar-cuenta/",
+        views_derechos.eliminar_cuenta,
+        name="eliminar_cuenta",
+    ),
     path(
         "mis-favoritos/", views_favoritos.mis_favoritos, name="mis_favoritos"
     ),
