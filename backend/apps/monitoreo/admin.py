@@ -8,7 +8,7 @@ from django.utils.html import format_html
 from apps.catalogo.admin import insignia
 
 from . import selectors, services
-from .models import AlertaCambio, MonitorFuente
+from .models import AlertaCambio, CorridaMonitoreo, MonitorFuente
 
 VARIANTE_PRIORIDAD = {
     AlertaCambio.Prioridad.ALTA: "alta",
@@ -19,11 +19,32 @@ VARIANTE_PRIORIDAD = {
 
 @admin.register(MonitorFuente)
 class MonitorFuenteAdmin(admin.ModelAdmin):
-    list_display = ("instituto", "url", "estado", "ultimo_chequeo")
+    list_display = (
+        "instituto", "url", "estado", "ultimo_chequeo",
+        "fallos_consecutivos",
+    )
     list_filter = ("estado",)
     search_fields = ("instituto__nombre", "url")
     autocomplete_fields = ("instituto",)
-    readonly_fields = ("hash_ultimo", "ultimo_chequeo")
+    readonly_fields = (
+        "hash_ultimo", "ultimo_chequeo", "ultimo_cambio",
+        "fallos_consecutivos", "ultimo_error", "texto_ultimo",
+    )
+
+
+@admin.register(CorridaMonitoreo)
+class CorridaMonitoreoAdmin(admin.ModelAdmin):
+    list_display = (
+        "iniciada_en", "origen", "lanzada_por", "fuentes_revisadas",
+        "cambios", "errores", "alertas_creadas",
+    )
+    list_filter = ("origen",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 class AlertaCambioForm(forms.ModelForm):

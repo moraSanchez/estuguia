@@ -615,6 +615,7 @@ def panel_carrera(request, pk):
             "faltan": carrera.campos_faltantes_para_publicar(),
             "volver": volver,
             "resumen_moderacion": comunidad_selectors.resumen_moderacion(),
+            "alertas": monitoreo_selectors.resumen_alertas(),
         },
         status=400 if datos is not None else 200,
     )
@@ -708,6 +709,7 @@ def panel_moderacion(request):
             ],
             "respuestas": respuestas,
             "resumen_moderacion": resumen,
+            "alertas": monitoreo_selectors.resumen_alertas(),
             "volver": request.get_full_path(),
         },
     )

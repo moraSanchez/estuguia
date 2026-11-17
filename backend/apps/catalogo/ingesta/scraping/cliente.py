@@ -77,7 +77,8 @@ def _origen(url):
 
 class ClienteEtico:
     def __init__(self, *, user_agent=None, demora=None, sesion=None,
-                 dormir=time.sleep, reloj=time.monotonic):
+                 dormir=time.sleep, reloj=time.monotonic, timeout=TIMEOUT):
+        self.timeout = timeout
         self.user_agent = user_agent or settings.MONITOREO_USER_AGENT
         self.demora = (
             demora if demora is not None
@@ -104,7 +105,7 @@ class ClienteEtico:
         url_robots = urljoin(origen, "/robots.txt")
         self._esperar_turno(origen)
         try:
-            respuesta = self.sesion.get(url_robots, timeout=TIMEOUT)
+            respuesta = self.sesion.get(url_robots, timeout=self.timeout)
         except requests.RequestException as error:
             # Sin robots.txt accesible por un error de red no se puede
             # saber qué permite el sitio: se asume que no permite.
@@ -158,7 +159,7 @@ class ClienteEtico:
         if renderizar:
             return self._obtener_con_navegador(url)
         try:
-            respuesta = self.sesion.get(url, timeout=TIMEOUT, stream=True)
+            respuesta = self.sesion.get(url, timeout=self.timeout, stream=True)
         except requests.RequestException as error:
             raise ErrorDeAcceso(f"{url}: {error}") from error
         with respuesta:
@@ -192,7 +193,7 @@ class ClienteEtico:
                 navegador = p.chromium.launch()
                 try:
                     pagina = navegador.new_page(user_agent=self.user_agent)
-                    pagina.goto(url, timeout=TIMEOUT * 1000,
+                    pagina.goto(url, timeout=self.timeout * 1000,
                                 wait_until="networkidle")
                     return Pagina(url=pagina.url, html=pagina.content())
                 finally:
