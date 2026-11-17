@@ -54,7 +54,7 @@ class AccesoTests:
         assert "chart.js@4.4.1" in html
         assert "calidad académica" not in html
         # La pestaña del panel aparece en la barra.
-        assert "Mi instituto" in html
+        assert "Panel instituto" in html
 
     def test_lector_no_ve_otro_instituto(self, client, lector, publicada,
                                          otro_instituto):

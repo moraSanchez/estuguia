@@ -65,7 +65,7 @@ from apps.trazabilidad.services import (
 from apps.vocacional import selectors as vocacional_selectors
 from apps.vocacional.ia.devolucion import Devolucion
 
-from .context_processors import es_equipo
+from .context_processors import es_equipo, es_lector_institucional
 from .forms import (
     INPUT_CONTRASENA,
     DeclaracionesGoogleForm,
@@ -149,9 +149,11 @@ def _grupos_de_filtros(request):
 
 def _inicio_de(usuario):
     """Adónde va cada cuenta al ingresar si no pidió otra página."""
-    return reverse("web:panel") if es_equipo(usuario) else reverse(
-        "web:buscar"
-    )
+    if es_equipo(usuario):
+        return reverse("web:panel")
+    if es_lector_institucional(usuario):
+        return reverse("web:panel_instituto")
+    return reverse("web:buscar")
 
 
 def _destino_seguro(request, por_defecto):
@@ -777,6 +779,12 @@ def privacidad(request):
 # Cuenta: ingresar, registrarse, Google, salir
 # ---------------------------------------------------------------------
 def _bienvenida_equipo(request, usuario):
+    if es_lector_institucional(usuario):
+        messages.success(
+            request,
+            f"Hola, {usuario.nombre or usuario.email}. Este es el panel de "
+            "estadísticas de tu instituto (solo lectura).",
+        )
     if es_equipo(usuario):
         messages.success(
             request,
