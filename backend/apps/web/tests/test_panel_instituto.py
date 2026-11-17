@@ -1,0 +1,170 @@
+"""Panel institucional de solo lectura y exportación CSV (RF25, CU22)."""
+import pytest
+
+from django.urls import reverse
+
+from apps.catalogo.models import Instituto
+from apps.cuentas.models import Usuario
+from apps.estadisticas.models import AccesoInstitucional, EventoUso
+
+pytestmark = pytest.mark.django_db
+URL = "web:panel_instituto"
+
+
+@pytest.fixture
+def lector(django_user_model, publicada):
+    usuario = django_user_model.objects.create_user(
+        email="difusion@instituto.example", password="clave-segura-123",
+        nombre="Difusión", rol=Usuario.Rol.LECTOR_INSTITUCIONAL,
+    )
+    AccesoInstitucional.objects.create(
+        usuario=usuario, instituto=publicada.instituto
+    )
+    return usuario
+
+
+@pytest.fixture
+def otro_instituto():
+    return Instituto.objects.create(
+        nombre="Otro Instituto", gestion=Instituto.Gestion.ESTATAL
+    )
+
+
+class AccesoTests:
+    def test_visitante_va_al_login(self, client):
+        respuesta = client.get(reverse(URL))
+        assert respuesta.status_code == 302
+        assert reverse("web:ingresar") in respuesta.url
+
+    def test_estudiante_no_entra(self, client, estudiante):
+        client.force_login(estudiante)
+        assert client.get(reverse(URL)).url == reverse("web:inicio")
+        assert client.get(
+            reverse("web:panel_instituto_exportar")
+        ).url == reverse("web:inicio")
+
+    def test_lector_ve_su_instituto(self, client, lector, publicada):
+        client.force_login(lector)
+        respuesta = client.get(reverse(URL))
+        assert respuesta.status_code == 200
+        assert respuesta.context["reporte"].instituto == publicada.instituto
+        assert not respuesta.context["vista_previa"]
+        html = respuesta.content.decode()
+        assert "solo lectura" in html
+        assert "chart.js@4.4.1" in html
+        assert "calidad académica" not in html
+        # La pestaña del panel aparece en la barra.
+        assert "Panel instituto" in html
+
+    def test_lector_no_ve_otro_instituto(self, client, lector, publicada,
+                                         otro_instituto):
+        client.force_login(lector)
+        assert client.get(
+            reverse("web:panel_instituto_equipo", args=[otro_instituto.pk])
+        ).status_code == 404
+        assert client.get(
+            reverse("web:panel_instituto_exportar_equipo",
+                    args=[otro_instituto.pk])
+        ).status_code == 404
+        assert client.get(
+            reverse("web:panel_instituto_equipo",
+                    args=[publicada.instituto.pk])
+        ).status_code == 200
+
+    def test_acceso_inactivo(self, client, lector):
+        AccesoInstitucional.objects.update(activo=False)
+        client.force_login(lector)
+        assert client.get(reverse(URL)).url == reverse("web:inicio")
+
+    def test_solo_lectura(self, client, lector):
+        client.force_login(lector)
+        assert client.post(reverse(URL)).status_code == 405
+        assert client.post(
+            reverse("web:panel_instituto_exportar")
+        ).status_code == 405
+
+    def test_lector_no_entra_al_panel_del_equipo(self, client, lector):
+        client.force_login(lector)
+        assert client.get(reverse("web:panel")).url == reverse("web:inicio")
+        assert client.get("/admin/").status_code == 302
+
+    def test_lector_no_suma_vistas(self, client, lector, publicada):
+        client.force_login(lector)
+        client.get(
+            reverse("web:ficha_carrera", args=[publicada.pk]),
+            HTTP_USER_AGENT="Mozilla/5.0 Firefox/131.0",
+        )
+        assert not EventoUso.objects.exists()
+
+
+class EquipoTests:
+    def test_elige_instituto(self, cliente_admin, publicada):
+        respuesta = cliente_admin.get(reverse(URL))
+        assert respuesta.status_code == 200
+        assert publicada.instituto in list(respuesta.context["institutos"])
+
+    def test_vista_previa(self, cliente_admin, publicada):
+        respuesta = cliente_admin.get(
+            reverse("web:panel_instituto_equipo",
+                    args=[publicada.instituto.pk]),
+            {"periodo": "90"},
+        )
+        assert respuesta.status_code == 200
+        assert respuesta.context["vista_previa"]
+        assert respuesta.context["reporte"].dias == 90
+        assert "Vista previa del equipo" in respuesta.content.decode()
+
+
+class ExportarTests:
+    def test_csv_del_lector(self, client, lector, publicada):
+        EventoUso.objects.create(
+            tipo=EventoUso.Tipo.VISTA_CARRERA, carrera=publicada,
+            instituto=publicada.instituto, visitante="v1",
+        )
+        client.force_login(lector)
+        respuesta = client.get(
+            reverse("web:panel_instituto_exportar"), {"periodo": "30"}
+        )
+        assert respuesta.status_code == 200
+        assert respuesta["Content-Type"].startswith("text/csv")
+        assert "attachment" in respuesta["Content-Disposition"]
+        assert ".csv" in respuesta["Content-Disposition"]
+        texto = respuesta.content.decode("utf-8-sig")
+        assert texto.startswith("Reporte ESTUGUIA;")
+        assert f"{publicada.nombre};1;0;0;" in texto
+        # Sin datos personales.
+        assert lector.email not in texto
+
+    def test_csv_del_equipo(self, cliente_admin, publicada):
+        respuesta = cliente_admin.get(reverse(
+            "web:panel_instituto_exportar_equipo",
+            args=[publicada.instituto.pk],
+        ))
+        assert respuesta.status_code == 200
+        assert publicada.instituto.nombre in respuesta.content.decode(
+            "utf-8-sig"
+        )
+
+
+def test_perfil_respeta_el_umbral(client, lector, publicada,
+                                  django_user_model, settings):
+    settings.ESTADISTICAS_UMBRAL_MINIMO = 2
+    client.force_login(lector)
+    html = client.get(reverse(URL)).content.decode()
+    assert "Por ahora hay menos" in html
+
+    for i in range(2):
+        usuario = django_user_model.objects.create_user(
+            email=f"i{i}@example.com", password="clave-segura-123",
+            nombre=f"I {i}", rango_etario="21-24",
+        )
+        EventoUso.objects.create(
+            tipo=EventoUso.Tipo.FAVORITO, carrera=publicada,
+            instituto=publicada.instituto, usuario=usuario,
+            visitante=f"u{i}",
+        )
+    respuesta = client.get(reverse(URL))
+    assert respuesta.context["reporte"].perfil["edad"] == [
+        ("21 a 24 años", 2)
+    ]
+    assert 'id="grafico-edad"' in respuesta.content.decode()

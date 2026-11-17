@@ -240,6 +240,20 @@
         </div>
       </div>
 
+      {% if mas_guardadas or en_tendencia %}
+      <!-- Popularidad (RF13) -->
+      <div class="mt-14 space-y-4 reveal-on-scroll" id="popularidad">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2"><i data-lucide="trending-up" class="w-3.5 h-3.5"></i> Lo que más interesa</span>
+          <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">Qué están mirando otros estudiantes</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {% include "web/parciales/lista_popularidad.html" with titulo="Más guardadas esta semana" icono="heart" variante="rosa" carreras=mas_guardadas %}
+          {% include "web/parciales/lista_popularidad.html" with titulo="En tendencia en "|add:zona_tendencia.nombre icono="flame" variante="ambar" carreras=en_tendencia %}
+        </div>
+      </div>
+      {% endif %}
+
       <!-- Banner de conversión -->
       <div class="mt-14 bg-white rounded-3xl p-6 sm:p-10 shadow-lg shadow-indigoSoft-600/5 border border-white flex flex-col md:flex-row items-center justify-between gap-6 reveal-on-scroll" style="--reveal-delay: 100ms;">
         <div class="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-5">

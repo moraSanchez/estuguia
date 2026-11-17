@@ -53,6 +53,9 @@ from apps.comunidad.models import (
 )
 from apps.cuentas import google, servicios
 from apps.cuentas.models import AvatarUsuario
+from apps.estadisticas import selectors as estadisticas_selectors
+from apps.estadisticas import services as estadisticas_services
+from apps.interacciones import services as interacciones_services
 from apps.monitoreo import selectors as monitoreo_selectors
 from apps.trazabilidad.services import (
     guardar_formset_auditado,
@@ -62,7 +65,7 @@ from apps.trazabilidad.services import (
 from apps.vocacional import selectors as vocacional_selectors
 from apps.vocacional.ia.devolucion import Devolucion
 
-from .context_processors import es_equipo
+from .context_processors import es_equipo, es_lector_institucional
 from .forms import (
     INPUT_CONTRASENA,
     DeclaracionesGoogleForm,
@@ -146,9 +149,11 @@ def _grupos_de_filtros(request):
 
 def _inicio_de(usuario):
     """Adónde va cada cuenta al ingresar si no pidió otra página."""
-    return reverse("web:panel") if es_equipo(usuario) else reverse(
-        "web:buscar"
-    )
+    if es_equipo(usuario):
+        return reverse("web:panel")
+    if es_lector_institucional(usuario):
+        return reverse("web:panel_instituto")
+    return reverse("web:buscar")
 
 
 def _destino_seguro(request, por_defecto):
@@ -185,8 +190,19 @@ def inicio(request):
             "destacadas": catalogo_selectors.carreras_destacadas(),
             "total_publicadas": catalogo_selectors.total_publicadas(),
             "burbujas": BURBUJAS,
+            **_popularidad_inicio(request),
         },
     )
+
+
+def _popularidad_inicio(request):
+    """RF13: secciones de popularidad del inicio (con umbral)."""
+    zona = estadisticas_selectors.zona_para(request)
+    return {
+        "mas_guardadas": estadisticas_selectors.mas_guardadas_semana(4),
+        "en_tendencia": estadisticas_selectors.en_tendencia(zona, 4),
+        "zona_tendencia": zona,
+    }
 
 
 def _agrupar_por_instituto(carreras):
@@ -220,6 +236,10 @@ def buscar(request):
         )
     )
     pagina = Paginator(carreras, 12).get_page(request.GET.get("page"))
+    zona = estadisticas_selectors.zona_para(
+        request, request.GET.getlist("provincia")
+    )
+    estadisticas_selectors.insignias(pagina.object_list, zona)
 
     # Querystring sin "page" para armar los links de paginación.
     sin_pagina = request.GET.copy()
@@ -243,6 +263,8 @@ def buscar(request):
                 request.GET.getlist(nombre) for nombre, _, _ in GRUPOS_FILTROS
             ) or "area" in datos,
             "querystring": sin_pagina.urlencode(),
+            "zona_tendencia": zona,
+            "en_tendencia": estadisticas_selectors.en_tendencia(zona, 5),
         },
     )
 
@@ -266,7 +288,28 @@ def ficha_carrera(request, pk):
         ),
         pk=pk,
     )
-    return render(request, "web/ficha_carrera.html", {"carrera": carrera})
+    estadisticas_services.registrar_vista(request, carrera=carrera)
+    estadisticas_selectors.insignias(
+        [carrera], estadisticas_selectors.zona_para(request)
+    )
+    return render(
+        request,
+        "web/ficha_carrera.html",
+        {
+            "carrera": carrera,
+            "interesados": estadisticas_selectors.interes_carrera(carrera),
+            "umbral": estadisticas_selectors.umbral_minimo(),
+            "es_favorita": interacciones_services.es_favorita(
+                request.user, carrera
+            ),
+            "acepta_leads": interacciones_services.acepta_leads(
+                carrera.instituto
+            ),
+            "lead_activo": interacciones_services.lead_activo(
+                request.user, carrera
+            ),
+        },
+    )
 
 
 def ficha_instituto(request, pk):
@@ -291,8 +334,18 @@ def ficha_instituto(request, pk):
         ),
         pk=pk,
     )
+    estadisticas_services.registrar_vista(request, instituto=instituto)
     return render(
-        request, "web/ficha_instituto.html", {"instituto": instituto}
+        request,
+        "web/ficha_instituto.html",
+        {
+            "instituto": instituto,
+            "interesados": estadisticas_selectors.interes_instituto(
+                instituto
+            ),
+            "umbral": estadisticas_selectors.umbral_minimo(),
+            "acepta_leads": interacciones_services.acepta_leads(instituto),
+        },
     )
 
 
@@ -515,7 +568,6 @@ def panel(request):
             "orden": orden,
             "opciones_orden": OPCIONES_ORDEN_PANEL,
             "resumen_moderacion": comunidad_selectors.resumen_moderacion(),
-            "hay_areas": catalogo_selectors.areas_estudio().exists(),
             "listas_para_publicar": (
                 resumen["borradores"] - resumen["incompletas"]
             ),
@@ -727,6 +779,12 @@ def privacidad(request):
 # Cuenta: ingresar, registrarse, Google, salir
 # ---------------------------------------------------------------------
 def _bienvenida_equipo(request, usuario):
+    if es_lector_institucional(usuario):
+        messages.success(
+            request,
+            f"Hola, {usuario.nombre or usuario.email}. Este es el panel de "
+            "estadísticas de tu instituto (solo lectura).",
+        )
     if es_equipo(usuario):
         messages.success(
             request,

@@ -1,9 +1,12 @@
 <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 barra-vidrio border-t border-white/70" aria-label="Pestañas">
-  <div class="grid {% if es_equipo %}grid-cols-5{% else %}grid-cols-4{% endif %} text-[11px] font-semibold">
+  <div class="grid {% if es_equipo or es_lector_institucional %}grid-cols-5{% else %}grid-cols-4{% endif %} text-[11px] font-semibold">
     <a href="{% url 'web:inicio' %}" class="nav-movil{% if pestana == 'inicio' %} activa{% endif %}"><i data-lucide="home" class="w-5 h-5"></i>Inicio</a>
     <a href="{% url 'web:buscar' %}" class="nav-movil{% if pestana == 'buscar' %} activa{% endif %}"><i data-lucide="search" class="w-5 h-5"></i>Buscar</a>
     <a href="{% url 'web:test_vocacional' %}" class="nav-movil{% if pestana == 'test' %} activa{% endif %}"><i data-lucide="compass" class="w-5 h-5"></i>Test</a>
     <a href="{% url 'web:comunidad' %}" class="nav-movil{% if pestana == 'comunidad' %} activa{% endif %}"><i data-lucide="messages-square" class="w-5 h-5"></i>Comunidad</a>
+    {% if es_lector_institucional %}
+      <a href="{% url 'web:panel_instituto' %}" class="nav-movil{% if pestana == 'panel' %} activa{% endif %}"><i data-lucide="bar-chart-3" class="w-5 h-5"></i>Instituto</a>
+    {% endif %}
     {% if es_equipo %}
       <a href="{% url 'web:panel' %}" class="nav-movil{% if pestana == 'panel' %} activa{% endif %}"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Admin</a>
     {% endif %}

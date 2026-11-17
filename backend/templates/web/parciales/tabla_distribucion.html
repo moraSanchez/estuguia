@@ -1,0 +1,9 @@
+{# Tabla de una distribución agregada del panel institucional. Recibe "filas" [(etiqueta, cantidad)] y "encabezado". #}
+<table class="mt-2 w-full text-left text-xs text-slate-600">
+  <thead class="text-slate-400"><tr><th class="py-1 pr-3 font-semibold">{{ encabezado }}</th><th class="py-1 font-semibold text-right">Personas</th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+    {% for etiqueta, cantidad in filas %}
+      <tr><td class="py-1 pr-3">{{ etiqueta }}</td><td class="py-1 text-right tabular-nums">{{ cantidad }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>

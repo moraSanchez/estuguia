@@ -1,0 +1,161 @@
+"""Registro de eventos de uso (RF13, Sección 3.3).
+
+Reglas:
+- Una vista por visitante y día (restricción única en la base): recargar
+  la ficha no infla los indicadores.
+- No se cuentan bots ni pedidos automáticos (User-Agent, prefetch), ni
+  las visitas del equipo o de los lectores institucionales.
+- El visitante se guarda como un HMAC: para quien tiene sesión, de su id;
+  para quien no, de IP + navegador + día. No se guarda la IP y la huella
+  anónima cambia cada día, así que no permite seguir a nadie.
+"""
+import hashlib
+import hmac
+import re
+
+from django.conf import settings
+from django.utils import timezone
+
+from .models import EventoUso
+
+Tipo = EventoUso.Tipo
+
+PATRON_BOT = re.compile(
+    r"bot\b|bot/|crawl|spider|slurp|curl|wget|python-requests|httpx|"
+    r"aiohttp|scrapy|headless|lighthouse|facebookexternalhit|preview|"
+    r"monitor|uptime|java/|go-http-client|okhttp|postman|insomnia",
+    re.IGNORECASE,
+)
+ROLES_SIN_CONTEO = ("administradora", "lector_institucional")
+
+
+def es_automatizado(request):
+    """Pedido de un bot, de una herramienta o de una precarga."""
+    agente = request.META.get("HTTP_USER_AGENT", "").strip()
+    if not agente or PATRON_BOT.search(agente):
+        return True
+    proposito = (
+        request.META.get("HTTP_SEC_PURPOSE", "")
+        or request.META.get("HTTP_PURPOSE", "")
+    ).lower()
+    return "prefetch" in proposito
+
+
+def _es_interno(usuario):
+    return bool(
+        usuario is not None
+        and usuario.is_authenticated
+        and (
+            usuario.is_staff
+            or usuario.is_superuser
+            or usuario.rol in ROLES_SIN_CONTEO
+        )
+    )
+
+
+def debe_contarse(request):
+    if request.method != "GET":  # HEAD, precargas de herramientas
+        return False
+    return not es_automatizado(request) and not _es_interno(
+        getattr(request, "user", None)
+    )
+
+
+def ip_cliente(request):
+    """IP del visitante. Detrás del proxy de Render se toma la que agregó
+    el proxy (``ESTADISTICAS_PROXIES_CONFIABLES``), no la que manda el
+    cliente."""
+    confiables = getattr(settings, "ESTADISTICAS_PROXIES_CONFIABLES", 0)
+    reenviadas = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if confiables and reenviadas:
+        partes = [p.strip() for p in reenviadas.split(",") if p.strip()]
+        if partes:
+            return partes[max(len(partes) - confiables, 0)]
+    return request.META.get("REMOTE_ADDR", "")
+
+
+def _hmac(texto):
+    return hmac.new(
+        settings.SECRET_KEY.encode("utf-8"),
+        texto.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def huella_usuario(usuario):
+    return _hmac(f"usuario:{usuario.pk}")
+
+
+def huella_visitante(request, dia):
+    usuario = getattr(request, "user", None)
+    if usuario is not None and usuario.is_authenticated:
+        return huella_usuario(usuario)
+    agente = request.META.get("HTTP_USER_AGENT", "")
+    return _hmac(f"anonimo:{dia.isoformat()}:{ip_cliente(request)}:{agente}")
+
+
+def _guardar_si_no_existe(evento):
+    """Inserta el evento salvo que ya exista el del mismo día.
+
+    Devuelve True si se guardó. La restricción única de la base cubre
+    la carrera entre dos pedidos simultáneos.
+    """
+    filtro = {
+        "tipo": evento.tipo, "visitante": evento.visitante,
+        "dia": evento.dia,
+    }
+    if evento.carrera_id is not None:
+        filtro["carrera_id"] = evento.carrera_id
+    elif evento.tipo == Tipo.VISTA_INSTITUTO:
+        filtro["instituto_id"] = evento.instituto_id
+    if EventoUso.objects.filter(**filtro).exists():
+        return False
+    EventoUso.objects.bulk_create([evento], ignore_conflicts=True)
+    return True
+
+
+def registrar_vista(request, *, carrera=None, instituto=None):
+    """Registra la vista de la ficha de una carrera o de un instituto.
+
+    Devuelve True si se contó (primera vista del día de ese visitante).
+    """
+    if carrera is None and instituto is None:
+        raise ValueError("Indicá la carrera o el instituto.")
+    if not debe_contarse(request):
+        return False
+    ahora = timezone.now()
+    dia = timezone.localdate(ahora)
+    usuario = request.user if request.user.is_authenticated else None
+    evento = EventoUso(
+        tipo=Tipo.VISTA_CARRERA if carrera else Tipo.VISTA_INSTITUTO,
+        carrera=carrera,
+        instituto_id=carrera.instituto_id if carrera else instituto.pk,
+        usuario=usuario,
+        fecha=ahora,
+        dia=dia,
+        visitante=huella_visitante(request, dia),
+    )
+    return _guardar_si_no_existe(evento)
+
+
+def registrar_interaccion(usuario, carrera, tipo):
+    """Favorito o solicitud de información de un usuario registrado."""
+    if tipo not in (Tipo.FAVORITO, Tipo.SOLICITUD_INFORMACION):
+        raise ValueError(f"Tipo de interacción no válido: {tipo}")
+    if _es_interno(usuario):
+        return False
+    ahora = timezone.now()
+    evento = EventoUso(
+        tipo=tipo,
+        carrera=carrera,
+        instituto_id=carrera.instituto_id,
+        usuario=usuario,
+        fecha=ahora,
+        dia=timezone.localdate(ahora),
+        visitante=huella_usuario(usuario),
+    )
+    if tipo == Tipo.FAVORITO:
+        # Guardar, quitar y volver a guardar en el día cuenta una vez.
+        return _guardar_si_no_existe(evento)
+    evento.save()
+    return True

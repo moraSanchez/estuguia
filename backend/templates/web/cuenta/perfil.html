@@ -64,6 +64,10 @@
           <p class="px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-sm text-slate-500 truncate">{{ user.email }}</p>
         </div>
         {% include "web/parciales/campo.html" with campo=form.localidad %}
+        <div>
+          {% include "web/parciales/campo.html" with campo=form.rango_etario %}
+          <p class="text-[11px] text-slate-400 mt-1">Solo se usa en estadísticas agregadas y anónimas (nunca se muestra tu edad ni se comparte con nadie).</p>
+        </div>
       </div>
     </section>
 
@@ -97,6 +101,17 @@
   </form>
 
   <!-- Historial del test vocacional (RF07) -->
+  <a href="{% url 'web:mis_favoritos' %}" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6 flex items-center justify-between gap-4 hover:shadow-xl transition-shadow">
+    <span class="flex items-center gap-3">
+      <span class="w-10 h-10 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center"><i data-lucide="heart" class="w-5 h-5"></i></span>
+      <span>
+        <span class="block font-display font-bold text-slate-900">Mis favoritos y solicitudes</span>
+        <span class="block text-xs text-slate-500">Carreras guardadas y pedidos de información, con tus permisos.</span>
+      </span>
+    </span>
+    <i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i>
+  </a>
+
   <section id="historial-test" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>

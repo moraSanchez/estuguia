@@ -10,7 +10,7 @@ from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo.models import AreaEstudio, Localidad
 from apps.comunidad.models import Publicacion, Relacion
 from apps.cuentas import avatar, servicios
-from apps.cuentas.models import Usuario
+from apps.cuentas.models import RangoEtario, Usuario
 
 # Clases del sistema visual (wireframe) para inputs y selects.
 INPUT = (
@@ -192,11 +192,15 @@ class PerfilForm(forms.ModelForm):
 
     class Meta:
         model = Usuario
-        fields = ["nombre", "nombre_visible", "localidad", "areas_interes"]
+        fields = [
+            "nombre", "nombre_visible", "localidad", "rango_etario",
+            "areas_interes",
+        ]
         labels = {
             "nombre": "Nombre y apellido",
             "nombre_visible": "Nombre visible",
             "localidad": "Zona donde vivís o querés estudiar",
+            "rango_etario": "Rango de edad (opcional)",
             "areas_interes": "Áreas que te interesan",
         }
         help_texts = {
@@ -211,6 +215,7 @@ class PerfilForm(forms.ModelForm):
                 attrs=_input("Ej.: Luna", autocomplete="nickname")
             ),
             "localidad": forms.Select(attrs={"class": INPUT}),
+            "rango_etario": forms.Select(attrs={"class": INPUT}),
             "areas_interes": forms.CheckboxSelectMultiple,
         }
 
@@ -220,6 +225,9 @@ class PerfilForm(forms.ModelForm):
         self.fields["localidad"].empty_label = "Seleccioná una zona..."
         self.fields["areas_interes"].queryset = AreaEstudio.objects.all()
         self.fields["areas_interes"].required = False
+        self.fields["rango_etario"].choices = [
+            ("", "Prefiero no decirlo")
+        ] + list(RangoEtario.choices)
         self.foto_procesada = None
 
     def clean_nombre(self):

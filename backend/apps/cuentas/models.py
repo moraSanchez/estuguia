@@ -50,6 +50,14 @@ class UsuarioManager(BaseUserManager):
         return self._crear(email, password, **campos)
 
 
+class RangoEtario(models.TextChoices):
+    DE_18_A_20 = "18-20", "18 a 20 años"
+    DE_21_A_24 = "21-24", "21 a 24 años"
+    DE_25_A_29 = "25-29", "25 a 29 años"
+    DE_30_A_39 = "30-39", "30 a 39 años"
+    DE_40_O_MAS = "40+", "40 años o más"
+
+
 class Usuario(AbstractBaseUser, PermissionsMixin):
     """Estudiante o administradora. El rol define los permisos (RNF03)."""
 
@@ -103,6 +111,16 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
         blank=True,
         related_name="usuarios",
         help_text="Zona del usuario, usada para recomendaciones y cercanía.",
+    )
+    # Decisión 05: rango etario opcional para el perfil agregado del panel
+    # institucional (RF25). Minimización de datos: no se pide la fecha de
+    # nacimiento y nunca se muestra por usuario.
+    rango_etario = models.CharField(
+        "rango de edad",
+        max_length=10,
+        choices=RangoEtario.choices,
+        blank=True,
+        db_default="",
     )
     fecha_alta = models.DateTimeField(default=timezone.now)
     # Extensión C1 (RF03): áreas de interés del perfil.

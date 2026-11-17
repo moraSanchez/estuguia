@@ -1,0 +1,40 @@
+{% extends "web/base.html" %}
+
+{% block titulo %}Paneles institucionales | EstuGuia{% endblock %}
+
+{% block contenido %}
+<main class="flex-1 bg-slate-50">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-28 md:pb-16 space-y-6">
+    <div>
+      <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Panel de administración
+      </span>
+      <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Paneles institucionales</h1>
+      <p class="mt-2 text-sm text-slate-600 max-w-xl">Elegí un instituto para ver su panel de estadísticas tal como lo ve su cuenta institucional, en modo solo lectura.</p>
+      <div class="mt-4">{% include "web/parciales/panel_pestanas.html" %}</div>
+    </div>
+
+    <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10">
+      <form method="get" class="p-4 sm:p-5 border-b border-slate-100" role="search">
+        <label for="buscar-instituto" class="sr-only">Buscar instituto</label>
+        <input id="buscar-instituto" name="q" type="search" value="{{ q }}" placeholder="Buscar instituto..." class="w-full sm:max-w-sm px-4 py-2 rounded-full border border-slate-200 text-sm focus:outline-none focus:border-brand-500">
+      </form>
+      <ul class="divide-y divide-slate-100">
+        {% for instituto in institutos %}
+          <li>
+            <a href="{% url 'web:panel_instituto_equipo' instituto.pk %}" class="p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+              <span class="min-w-0">
+                <span class="block font-semibold text-slate-900 truncate">{{ instituto.nombre }}</span>
+                <span class="block text-xs text-slate-500">{{ instituto.publicadas }} carrera{{ instituto.publicadas|pluralize }} publicada{{ instituto.publicadas|pluralize }}{% if instituto.convenios_vigentes %} · con convenio{% endif %}{% if instituto.lectores %} · {{ instituto.lectores }} cuenta{{ instituto.lectores|pluralize }} institucional{{ instituto.lectores|pluralize:"es" }}{% endif %}</span>
+              </span>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+            </a>
+          </li>
+        {% empty %}
+          <li class="px-5 py-12 text-center text-sm text-slate-500">No hay institutos con carreras publicadas{% if q %} que coincidan con «{{ q }}»{% endif %}.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</main>
+{% endblock %}

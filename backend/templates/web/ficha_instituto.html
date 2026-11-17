@@ -62,6 +62,7 @@
 
     <div class="space-y-6">
       {% include "web/parciales/contacto_instituto.html" %}
+      {% include "web/parciales/indicador_interes.html" with titulo="Interés en este instituto" texto="guardaron carreras de este instituto" %}
       <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50 space-y-2">
         <h3 class="text-xs font-black text-gray-400 uppercase tracking-wider">Verificación</h3>
         {% if instituto.cue %}<p class="text-[11px] text-gray-500">CUE: {{ instituto.cue }}</p>{% endif %}

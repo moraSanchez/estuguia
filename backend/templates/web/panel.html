@@ -58,16 +58,7 @@
       </a>
     </div>
 
-    {% if listas_para_publicar == 0 and resumen.borradores %}
-      <div class="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm" role="status">
-        <i data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
-        {% if not hay_areas %}
-        <p>Todavía no hay <strong>áreas de estudio</strong> cargadas, y sin área ninguna carrera se puede publicar. <a href="{% url 'admin:catalogo_areaestudio_add' %}" class="font-semibold underline">Cargá las áreas</a> y después completá cada carrera.</p>
-        {% else %}
-        <p>Ningún borrador está listo para publicar: a {% if resumen.incompletas == resumen.borradores %}todos{% else %}{{ resumen.incompletas }}{% endif %} les falta área, título o duración. Abrí <strong>«Completar datos»</strong> en cada carrera, cargá lo que falta y volvé acá para publicarla.</p>
-        {% endif %}
-      </div>
-    {% elif listas_para_publicar %}
+    {% if listas_para_publicar %}
       <p class="text-xs font-semibold text-slate-500"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>{{ listas_para_publicar }} borrador{{ listas_para_publicar|pluralize:"es" }} con datos completos, listo{{ listas_para_publicar|pluralize }} para publicar.</p>
     {% endif %}
 

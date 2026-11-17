@@ -298,3 +298,13 @@ MONITOREO_USER_AGENT = env(
 )
 # Fallos seguidos de una URL antes de marcarla "con error" y avisar.
 MONITOREO_UMBRAL_FALLOS = env.int("MONITOREO_UMBRAL_FALLOS", default=3)
+
+# ---------------------------------------------------------------------
+# Estadísticas y popularidad (RF13, RF25, Sección 3.3)
+# ---------------------------------------------------------------------
+# Personas distintas mínimas para mostrar un indicador o un dato agregado.
+ESTADISTICAS_UMBRAL_MINIMO = env.int("ESTADISTICAS_UMBRAL_MINIMO", default=10)
+# Proxies delante de Django que agregan X-Forwarded-For (Render: 1).
+ESTADISTICAS_PROXIES_CONFIABLES = env.int(
+    "ESTADISTICAS_PROXIES_CONFIABLES", default=0
+)

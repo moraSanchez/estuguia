@@ -15,6 +15,8 @@ PESTANAS = {
     "panel": "panel",
     "panel_moderacion": "panel",
     "panel_monitoreo": "panel",
+    "panel_instituto": "panel",
+    "panel_instituto_equipo": "panel",
     "panel_carrera": "panel",
 }
 
@@ -29,6 +31,14 @@ def es_equipo(usuario):
     )
 
 
+def es_lector_institucional(usuario):
+    return bool(
+        usuario is not None
+        and usuario.is_authenticated
+        and getattr(usuario, "rol", "") == "lector_institucional"
+    )
+
+
 def sitio(request):
     match = getattr(request, "resolver_match", None)
     seccion = match.url_name if match else ""
@@ -38,6 +48,10 @@ def sitio(request):
         "pestana": PESTANAS.get(seccion, ""),
         # Solo el equipo ve la pestaña del panel (staff o superusuario).
         "es_equipo": es_equipo(getattr(request, "user", None)),
+        # Lector institucional: ve la pestaña de su panel de solo lectura.
+        "es_lector_institucional": es_lector_institucional(
+            getattr(request, "user", None)
+        ),
         # Client ID web de Google Sign-In; sin él no se muestra el botón.
         "google_client_id": settings.GOOGLE_OAUTH_WEB_CLIENT_ID,
         "contacto_email": settings.CONTACTO_EMAIL,
