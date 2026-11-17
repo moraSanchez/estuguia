@@ -1,6 +1,6 @@
-{# Indicador de interés de una ficha (RF13). Recibe "interesados" (None si no supera el umbral), "umbral", "aviso_interes" y "texto" (ej.: "guardaron esta carrera"). #}
+{# Indicador de interés de una ficha (RF13). Recibe "interesados" (None si no supera el umbral), "umbral", "aviso_interes", "titulo" (ej.: "Interés en esta carrera") y "texto" (ej.: "guardaron esta carrera"). #}
 <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xl shadow-gray-100/50 space-y-2" id="interes">
-  <h3 class="text-xs font-black text-gray-400 uppercase tracking-wider">Interés en ESTUGUIA</h3>
+  <h3 class="text-xs font-black text-gray-400 uppercase tracking-wider">{{ titulo }}</h3>
   {% if interesados %}
     <p class="flex items-center gap-2 text-sm font-bold text-gray-800"><i data-lucide="heart" class="w-4 h-4 text-rose-500"></i> {{ interesados }} estudiante{{ interesados|pluralize }} {{ texto }}</p>
   {% else %}

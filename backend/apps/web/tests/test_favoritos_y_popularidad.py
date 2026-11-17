@@ -89,6 +89,8 @@ class IndicadorInteresTests:
         assert "estudiantes guardaron esta carrera" not in html
         assert "Todavía no hay suficientes datos" in html
         assert AVISO_INTERES in html
+        assert "Interés en esta carrera" in html
+        assert "Interés en ESTUGUIA" not in html
 
     def test_muestra_la_cifra_desde_el_umbral(
         self, client, publicada, usuarios, settings
@@ -111,6 +113,8 @@ class IndicadorInteresTests:
             reverse("web:ficha_instituto", args=[publicada.instituto.pk])
         ).content.decode()
         assert AVISO_INTERES in html
+        assert "Interés en este instituto" in html
+        assert "Interés en ESTUGUIA" not in html
 
 
 # ---------------------------------------------------------------------
