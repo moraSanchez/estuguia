@@ -63,7 +63,7 @@
           <a href="{% url 'web:buscar' %}?q={{ texto|urlencode }}" tabindex="-1"
              class="career-pill absolute px-5 py-3 rounded-full text-sm font-bold text-slate-800 flex items-center gap-2
                     {% cycle 'animate-float-slow top-28 -left-6' 'animate-float-reverse top-64 -left-16' 'animate-float-medium top-[22rem] -left-2' 'animate-float-slow top-24 -right-8' 'animate-float-reverse top-60 -right-16' 'animate-float-medium top-[21rem] -right-2' %}"
-             style="--tw-rotate: {% cycle '-5deg' '4deg' '-3deg' '5deg' '-4deg' '3deg' %};">
+             style="--tw-rotate: {% cycle '-5deg' '4deg' '-3deg' '5deg' '-4deg' '3deg' %}; top: {% cycle '6.5rem' '14.25rem' '22rem' '6.5rem' '13.75rem' '21rem' %};">
             <span class="{{ color }}">#</span>{{ etiqueta }}
           </a>
         {% endfor %}

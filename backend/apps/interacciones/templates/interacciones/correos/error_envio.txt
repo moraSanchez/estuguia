@@ -1,0 +1,11 @@
+{% autoescape off %}No se pudo enviar la solicitud de información #{{ lead.pk }}.
+
+Carrera: {{ lead.carrera.nombre }}
+Instituto: {{ lead.carrera.instituto.nombre }}
+Motivo: {{ motivo }}
+
+Quedó en estado «Error de envío». Se puede reintentar desde el admin
+(Solicitudes de información → acción «Reenviar») o con:
+
+    python manage.py reenviar_leads
+{% endautoescape %}

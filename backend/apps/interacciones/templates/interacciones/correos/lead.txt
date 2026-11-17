@@ -1,0 +1,21 @@
+{% autoescape off %}Hola:
+
+Una persona pidió información a {{ instituto.nombre }} desde ESTUGUIA y
+autorizó expresamente que les compartamos sus datos de contacto.
+
+Carrera: {{ carrera.nombre }}
+Nombre: {{ usuario.nombre }}
+Correo: {{ usuario.email }}
+Consentimiento otorgado el: {{ lead.consentimiento_en|date:"d/m/Y H:i" }}
+
+Pueden responder este correo para escribirle directamente.
+
+Estos datos se comparten solo para responder esta consulta, según el
+convenio con ESTUGUIA y la Ley 25.326 de Protección de Datos Personales.
+Si la persona revoca su consentimiento, les vamos a avisar para que dejen
+de usarlos.
+
+Referencia: solicitud #{{ lead.pk }}
+
+El equipo de ESTUGUIA
+{% endautoescape %}

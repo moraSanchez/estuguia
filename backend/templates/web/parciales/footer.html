@@ -4,9 +4,9 @@
   <div class="h-1" style="background: linear-gradient(90deg, #2563eb 0%, #4f46e5 50%, #60a5fa 100%);" aria-hidden="true"></div>
 
   <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-8">
-    <div class="grid gap-10 md:grid-cols-12">
+    <div class="pie-columnas">
       <!-- Marca -->
-      <div class="md:col-span-5 space-y-4">
+      <div class="space-y-4">
         {% include "web/parciales/logo.html" %}
         <p class="text-sm text-slate-500 leading-relaxed max-w-sm">Te ayudamos a elegir una carrera terciaria en CABA y GBA con información verificada en la fuente oficial de cada instituto.</p>
         <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigoSoft-50 text-indigoSoft-600 text-xs font-semibold">
@@ -15,7 +15,7 @@
       </div>
 
       <!-- Explorar -->
-      <nav class="md:col-span-3" aria-label="Explorar">
+      <nav aria-label="Explorar">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Explorar</h3>
         <ul class="space-y-2.5 text-sm">
           <li><a href="{% url 'web:buscar' %}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition"><i data-lucide="search" class="w-4 h-4 text-slate-400"></i> Explorar carreras</a></li>
@@ -30,7 +30,7 @@
       </nav>
 
       <!-- Legal y contacto -->
-      <nav class="md:col-span-4" aria-label="Legal y contacto">
+      <nav aria-label="Legal y contacto">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Legal y contacto</h3>
         <ul class="space-y-2.5 text-sm">
           <li><a href="{% url 'web:terminos' %}" class="inline-flex items-center gap-2 text-slate-600 hover:text-brand-600 transition"><i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i> Términos y Condiciones</a></li>

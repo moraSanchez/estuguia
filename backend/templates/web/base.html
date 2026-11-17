@@ -9,7 +9,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'dist/estuguia.css' %}">
+  <link rel="stylesheet" href="{% static 'dist/estuguia.css' %}?v=3">
+  <style>
+    /* Columnas del pie (marca 5, Explorar 3, Legal y contacto 4). Van acá
+       para no depender de que el CSS compilado tenga las clases de grilla. */
+    .pie-columnas { display: grid; gap: 2.5rem; }
+    @media (min-width: 768px) {
+      .pie-columnas { grid-template-columns: 5fr 3fr 4fr; }
+    }
+  </style>
   <script>document.documentElement.classList.remove("sin-js");</script>
   {% block head %}{% endblock %}
 </head>
