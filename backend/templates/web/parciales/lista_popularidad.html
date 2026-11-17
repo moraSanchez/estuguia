@@ -1,0 +1,23 @@
+{# Lista compacta de carreras populares (RF13). Recibe "titulo", "icono", "variante" (rosa|ambar), "carreras" y opcional "detalle" (atributo con la cantidad). #}
+<div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6">
+  <h3 class="font-display font-bold text-base text-slate-900 flex items-center gap-2">
+    <span class="w-8 h-8 rounded-xl {% if variante == 'rosa' %}bg-rose-50 text-rose-500{% else %}bg-amber-50 text-amber-600{% endif %} flex items-center justify-center"><i data-lucide="{{ icono }}" class="w-4 h-4"></i></span>
+    {{ titulo }}
+  </h3>
+  <ol class="mt-4 space-y-2">
+    {% for carrera in carreras %}
+      <li>
+        <a href="{% url 'web:ficha_carrera' carrera.pk %}" class="p-3 rounded-2xl bg-slate-50/70 border border-slate-100 hover:bg-white hover:border-indigoSoft-100 transition flex items-center gap-3 group">
+          <span class="w-6 text-center font-display font-extrabold text-sm text-slate-300">{{ forloop.counter }}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block font-semibold text-sm text-slate-900 group-hover:text-brand-600 transition-colors truncate">{{ carrera.nombre }}</span>
+            <span class="block text-xs text-slate-500 truncate">{{ carrera.instituto.nombre }}</span>
+          </span>
+          {% if carrera.guardadas_semana %}<span class="text-[11px] font-semibold text-rose-600 shrink-0">{{ carrera.guardadas_semana }} la guardaron</span>{% endif %}
+        </a>
+      </li>
+    {% empty %}
+      <li class="p-4 rounded-2xl bg-slate-50 text-xs text-slate-500">Todavía no hay suficiente actividad para mostrar este ranking.</li>
+    {% endfor %}
+  </ol>
+</div>

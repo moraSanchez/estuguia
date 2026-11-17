@@ -53,6 +53,9 @@ from apps.comunidad.models import (
 )
 from apps.cuentas import google, servicios
 from apps.cuentas.models import AvatarUsuario
+from apps.estadisticas import selectors as estadisticas_selectors
+from apps.estadisticas import services as estadisticas_services
+from apps.interacciones import services as interacciones_services
 from apps.monitoreo import selectors as monitoreo_selectors
 from apps.trazabilidad.services import (
     guardar_formset_auditado,
@@ -185,8 +188,20 @@ def inicio(request):
             "destacadas": catalogo_selectors.carreras_destacadas(),
             "total_publicadas": catalogo_selectors.total_publicadas(),
             "burbujas": BURBUJAS,
+            **_popularidad_inicio(request),
         },
     )
+
+
+def _popularidad_inicio(request):
+    """RF13: secciones de popularidad del inicio (con umbral)."""
+    zona = estadisticas_selectors.zona_para(request)
+    return {
+        "mas_guardadas": estadisticas_selectors.mas_guardadas_semana(4),
+        "en_tendencia": estadisticas_selectors.en_tendencia(zona, 4),
+        "zona_tendencia": zona,
+        "aviso_interes": estadisticas_selectors.AVISO_INTERES,
+    }
 
 
 def _agrupar_por_instituto(carreras):
@@ -220,6 +235,10 @@ def buscar(request):
         )
     )
     pagina = Paginator(carreras, 12).get_page(request.GET.get("page"))
+    zona = estadisticas_selectors.zona_para(
+        request, request.GET.getlist("provincia")
+    )
+    estadisticas_selectors.insignias(pagina.object_list, zona)
 
     # Querystring sin "page" para armar los links de paginación.
     sin_pagina = request.GET.copy()
@@ -243,6 +262,9 @@ def buscar(request):
                 request.GET.getlist(nombre) for nombre, _, _ in GRUPOS_FILTROS
             ) or "area" in datos,
             "querystring": sin_pagina.urlencode(),
+            "zona_tendencia": zona,
+            "en_tendencia": estadisticas_selectors.en_tendencia(zona, 5),
+            "aviso_interes": estadisticas_selectors.AVISO_INTERES,
         },
     )
 
@@ -266,7 +288,29 @@ def ficha_carrera(request, pk):
         ),
         pk=pk,
     )
-    return render(request, "web/ficha_carrera.html", {"carrera": carrera})
+    estadisticas_services.registrar_vista(request, carrera=carrera)
+    estadisticas_selectors.insignias(
+        [carrera], estadisticas_selectors.zona_para(request)
+    )
+    return render(
+        request,
+        "web/ficha_carrera.html",
+        {
+            "carrera": carrera,
+            "interesados": estadisticas_selectors.interes_carrera(carrera),
+            "umbral": estadisticas_selectors.umbral_minimo(),
+            "aviso_interes": estadisticas_selectors.AVISO_INTERES,
+            "es_favorita": interacciones_services.es_favorita(
+                request.user, carrera
+            ),
+            "acepta_leads": interacciones_services.acepta_leads(
+                carrera.instituto
+            ),
+            "lead_activo": interacciones_services.lead_activo(
+                request.user, carrera
+            ),
+        },
+    )
 
 
 def ficha_instituto(request, pk):
@@ -291,8 +335,19 @@ def ficha_instituto(request, pk):
         ),
         pk=pk,
     )
+    estadisticas_services.registrar_vista(request, instituto=instituto)
     return render(
-        request, "web/ficha_instituto.html", {"instituto": instituto}
+        request,
+        "web/ficha_instituto.html",
+        {
+            "instituto": instituto,
+            "interesados": estadisticas_selectors.interes_instituto(
+                instituto
+            ),
+            "umbral": estadisticas_selectors.umbral_minimo(),
+            "aviso_interes": estadisticas_selectors.AVISO_INTERES,
+            "acepta_leads": interacciones_services.acepta_leads(instituto),
+        },
     )
 
 

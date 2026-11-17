@@ -1,7 +1,7 @@
 """Rutas del sitio web con plantillas de Django."""
 from django.urls import path
 
-from . import views, views_monitoreo, views_test
+from . import views, views_favoritos, views_monitoreo, views_test
 
 app_name = "web"
 
@@ -9,6 +9,16 @@ urlpatterns = [
     path("", views.inicio, name="inicio"),
     path("buscar/", views.buscar, name="buscar"),
     path("carreras/<int:pk>/", views.ficha_carrera, name="ficha_carrera"),
+    path(
+        "carreras/<int:pk>/favorito/",
+        views_favoritos.alternar_favorito,
+        name="alternar_favorito",
+    ),
+    path(
+        "carreras/<int:pk>/solicitar-informacion/",
+        views_favoritos.solicitar_informacion,
+        name="solicitar_informacion",
+    ),
     path(
         "institutos/<int:pk>/",
         views.ficha_instituto,
@@ -98,6 +108,14 @@ urlpatterns = [
     path("salir/", views.salir, name="salir"),
     path("perfil/", views.perfil, name="perfil"),
     path("perfil/foto/", views.foto_perfil, name="foto_perfil"),
+    path(
+        "mis-favoritos/", views_favoritos.mis_favoritos, name="mis_favoritos"
+    ),
+    path(
+        "mis-favoritos/solicitudes/<int:pk>/revocar/",
+        views_favoritos.revocar_solicitud,
+        name="revocar_solicitud",
+    ),
     path(
         "cuenta/recuperar/",
         views.recuperar_contrasena,
