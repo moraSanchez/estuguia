@@ -217,6 +217,7 @@ def _agrupar_por_instituto(carreras):
 
 def buscar(request):
     """RF04: búsqueda y filtros, sin necesidad de registrarse."""
+    estadisticas_services.registrar_busqueda(request)  # CU03
     filtros = CarreraFiltroSerializer(data=request.GET)
     datos = dict(filtros.validated_data) if filtros.is_valid() else {}
     if datos.get("provincia"):

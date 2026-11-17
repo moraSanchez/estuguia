@@ -90,6 +90,11 @@ def huella_visitante(request, dia):
     usuario = getattr(request, "user", None)
     if usuario is not None and usuario.is_authenticated:
         return huella_usuario(usuario)
+    return huella_anonima(request, dia)
+
+
+def huella_anonima(request, dia):
+    """Huella del día sin vínculo con la cuenta (IP + navegador + día)."""
     agente = request.META.get("HTTP_USER_AGENT", "")
     return _hmac(f"anonimo:{dia.isoformat()}:{ip_cliente(request)}:{agente}")
 
@@ -158,4 +163,42 @@ def registrar_interaccion(usuario, carrera, tipo):
         # Guardar, quitar y volver a guardar en el día cuenta una vez.
         return _guardar_si_no_existe(evento)
     evento.save()
+    return True
+
+
+# Parámetros de /buscar/ que no son un criterio de búsqueda.
+PARAMETROS_SIN_CRITERIO = ("page", "orden")
+
+
+def es_busqueda(parametros):
+    """El pedido trae texto o algún filtro (no solo el listado)."""
+    return any(
+        valor.strip()
+        for nombre in parametros
+        if nombre not in PARAMETROS_SIN_CRITERIO
+        for valor in parametros.getlist(nombre)
+    )
+
+
+def registrar_busqueda(request):
+    """CU03 (postcondición): evento de búsqueda anónimo.
+
+    Se cuenta cada búsqueda con texto o filtros, en su primera página
+    (pasar de página o cambiar el orden no es una búsqueda nueva). No se
+    guarda el texto buscado ni el usuario: el evento es anónimo aunque
+    haya sesión. Devuelve True si se registró.
+    """
+    parametros = request.GET
+    if parametros.get("page", "1") not in ("", "1"):
+        return False
+    if not es_busqueda(parametros) or not debe_contarse(request):
+        return False
+    ahora = timezone.now()
+    dia = timezone.localdate(ahora)
+    EventoUso.objects.create(
+        tipo=Tipo.BUSQUEDA,
+        fecha=ahora,
+        dia=dia,
+        visitante=huella_anonima(request, dia),
+    )
     return True
