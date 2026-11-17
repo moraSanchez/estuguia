@@ -197,7 +197,8 @@ class SolicitudesTests:
 
         lead = Lead.objects.get()
         assert lead.usuario == estudiante
-        assert lead.estado == Lead.Estado.PENDIENTE
+        # Se envía al contacto del convenio en el momento (CU15).
+        assert lead.estado == Lead.Estado.ENVIADO
         assert EventoUso.objects.filter(
             tipo=Tipo.SOLICITUD_INFORMACION
         ).count() == 1
@@ -231,7 +232,7 @@ class SolicitudesTests:
         assert lead.revocado_en is not None
         # Después puede volver a pedir información.
         self._solicitar(client, publicada)
-        assert Lead.objects.filter(estado=Lead.Estado.PENDIENTE).count() == 1
+        assert Lead.objects.filter(estado=Lead.Estado.ENVIADO).count() == 1
 
 
 # ---------------------------------------------------------------------

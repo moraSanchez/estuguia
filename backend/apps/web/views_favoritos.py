@@ -64,17 +64,24 @@ def solicitar_informacion(request, pk):
         return _pedir_ingreso(request, carrera)
     destino = reverse("web:ficha_carrera", args=[carrera.pk])
     try:
-        _, creado = services.solicitar_informacion(
+        lead, creado = services.solicitar_informacion(
             request.user, carrera,
             consentimiento=request.POST.get("consentimiento") == "1",
         )
     except services.SolicitudNoPermitida as error:
         messages.error(request, str(error))
         return redirect(f"{destino}#pedir-informacion")
-    if creado:
+    if lead.estado == Lead.Estado.ERROR_ENVIO:
+        messages.warning(
+            request,
+            "Guardamos tu solicitud, pero no pudimos enviarla al instituto "
+            "en este momento. La vamos a reintentar y podés ver su estado "
+            "en «Mis favoritos».",
+        )
+    elif creado:
         messages.success(
             request,
-            f"Listo: le vamos a pasar tus datos a {carrera.instituto.nombre} "
+            f"Listo: le enviamos tus datos a {carrera.instituto.nombre} "
             "para que te contacte. Podés revocar el permiso desde «Mis "
             "favoritos».",
         )
@@ -112,7 +119,8 @@ def revocar_solicitud(request, pk):
         messages.success(
             request,
             "Revocaste el permiso: no vamos a compartir más tus datos con "
-            "el instituto por esta solicitud.",
+            "el instituto por esta solicitud y, si ya se los habíamos "
+            "enviado, le pedimos que deje de usarlos.",
         )
     else:
         messages.info(request, "Ese permiso ya estaba revocado.")

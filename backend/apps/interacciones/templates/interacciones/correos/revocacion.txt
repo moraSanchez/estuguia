@@ -1,0 +1,11 @@
+{% autoescape off %}Hola:
+
+La persona que pidió información sobre «{{ lead.carrera.nombre }}» desde
+ESTUGUIA (solicitud #{{ lead.pk }}, del {{ lead.consentimiento_en|date:"d/m/Y" }})
+revocó su consentimiento el {{ lead.revocado_en|date:"d/m/Y H:i" }}.
+
+Según el convenio y la Ley 25.326, les pedimos que dejen de usar sus datos
+de contacto y los eliminen de sus registros.
+
+El equipo de ESTUGUIA
+{% endautoescape %}
