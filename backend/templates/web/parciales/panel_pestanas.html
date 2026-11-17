@@ -11,4 +11,7 @@
     <i data-lucide="radar" class="w-4 h-4"></i> Monitoreo
     {% if alertas.abiertas %}<span class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold inline-flex items-center justify-center">{{ alertas.abiertas }}</span>{% endif %}
   </a>
+  <a href="{% url 'web:panel_instituto' %}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full transition {% if seccion == 'panel_instituto' or seccion == 'panel_instituto_equipo' %}bg-indigoSoft-50 text-indigoSoft-600{% else %}text-slate-500 hover:text-slate-900{% endif %}"{% if seccion == 'panel_instituto' or seccion == 'panel_instituto_equipo' %} aria-current="page"{% endif %}>
+    <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Institutos
+  </a>
 </nav>

@@ -7,6 +7,9 @@
       <a href="{% url 'web:buscar' %}" class="nav-pestana{% if pestana == 'buscar' %} activa" aria-current="page{% endif %}">Buscar carreras</a>
       <a href="{% url 'web:test_vocacional' %}" class="nav-pestana{% if pestana == 'test' %} activa" aria-current="page{% endif %}">Test vocacional</a>
       <a href="{% url 'web:comunidad' %}" class="nav-pestana{% if pestana == 'comunidad' %} activa" aria-current="page{% endif %}">Comunidad</a>
+      {% if es_lector_institucional %}
+        <a href="{% url 'web:panel_instituto' %}" class="nav-pestana{% if pestana == 'panel' %} activa" aria-current="page{% endif %}">Mi instituto</a>
+      {% endif %}
       {% if es_equipo %}
         <a href="{% url 'web:panel' %}" class="nav-pestana{% if pestana == 'panel' %} activa" aria-current="page{% endif %}">Panel admin</a>
       {% endif %}
