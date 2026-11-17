@@ -26,10 +26,6 @@ TIPOS_INTERES = (
     Tipo.VISTA_CARRERA, Tipo.FAVORITO, Tipo.SOLICITUD_INFORMACION,
 )
 NOMBRES_CABA = ("CABA", "Ciudad Autónoma de Buenos Aires")
-AVISO_INTERES = (
-    "Este indicador refleja el interés de los usuarios en la plataforma, "
-    "no la calidad académica."
-)
 
 
 def umbral_minimo():

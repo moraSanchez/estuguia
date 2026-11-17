@@ -55,8 +55,9 @@ para deduplicar visitantes sin sesión y para agrupar por instituto.
   de otros institutos y se muestra si hay al menos 3 institutos, para que
   no se pueda deducir el dato de un competidor.
 
-Toda la interfaz aclara: *"Este indicador refleja el interés de los
-usuarios en la plataforma, no la calidad académica."*
+La aclaración *"Este indicador refleja el interés de los usuarios en la
+plataforma, no la calidad académica"* se sacó de la interfaz a pedido del
+equipo (2026-11-16) y se mantiene solo en el reporte CSV.
 
 ## C. `USUARIO.rango_etario` opcional
 

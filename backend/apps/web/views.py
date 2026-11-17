@@ -200,7 +200,6 @@ def _popularidad_inicio(request):
         "mas_guardadas": estadisticas_selectors.mas_guardadas_semana(4),
         "en_tendencia": estadisticas_selectors.en_tendencia(zona, 4),
         "zona_tendencia": zona,
-        "aviso_interes": estadisticas_selectors.AVISO_INTERES,
     }
 
 
@@ -264,7 +263,6 @@ def buscar(request):
             "querystring": sin_pagina.urlencode(),
             "zona_tendencia": zona,
             "en_tendencia": estadisticas_selectors.en_tendencia(zona, 5),
-            "aviso_interes": estadisticas_selectors.AVISO_INTERES,
         },
     )
 
@@ -299,7 +297,6 @@ def ficha_carrera(request, pk):
             "carrera": carrera,
             "interesados": estadisticas_selectors.interes_carrera(carrera),
             "umbral": estadisticas_selectors.umbral_minimo(),
-            "aviso_interes": estadisticas_selectors.AVISO_INTERES,
             "es_favorita": interacciones_services.es_favorita(
                 request.user, carrera
             ),
@@ -345,7 +342,6 @@ def ficha_instituto(request, pk):
                 instituto
             ),
             "umbral": estadisticas_selectors.umbral_minimo(),
-            "aviso_interes": estadisticas_selectors.AVISO_INTERES,
             "acepta_leads": interacciones_services.acepta_leads(instituto),
         },
     )
@@ -570,7 +566,6 @@ def panel(request):
             "orden": orden,
             "opciones_orden": OPCIONES_ORDEN_PANEL,
             "resumen_moderacion": comunidad_selectors.resumen_moderacion(),
-            "hay_areas": catalogo_selectors.areas_estudio().exists(),
             "listas_para_publicar": (
                 resumen["borradores"] - resumen["incompletas"]
             ),

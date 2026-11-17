@@ -52,7 +52,7 @@ class AccesoTests:
         html = respuesta.content.decode()
         assert "solo lectura" in html
         assert "chart.js@4.4.1" in html
-        assert "no la calidad académica" in html
+        assert "calidad académica" not in html
         # La pestaña del panel aparece en la barra.
         assert "Mi instituto" in html
 

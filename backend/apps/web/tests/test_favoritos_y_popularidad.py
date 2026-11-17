@@ -8,7 +8,6 @@ from django.urls import reverse
 
 from apps.catalogo.models import Convenio
 from apps.estadisticas.models import EventoUso
-from apps.estadisticas.selectors import AVISO_INTERES
 from apps.interacciones.models import Favorito, Lead
 
 pytestmark = pytest.mark.django_db
@@ -88,7 +87,7 @@ class IndicadorInteresTests:
 
         assert "estudiantes guardaron esta carrera" not in html
         assert "Todavía no hay suficientes datos" in html
-        assert AVISO_INTERES in html
+        assert "calidad académica" not in html
         assert "Interés en esta carrera" in html
         assert "Interés en ESTUGUIA" not in html
 
@@ -104,7 +103,7 @@ class IndicadorInteresTests:
         assert respuesta.context["interesados"] == 3
         html = respuesta.content.decode()
         assert "3 estudiantes guardaron esta carrera" in html
-        assert AVISO_INTERES in html
+        assert "calidad académica" not in html
         # También es la más guardada de la semana.
         assert "Más guardada esta semana" in html
 
@@ -112,7 +111,7 @@ class IndicadorInteresTests:
         html = client.get(
             reverse("web:ficha_instituto", args=[publicada.instituto.pk])
         ).content.decode()
-        assert AVISO_INTERES in html
+        assert "calidad académica" not in html
         assert "Interés en este instituto" in html
         assert "Interés en ESTUGUIA" not in html
 
@@ -278,7 +277,7 @@ class BuscadorEInicioTests:
         html = respuesta.content.decode()
         assert 'id="popularidad"' in html
         assert "Más guardadas esta semana" in html
-        assert AVISO_INTERES in html
+        assert "calidad académica" not in html
 
 
 # ---------------------------------------------------------------------
