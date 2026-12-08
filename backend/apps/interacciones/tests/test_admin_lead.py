@@ -113,6 +113,13 @@ class DetalleLeadAdminTests:
 
         html = cliente_admin.get(url_detalle(lead)).content.decode()
 
+        # Datos personales ocultos; la línea de tiempo sigue completa.
+        assert lead.usuario.nombre not in html
+        assert lead.usuario.email not in html
+        assert "Datos ocultos" in html
+        assert "Consulta inicial enviada" in html
+        assert "Consentimiento revocado" in html
+
         assert "Consentimiento revocado" in html
         assert "eg-lead-hito--alerta" in html
         assert "Ley 25.326" in html
@@ -120,22 +127,53 @@ class DetalleLeadAdminTests:
         # Revocar vence el enlace en el mismo momento.
         assert "Vencido" in html
 
-    def test_conversacion_en_burbujas(self, cliente_admin, lead):
-        responder_a_los(lead, 30)
+    def test_historial_solo_con_metadatos(self, cliente_admin, lead):
+        mensaje = responder_a_los(lead, 30)
+        services.enviar_mensaje_estudiante(lead, lead.usuario, "¡Gracias!")
 
-        html = cliente_admin.get(url_detalle(lead)).content.decode()
+        respuesta = cliente_admin.get(url_detalle(lead))
+        html = respuesta.content.decode()
 
-        assert html.count("eg-lead-mensaje--estudiante") == 1
-        assert html.count("eg-lead-mensaje--instituto") == 1
-        assert CONSULTA in html
-        assert "Sí, quedan vacantes." in html
-        assert f"Estudiante · {lead.usuario.nombre}" in html
-        assert f"Instituto · {lead.carrera.instituto.nombre}" in html
-        # La consulta la leyó el instituto al responder; la respuesta no.
+        # Ningún texto de la conversación llega a la página ni al contexto.
+        assert CONSULTA not in html
+        assert "Sí, quedan vacantes." not in html
+        assert "¡Gracias!" not in html
+        assert "mensajes" not in respuesta.context["auditoria"]
+        assert "eg-lead-mensaje" not in html
+        # Sí, la línea de tiempo con acción, actor, largo y lectura.
+        assert "Historial de actividad" in html
+        assert "Solo metadatos" in html
+        for accion in (
+            "Solicitud de información con consentimiento",
+            "Consulta inicial enviada",
+            "Respuesta enviada por el instituto",
+            "Réplica enviada por el estudiante",
+        ):
+            assert accion in html
+        assert f"{len(CONSULTA)} caracteres" in html
+        assert f"{len(mensaje.cuerpo)} caracteres" in html
         assert "Leído el" in html
         assert "No leído" in html
-        # Ya no está la tabla inline editable.
+        # Solicitud, consulta inicial, vista, respuesta y réplica.
+        assert html.count("data-eg-evento") == 5
         assert "mensajes-TOTAL_FORMS" not in html
+
+    def test_eventos_en_orden_cronologico(self, cliente_admin, lead):
+        cliente_admin.get(
+            reverse("web:consulta_instituto", args=[lead.token_acceso])
+        )
+        services.responder_como_instituto(lead, "Hola")
+        services.cerrar_consulta(lead, lead.usuario)
+
+        eventos = cliente_admin.get(
+            url_detalle(lead)
+        ).context["auditoria"]["eventos"]
+
+        fechas = [e["fecha"] for e in eventos]
+        assert fechas == sorted(fechas)
+        acciones = [e["accion"] for e in eventos]
+        assert "Consulta vista por el instituto" in acciones
+        assert acciones[-1] == "Consulta cerrada"
 
     def test_migas_sin_boton_historial(self, cliente_admin, lead):
         html = cliente_admin.get(url_detalle(lead)).content.decode()
@@ -171,6 +209,22 @@ class EstilosYMarcoLeadAdminTests:
         html = cliente_admin.get(url_detalle(lead)).content.decode()
         assert 'class="submit-row"' not in html
         assert "closelink" not in html
+
+
+class ListadoLeadAdminTests:
+    def test_listado_oculta_al_estudiante_si_revoco(
+        self, cliente_admin, lead
+    ):
+        listado = reverse("admin:interacciones_lead_changelist")
+        assert lead.usuario.email in cliente_admin.get(
+            listado
+        ).content.decode()
+
+        services.revocar_consentimiento(lead)
+
+        html = cliente_admin.get(listado).content.decode()
+        assert lead.usuario.email not in html
+        assert "Datos ocultos (consentimiento revocado)" in html
 
 
 class SoloLecturaLeadAdminTests:

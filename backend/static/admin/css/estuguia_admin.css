@@ -1186,12 +1186,12 @@ a.eg-lead-chip:hover {
     line-height: 1.4;
 }
 
-/* Conversación */
-.eg-lead-chat {
+/* Historial de actividad: solo metadatos */
+.eg-lead-actividad {
     overflow: hidden;
 }
 
-.eg-lead-chat__cabecera {
+.eg-lead-actividad__cabecera {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1213,123 +1213,166 @@ a.eg-lead-chip:hover {
     text-transform: none;
 }
 
-.eg-lead-leyenda {
+.eg-lead-privacidad {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    color: var(--eg-slate-500);
+    gap: 0.35rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 9999px;
+    background: var(--eg-slate-100);
+    color: var(--eg-slate-600);
     font-size: 0.75rem;
     font-weight: 600;
 }
 
-.eg-lead-punto {
-    display: inline-block;
-    width: 0.625rem;
-    height: 0.625rem;
-    margin-left: 0.5rem;
-    border-radius: 9999px;
-}
-
-.eg-lead-punto--estudiante {
-    border: 1px solid var(--eg-slate-300);
-    background: #fff;
-}
-
-.eg-lead-punto--instituto {
-    background: var(--eg-degrade);
-}
-
-.eg-lead-chat__area {
+.eg-lead-eventos {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    padding: 1.5rem;
+    padding: 1.25rem 1.5rem 1.25rem 2.75rem;
     background: #f8fafc;
 }
 
-.eg-lead-mensaje {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    max-width: min(85%, 40rem);
+/* Línea vertical de la línea de tiempo */
+.eg-lead-eventos::before {
+    content: "";
+    position: absolute;
+    top: 1.75rem;
+    bottom: 1.75rem;
+    left: 1.6rem;
+    width: 2px;
+    background: var(--eg-slate-200);
 }
 
-.eg-lead-mensaje--estudiante {
-    align-self: flex-start;
-    align-items: flex-start;
+.eg-lead-evento {
+    position: relative;
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    align-items: start;
+    padding: 0.7rem 0;
+    border-bottom: 1px dashed var(--eg-slate-200);
 }
 
-.eg-lead-mensaje--instituto {
-    align-self: flex-end;
-    align-items: flex-end;
+.eg-lead-evento:last-child {
+    border-bottom: none;
 }
 
-.eg-lead-mensaje__remitente {
-    padding: 0 0.375rem;
+.eg-lead-evento__punto {
+    position: absolute;
+    top: 0.95rem;
+    left: -1.55rem;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 2px solid #fff;
+    border-radius: 9999px;
+    background: var(--eg-slate-400);
+    box-shadow: 0 0 0 1px var(--eg-slate-200);
+}
+
+.eg-lead-evento__punto--estudiante {
+    background: var(--eg-slate-500);
+}
+
+.eg-lead-evento__punto--instituto {
+    background: var(--eg-brand-600);
+}
+
+.eg-lead-evento--alerta .eg-lead-evento__punto {
+    background: #e11d48;
+}
+
+.eg-lead-evento__fecha {
     color: var(--eg-slate-500);
-    font-size: 0.6875rem;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.eg-lead-evento__fecha strong {
+    color: var(--eg-slate-800);
     font-weight: 700;
 }
 
-.eg-lead-mensaje__cuerpo {
-    padding: 0.7rem 1rem;
-    border-radius: 18px;
-    font-size: 0.875rem;
-    line-height: 1.55;
-    overflow-wrap: anywhere;
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+.eg-lead-evento__cuerpo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
 }
 
-.eg-lead-mensaje--estudiante .eg-lead-mensaje__cuerpo {
-    border: 1px solid var(--eg-slate-200);
-    border-bottom-left-radius: 6px;
-    background: #fff;
-    color: var(--eg-slate-800);
+.eg-lead-evento__accion {
+    color: var(--eg-slate-900);
+    font-weight: 700;
 }
 
-.eg-lead-mensaje--instituto .eg-lead-mensaje__cuerpo {
-    border-bottom-right-radius: 6px;
-    background: var(--eg-degrade);
-    color: #fff;
+.eg-lead-evento--alerta .eg-lead-evento__accion {
+    color: #be123c;
 }
 
-.eg-lead-mensaje__meta {
-    display: inline-flex;
+.eg-lead-evento__datos {
+    display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0 0.375rem;
-    color: var(--eg-slate-400);
-    font-size: 0.6875rem;
+    gap: 0.35rem;
 }
 
-.eg-lead-leido,
-.eg-lead-no-leido {
+.eg-lead-actor,
+.eg-lead-dato {
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
+    padding: 0.1rem 0.55rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
     font-weight: 600;
+    white-space: nowrap;
 }
 
-.eg-lead-leido {
-    color: var(--eg-brand-600);
+.eg-lead-actor--estudiante {
+    background: var(--eg-slate-100);
+    color: var(--eg-slate-700);
 }
 
-.eg-lead-leido svg,
-.eg-lead-no-leido svg {
-    width: 0.95rem;
-    height: 0.95rem;
+.eg-lead-actor--instituto {
+    background: var(--eg-brand-50);
+    color: var(--eg-brand-700);
 }
 
-.eg-lead-no-leido {
-    color: var(--eg-slate-400);
+.eg-lead-actor--sistema {
+    background: var(--eg-indigo-50);
+    color: var(--eg-indigo-600);
 }
 
-.eg-lead-vacio {
-    margin: 0;
-    padding: 1.5rem 0;
+.eg-lead-dato {
+    border: 1px solid var(--eg-slate-200);
+    background: #fff;
     color: var(--eg-slate-500);
-    text-align: center;
+}
+
+.eg-lead-evento--alerta .eg-lead-dato {
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+    white-space: normal;
+}
+
+/* Persona con consentimiento revocado: sin datos personales */
+.eg-lead-avatar--anonimo {
+    background: var(--eg-slate-200);
+    box-shadow: none;
+    color: var(--eg-slate-500);
+}
+
+.eg-lead-avatar--anonimo svg {
+    width: 1.4rem;
+    height: 1.4rem;
+}
+
+.eg-lead-anonimo-nota {
+    margin: 0.3rem 0 0;
+    padding: 0;
+    color: #be123c;
+    font-size: 0.8125rem;
+    font-weight: 500;
 }
 
 @media (max-width: 1023px) {
@@ -1361,13 +1404,25 @@ a.eg-lead-chip:hover {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .eg-lead-chat__cabecera,
-    .eg-lead-chat__area {
+    .eg-lead-actividad__cabecera {
         padding: 1rem;
     }
 
-    .eg-lead-mensaje {
-        max-width: 92%;
+    .eg-lead-eventos {
+        padding: 1rem 1rem 1rem 2.25rem;
+    }
+
+    .eg-lead-eventos::before {
+        left: 1.1rem;
+    }
+
+    .eg-lead-evento__punto {
+        left: -1.5rem;
+    }
+
+    /* En el celular, la fecha va arriba de la acción. */
+    .eg-lead-evento {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
