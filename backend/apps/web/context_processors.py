@@ -1,4 +1,6 @@
 """Datos disponibles en todas las plantillas del sitio."""
+from functools import partial
+
 from django.conf import settings
 
 # Pestaña de la barra de navegación que corresponde a cada vista.
@@ -17,6 +19,9 @@ PESTANAS = {
     "panel_monitoreo": "panel",
     "panel_instituto": "panel",
     "panel_instituto_equipo": "panel",
+    "panel_instituto_consultas": "panel",
+    "panel_instituto_consultas_equipo": "panel",
+    "panel_instituto_consulta": "panel",
     "panel_carrera": "panel",
 }
 
@@ -39,6 +44,26 @@ def es_lector_institucional(usuario):
     )
 
 
+def _consultas_sin_leer(usuario):
+    if usuario is None or not usuario.is_authenticated:
+        return 0
+    from apps.interacciones.services import consultas_sin_leer
+
+    return consultas_sin_leer(usuario)
+
+
+def _consultas_pendientes_instituto(usuario):
+    if not es_lector_institucional(usuario):
+        return 0
+    from apps.interacciones.services import (
+        consultas_pendientes_del_instituto,
+    )
+
+    from .views_institucional import instituto_del_lector
+
+    return consultas_pendientes_del_instituto(instituto_del_lector(usuario))
+
+
 def sitio(request):
     match = getattr(request, "resolver_match", None)
     seccion = match.url_name if match else ""
@@ -55,4 +80,13 @@ def sitio(request):
         # Client ID web de Google Sign-In; sin él no se muestra el botón.
         "google_client_id": settings.GOOGLE_OAUTH_WEB_CLIENT_ID,
         "contacto_email": settings.CONTACTO_EMAIL,
+        # Respuestas de institutos sin leer (punto en «Mis consultas»).
+        # Se calcula solo si la plantilla lo usa.
+        "consultas_sin_leer": partial(
+            _consultas_sin_leer, getattr(request, "user", None)
+        ),
+        # Instituto: consultas sin abrir o con mensajes sin leer.
+        "consultas_pendientes_instituto": partial(
+            _consultas_pendientes_instituto, getattr(request, "user", None)
+        ),
     }

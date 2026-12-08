@@ -17,6 +17,22 @@
 
     <div class="flex items-center gap-2">
       {% if user.is_authenticated %}
+        {% if es_lector_institucional %}
+        {# Instituto: su bandeja está en el panel, no en «Mis consultas». #}
+        {% with pendientes=consultas_pendientes_instituto %}
+        <a href="{% url 'web:panel_instituto_consultas' %}" class="relative w-10 h-10 rounded-full bg-white text-slate-600 hover:text-brand-600 shadow-sm border border-white/80 flex items-center justify-center transition{% if seccion == 'panel_instituto_consultas' or seccion == 'panel_instituto_consulta' %} ring-2 ring-brand-200 text-brand-600{% endif %}" title="Consultas de estudiantes{% if pendientes %} ({{ pendientes }} pendiente{{ pendientes|pluralize }}){% endif %}" aria-label="Consultas de estudiantes{% if pendientes %}: {{ pendientes }} pendiente{{ pendientes|pluralize }}{% endif %}">
+          <i data-lucide="inbox" class="w-4 h-4"></i>
+          {% if pendientes %}<span class="absolute -top-0.5 -right-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-[1.1rem] text-center ring-2 ring-white">{{ pendientes }}</span>{% endif %}
+        </a>
+        {% endwith %}
+        {% else %}
+        {% with sin_leer=consultas_sin_leer %}
+        <a href="{% url 'web:mis_consultas' %}" class="relative w-10 h-10 rounded-full bg-white text-slate-600 hover:text-brand-600 shadow-sm border border-white/80 flex items-center justify-center transition{% if seccion == 'mis_consultas' or seccion == 'mi_consulta' %} ring-2 ring-brand-200 text-brand-600{% endif %}" title="Mis consultas{% if sin_leer %} ({{ sin_leer }} sin leer){% endif %}" aria-label="Mis consultas{% if sin_leer %}: {{ sin_leer }} respuesta{{ sin_leer|pluralize }} sin leer{% endif %}">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          {% if sin_leer %}<span class="absolute -top-0.5 -right-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-[1.1rem] text-center ring-2 ring-white">{{ sin_leer }}</span>{% endif %}
+        </a>
+        {% endwith %}
+        {% endif %}
         <a href="{% url 'web:mis_favoritos' %}" class="w-10 h-10 rounded-full bg-white text-slate-600 hover:text-rose-500 shadow-sm border border-white/80 flex items-center justify-center transition{% if seccion == 'mis_favoritos' %} ring-2 ring-rose-200 text-rose-500{% endif %}" title="Mis favoritos" aria-label="Mis favoritos">
           <i data-lucide="heart" class="w-4 h-4"></i>
         </a>

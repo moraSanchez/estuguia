@@ -1,0 +1,118 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block titulo %}{% if lead_actual %}{{ lead_actual.carrera.nombre }} · {% endif %}Mis consultas | EstuGuia{% endblock %}
+
+{# En el celular, el hilo abierto ocupa toda la pantalla: sin pie ni pestañas. #}
+{% block pie %}{% if lead_actual %}<div class="hidden md:block">{{ block.super }}</div>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block menu_movil %}{% if not lead_actual %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block contenido %}
+<main class="flex-1 bg-slate-50">
+  <div class="max-w-6xl mx-auto md:px-6 md:pt-8 md:pb-16{% if not lead_actual %} px-4 pt-8 pb-28{% endif %}">
+
+    <header class="mb-6{% if lead_actual %} hidden md:block{% endif %}">
+      <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600 mb-2"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Bandeja</span>
+      <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Mis consultas</h1>
+      <p class="mt-2 text-sm text-slate-600 max-w-xl">Tus conversaciones con los institutos a los que pediste información. Solo vos y el instituto ven cada conversación.</p>
+    </header>
+
+    <div class="md:grid md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)] md:gap-6 md:items-start">
+
+      {# Listado de hilos #}
+      <aside class="{% if lead_actual %}hidden md:block {% endif %}bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 overflow-hidden md:sticky md:top-20" aria-labelledby="titulo-listado">
+        <h2 id="titulo-listado" class="px-4 sm:px-5 py-3.5 border-b border-slate-100 font-display font-bold text-sm text-slate-900 flex items-center justify-between">
+          Conversaciones <span class="text-xs font-semibold text-slate-400">{{ consultas|length }}</span>
+        </h2>
+        <ul class="divide-y divide-slate-100 md:max-h-[calc(100dvh-12rem)] md:overflow-y-auto">
+          {% for consulta in consultas %}
+            <li>
+              <a href="{% url 'web:mi_consulta' consulta.pk %}" class="flex items-start gap-3 px-4 sm:px-5 py-3.5 transition {% if lead_actual and consulta.pk == lead_actual.pk %}bg-brand-50/70 md:border-l-4 md:border-brand-500{% else %}hover:bg-slate-50{% endif %}"{% if lead_actual and consulta.pk == lead_actual.pk %} aria-current="page"{% endif %}>
+                <span class="w-10 h-10 shrink-0 rounded-2xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center font-display font-extrabold text-sm" aria-hidden="true">{{ consulta.carrera.instituto.nombre|slice:":1"|upper }}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-start justify-between gap-2">
+                    <span class="font-semibold text-sm text-slate-900 truncate{% if consulta.sin_leer %} font-bold{% endif %}">{{ consulta.carrera.instituto.nombre }}</span>
+                    <time class="shrink-0 text-[11px] text-slate-400" datetime="{{ consulta.ultima_actividad|date:'c' }}">{{ consulta.ultima_actividad|date:"j/n" }}</time>
+                  </span>
+                  <span class="block text-xs text-slate-500 truncate">{{ consulta.carrera.nombre }}</span>
+                  <span class="mt-1.5 flex items-center justify-between gap-2">
+                    {% include "web/parciales/estado_consulta.html" with lead=consulta %}
+                    {% if consulta.sin_leer %}
+                      <span class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-5 text-center" title="Respuestas sin leer">{{ consulta.sin_leer }}<span class="sr-only"> sin leer</span></span>
+                    {% endif %}
+                  </span>
+                </span>
+              </a>
+            </li>
+          {% empty %}
+            <li class="px-5 py-12 text-center text-sm text-slate-500">
+              <i data-lucide="message-circle" class="w-6 h-6 mx-auto mb-2 text-slate-300"></i>
+              Todavía no tenés consultas. Pedí información desde la ficha de una carrera de un instituto con convenio.
+              <div class="mt-4"><a href="{% url 'web:buscar' %}" class="inline-flex px-4 py-2 rounded-full btn-gradient-primary text-white text-xs font-semibold">Buscar carreras</a></div>
+            </li>
+          {% endfor %}
+        </ul>
+      </aside>
+
+      {% if lead_actual %}
+        {# Detalle de la conversación #}
+        <section class="flex flex-col bg-white md:rounded-3xl md:border md:border-white md:shadow-xl md:shadow-indigoSoft-600/10 h-[calc(100dvh-4rem)] md:h-[min(46rem,calc(100dvh-9rem))] overflow-hidden" aria-labelledby="titulo-hilo">
+          <div class="flex items-center gap-2 sm:gap-3 px-2 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100">
+            <a href="{% url 'web:mis_consultas' %}" class="md:hidden w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100" aria-label="Volver a mis consultas"><i data-lucide="arrow-left" class="w-5 h-5"></i></a>
+            <div class="min-w-0 flex-1">
+              <h2 id="titulo-hilo" class="font-display font-bold text-base text-slate-900 truncate">{{ lead_actual.carrera.instituto.nombre }}</h2>
+              <p class="text-xs text-slate-500 truncate">
+                {% if lead_actual.carrera.estado == 'publicada' %}<a href="{% url 'web:ficha_carrera' lead_actual.carrera.pk %}" class="hover:text-brand-600 hover:underline">{{ lead_actual.carrera.nombre }}</a>{% else %}{{ lead_actual.carrera.nombre }}{% endif %}
+              </p>
+            </div>
+            <div class="shrink-0 flex items-center gap-2">
+              {% include "web/parciales/estado_consulta.html" with lead=lead_actual %}
+              {% if hilo_abierto %}
+                <form method="post" action="{% url 'web:cerrar_consulta' lead_actual.pk %}" data-confirmar="¿Cerrar esta consulta? Ni vos ni el instituto van a poder escribir más mensajes.">
+                  {% csrf_token %}
+                  <button type="submit" class="w-9 h-9 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 inline-flex items-center justify-center gap-1 cursor-pointer" title="Cerrar consulta" aria-label="Cerrar consulta"><i data-lucide="check-check" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></i><span class="hidden sm:inline">Cerrar</span></button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto overscroll-contain bg-slate-50/70 px-3 sm:px-5 py-4 space-y-4" data-hilo>
+            <p class="mx-auto max-w-md text-center text-[11px] text-slate-500 bg-white/80 border border-slate-100 rounded-2xl px-3 py-2">
+              Pediste información el {{ lead_actual.consentimiento_en|date:"j/n/Y" }}. Compartimos tu nombre y correo con el instituto solo para esta consulta.
+            </p>
+            {% include "web/parciales/hilo_mensajes.html" with soy="estudiante" nombre_otro=lead_actual.carrera.instituto.nombre %}
+            {% if lead_actual.estado == 'enviado' %}
+              <p class="text-center text-[11px] text-slate-400">El instituto todavía no abrió tu consulta. Cuando responda, te avisamos por correo.</p>
+            {% elif lead_actual.estado == 'visto_por_instituto' %}
+              <p class="text-center text-[11px] text-slate-400">El instituto vio tu consulta{% if lead_actual.visto_en %} el {{ lead_actual.visto_en|date:"j/n/Y H:i" }}{% endif %}.</p>
+            {% endif %}
+          </div>
+
+          <div class="border-t border-slate-100 bg-white px-3 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {% if hilo_abierto %}
+              {% url 'web:mi_consulta' lead_actual.pk as accion %}
+              {% include "web/parciales/caja_mensaje.html" with accion=accion placeholder="Escribí tu mensaje al instituto…" %}
+            {% elif lead_actual.estado == 'revocado' %}
+              <p class="flex items-start gap-2 text-xs text-slate-600 bg-slate-50 rounded-2xl px-4 py-3"><i data-lucide="lock" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Revocaste el permiso{% if lead_actual.revocado_en %} el {{ lead_actual.revocado_en|date:"j/n/Y" }}{% endif %}. La conversación quedó bloqueada y el instituto ya no puede ver tus datos.</span></p>
+            {% elif lead_actual.estado == 'cerrado' %}
+              <p class="flex items-start gap-2 text-xs text-slate-600 bg-slate-50 rounded-2xl px-4 py-3"><i data-lucide="check-check" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Cerraste esta consulta{% if lead_actual.cerrado_en %} el {{ lead_actual.cerrado_en|date:"j/n/Y" }}{% endif %}. Si necesitás algo más, podés volver a pedir información desde la ficha de la carrera.</span></p>
+            {% else %}
+              <p class="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 rounded-2xl px-4 py-3"><i data-lucide="clock" class="w-4 h-4 shrink-0"></i><span>Todavía no pudimos entregar tu solicitud al instituto. La reintentamos y, cuando la reciba, vas a poder conversar acá.</span></p>
+            {% endif %}
+          </div>
+        </section>
+      {% else %}
+        <section class="hidden md:flex flex-col items-center justify-center text-center bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 h-[min(46rem,calc(100dvh-9rem))] px-8">
+          <span class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mb-4"><i data-lucide="messages-square" class="w-7 h-7"></i></span>
+          <p class="font-display font-bold text-slate-900">Elegí una conversación</p>
+          <p class="mt-1 text-sm text-slate-500 max-w-xs">Vas a ver los mensajes con el instituto y podés seguir la charla desde acá.</p>
+        </section>
+      {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/consultas.js' %}" defer></script>
+{% endblock %}

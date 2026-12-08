@@ -112,6 +112,21 @@
     <i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i>
   </a>
 
+  {% if not es_lector_institucional %}
+  {% with sin_leer=consultas_sin_leer %}
+  <a href="{% url 'web:mis_consultas' %}" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6 flex items-center justify-between gap-4 hover:shadow-xl transition-shadow">
+    <span class="flex items-center gap-3">
+      <span class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><i data-lucide="message-circle" class="w-5 h-5"></i></span>
+      <span>
+        <span class="block font-display font-bold text-slate-900">Mis consultas{% if sin_leer %} <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold align-middle">{{ sin_leer }} nueva{{ sin_leer|pluralize }}</span>{% endif %}</span>
+        <span class="block text-xs text-slate-500">Tus conversaciones con los institutos a los que pediste información.</span>
+      </span>
+    </span>
+    <i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i>
+  </a>
+  {% endwith %}
+  {% endif %}
+
   <section id="historial-test" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>

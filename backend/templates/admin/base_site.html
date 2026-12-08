@@ -5,6 +5,8 @@
   visual del wireframe 2026: Inter + Plus Jakarta Sans, marca azul con
   acento índigo, neutros slate, píldoras y tarjetas redondeadas).
   Los estilos están en static/admin/css/estuguia_admin.css.
+  Al cambiar ese archivo, subir el número de ?v= para que el
+  navegador no siga usando la copia en caché.
 {% endcomment %}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"ESTUGUIA" }}{% endblock %}
@@ -17,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'admin/css/estuguia_admin.css' %}">
+<link rel="stylesheet" href="{% static 'admin/css/estuguia_admin.css' %}?v=4">
 {% endblock %}
 
 {% block branding %}

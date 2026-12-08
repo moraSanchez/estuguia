@@ -55,14 +55,17 @@
             <div class="min-w-0">
               <p class="font-semibold text-slate-900">{{ lead.carrera.nombre }}</p>
               <p class="text-xs text-slate-500">{{ lead.carrera.instituto.nombre }}</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Pedida el {{ lead.consentimiento_en|date:"j/n/Y" }} · <span class="font-semibold {% if lead.estado == 'revocado' %}text-slate-500{% elif lead.estado == 'error_envio' %}text-rose-600{% else %}text-emerald-700{% endif %}">{{ lead.get_estado_display }}</span>{% if lead.revocado_en %} el {{ lead.revocado_en|date:"j/n/Y" }}{% endif %}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Pedida el {{ lead.consentimiento_en|date:"j/n/Y" }} · <span class="font-semibold {% if lead.estado == 'revocado' or lead.estado == 'cerrado' %}text-slate-500{% elif lead.estado == 'error_envio' %}text-rose-600{% else %}text-emerald-700{% endif %}">{{ lead.get_estado_display }}</span>{% if lead.revocado_en %} el {{ lead.revocado_en|date:"j/n/Y" }}{% endif %}</p>
             </div>
-            {% if lead.estado != 'revocado' %}
-              <form method="post" action="{% url 'web:revocar_solicitud' lead.pk %}" data-confirmar="¿Revocar el permiso para compartir tus datos con este instituto?" class="shrink-0">
-                {% csrf_token %}
-                <button type="submit" class="px-3.5 py-2 rounded-full bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer">Revocar permiso</button>
-              </form>
-            {% endif %}
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <a href="{% url 'web:mi_consulta' lead.pk %}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-indigoSoft-50 text-indigoSoft-600 text-xs font-semibold hover:bg-indigoSoft-100"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Ver conversación</a>
+              {% if lead.estado != 'revocado' %}
+                <form method="post" action="{% url 'web:revocar_solicitud' lead.pk %}" data-confirmar="¿Revocar el permiso para compartir tus datos con este instituto?">
+                  {% csrf_token %}
+                  <button type="submit" class="px-3.5 py-2 rounded-full bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer">Revocar permiso</button>
+                </form>
+              {% endif %}
+            </div>
           </li>
         {% empty %}
           <li class="px-5 py-10 text-center text-sm text-slate-500">No pediste información a ningún instituto.</li>

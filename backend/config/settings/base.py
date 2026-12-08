@@ -196,6 +196,10 @@ SIMPLE_JWT = {
 # recuperación de contraseña.
 SITIO_URL = env("SITIO_URL", default="http://localhost:8000").rstrip("/")
 
+# Días que dura el enlace con el que un instituto responde una consulta.
+# Se renueva cada vez que la persona escribe un mensaje nuevo.
+LEAD_TOKEN_VIGENCIA_DIAS = env.int("LEAD_TOKEN_VIGENCIA_DIAS", default=90)
+
 # Validez del enlace de recuperación de contraseña (segundos): 1 hora.
 PASSWORD_RESET_TIMEOUT = env.int("PASSWORD_RESET_TIMEOUT", default=3600)
 

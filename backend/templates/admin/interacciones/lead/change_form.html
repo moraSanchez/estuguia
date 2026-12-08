@@ -1,0 +1,184 @@
+{% extends "admin/change_form.html" %}
+{% load static admin_urls %}
+{% comment %}
+  Detalle de una solicitud de información (lead), solo lectura.
+  Tarjeta de resumen, 4 hitos de auditoría y la conversación tipo chat.
+  Datos: LeadAdmin.change_view («auditoria»).
+  Estilos: static/admin/css/estuguia_admin.css, sección «Detalle del lead».
+{% endcomment %}
+
+{# Conserva las hojas y scripts del admin y de base_site (estuguia_admin.css). #}
+{% block extrastyle %}{{ block.super }}{% endblock %}
+{% block extrahead %}
+{{ block.super }}
+<script src="{% static 'admin/js/lead_auditoria.js' %}?v=3" defer></script>
+{% endblock %}
+
+{# Pestaña del navegador sin el texto crudo del objeto (correo incluido). #}
+{% block title %}{% if auditoria %}Solicitud #{{ original.pk }} | {{ site_title|default:"ESTUGUIA" }}{% else %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block bodyclass %}{{ block.super }} eg-lead-pagina{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; Solicitud #{{ original.pk }}
+</div>
+{% endblock %}
+
+{# Título corto; el resumen va en la tarjeta. Sin el subtítulo crudo del objeto. #}
+{% block content_title %}{% if auditoria %}<h1 class="eg-lead-h1">Solicitud de información #{{ original.pk }}</h1>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block content_subtitle %}{% if not auditoria %}{{ block.super }}{% endif %}{% endblock %}
+
+{# Solo lectura: sin «Historial» ni la barra con «Cerrar». #}
+{% block object-tools %}{% if not auditoria %}{{ block.super }}{% endif %}{% endblock %}
+{% block submit_buttons_top %}{% endblock %}
+{% block submit_buttons_bottom %}{% endblock %}
+
+{% block field_sets %}
+{% if auditoria %}
+{% with lead=auditoria.lead %}
+<div class="eg-lead">
+
+  {# ── Tarjeta superior ─────────────────────────────────────────── #}
+  <section class="eg-lead-card eg-lead-header" aria-labelledby="eg-lead-nombre">
+    <div class="eg-lead-header__persona">
+      <span class="eg-lead-avatar" aria-hidden="true">{{ lead.usuario.nombre|slice:":1"|upper|default:"?" }}</span>
+      <div class="eg-lead-min0">
+        <span class="eg-lead-etiqueta">Estudiante</span>
+        <h2 id="eg-lead-nombre" class="eg-lead-nombre">{{ lead.usuario.nombre }}</h2>
+        <div class="eg-lead-correo">
+          <a href="mailto:{{ lead.usuario.email }}" data-eg-correo>{{ lead.usuario.email }}</a>
+          <button type="button" class="eg-lead-copiar" data-eg-copiar="{{ lead.usuario.email }}" aria-label="Copiar el correo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            <span>Copiar</span>
+          </button>
+        </div>
+        <div class="eg-lead-chips">
+          {% if auditoria.url_carrera %}<a class="eg-lead-chip" href="{{ auditoria.url_carrera }}">{% else %}<span class="eg-lead-chip">{% endif %}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+            <span class="eg-lead-chip__tipo">Carrera</span> {{ lead.carrera.nombre }}
+          {% if auditoria.url_carrera %}</a>{% else %}</span>{% endif %}
+          {% if auditoria.url_instituto %}<a class="eg-lead-chip" href="{{ auditoria.url_instituto }}">{% else %}<span class="eg-lead-chip">{% endif %}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-4 7 4v13"/><path d="M9 21v-6h6v6"/></svg>
+            <span class="eg-lead-chip__tipo">Instituto</span> {{ lead.carrera.instituto.nombre }}
+          {% if auditoria.url_instituto %}</a>{% else %}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="eg-lead-header__estado">
+      <span class="eg-lead-pill eg-lead-pill--{{ lead.estado }}" data-eg-estado="{{ lead.estado }}">{{ lead.get_estado_display }}</span>
+      <div class="eg-lead-metrica{% if not auditoria.primera_respuesta %} eg-lead-metrica--pendiente{% endif %}">
+        <span class="eg-lead-metrica__etiqueta">Primera respuesta</span>
+        <span class="eg-lead-metrica__valor" data-eg-primera-respuesta>{{ auditoria.primera_respuesta|default:"Sin responder" }}</span>
+        <span class="eg-lead-metrica__nota">{{ auditoria.mensajes|length }} mensaje{{ auditoria.mensajes|length|pluralize }} · {{ auditoria.cantidad_estudiante }} del estudiante, {{ auditoria.cantidad_instituto }} del instituto</span>
+      </div>
+    </div>
+  </section>
+
+  {# ── Hitos de auditoría ───────────────────────────────────────── #}
+  <section class="eg-lead-hitos" aria-label="Hitos de auditoría">
+    <div class="eg-lead-hito eg-lead-hito--ok">
+      <span class="eg-lead-hito__cabecera">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+        Consentimiento
+      </span>
+      <span class="eg-lead-hito__valor">{{ lead.consentimiento_en|date:"j/n/Y" }}</span>
+      <span class="eg-lead-hito__nota">{{ lead.consentimiento_en|date:"H:i" }} · autorizó compartir nombre y correo</span>
+    </div>
+
+    <div class="eg-lead-hito{% if lead.visto_en %} eg-lead-hito--ok{% else %} eg-lead-hito--pendiente{% endif %}">
+      <span class="eg-lead-hito__cabecera">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        Primera apertura
+      </span>
+      {% if lead.visto_en %}
+        <span class="eg-lead-hito__valor">{{ lead.visto_en|date:"j/n/Y" }}</span>
+        <span class="eg-lead-hito__nota">{{ lead.visto_en|date:"H:i" }} · el instituto abrió la consulta</span>
+      {% else %}
+        <span class="eg-lead-hito__valor">Todavía no</span>
+        <span class="eg-lead-hito__nota">El instituto no abrió la consulta</span>
+      {% endif %}
+    </div>
+
+    {% if lead.revocado_en %}
+      <div class="eg-lead-hito eg-lead-hito--alerta" role="note">
+        <span class="eg-lead-hito__cabecera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          Consentimiento revocado
+        </span>
+        <span class="eg-lead-hito__valor">{{ lead.revocado_en|date:"j/n/Y" }}</span>
+        <span class="eg-lead-hito__nota">{{ lead.revocado_en|date:"H:i" }} · Ley 25.326: el instituto debe dejar de usar y eliminar los datos</span>
+      </div>
+    {% elif lead.cerrado_en %}
+      <div class="eg-lead-hito eg-lead-hito--neutro">
+        <span class="eg-lead-hito__cabecera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+          Cierre
+        </span>
+        <span class="eg-lead-hito__valor">{{ lead.cerrado_en|date:"j/n/Y" }}</span>
+        <span class="eg-lead-hito__nota">{{ lead.cerrado_en|date:"H:i" }} · el estudiante cerró la consulta</span>
+      </div>
+    {% else %}
+      <div class="eg-lead-hito eg-lead-hito--neutro">
+        <span class="eg-lead-hito__cabecera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          Estado / cierre
+        </span>
+        <span class="eg-lead-hito__valor">{{ lead.get_estado_display }}</span>
+        <span class="eg-lead-hito__nota">Sin cierre ni revocación</span>
+      </div>
+    {% endif %}
+
+    <div class="eg-lead-hito{% if auditoria.token_vencido %} eg-lead-hito--pendiente{% else %} eg-lead-hito--neutro{% endif %}">
+      <span class="eg-lead-hito__cabecera">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+        Vencimiento del enlace
+      </span>
+      {% if lead.token_vence_en %}
+        <span class="eg-lead-hito__valor">{{ lead.token_vence_en|date:"j/n/Y" }}</span>
+        <span class="eg-lead-hito__nota">{% if auditoria.token_vencido %}Vencido: el enlace del correo ya no muestra datos{% else %}Vigente · vence en {{ lead.token_vence_en|timeuntil }}{% endif %}</span>
+      {% else %}
+        <span class="eg-lead-hito__valor">Sin vencimiento</span>
+        <span class="eg-lead-hito__nota">Lead anterior al hilo de mensajes</span>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ── Conversación ─────────────────────────────────────────────── #}
+  <section class="eg-lead-card eg-lead-chat" aria-labelledby="eg-lead-conversacion">
+    <div class="eg-lead-chat__cabecera">
+      <h2 id="eg-lead-conversacion" class="eg-lead-subtitulo">Conversación <span class="eg-lead-sutil">(solo lectura)</span></h2>
+      <span class="eg-lead-leyenda">
+        <span class="eg-lead-punto eg-lead-punto--estudiante"></span> Estudiante
+        <span class="eg-lead-punto eg-lead-punto--instituto"></span> Instituto
+      </span>
+    </div>
+    <div class="eg-lead-chat__area">
+      {% for mensaje in auditoria.mensajes %}
+        <div class="eg-lead-mensaje eg-lead-mensaje--{{ mensaje.remitente_tipo }}">
+          <span class="eg-lead-mensaje__remitente">{% if mensaje.remitente_tipo == 'instituto' %}Instituto · {{ lead.carrera.instituto.nombre }}{% else %}Estudiante · {{ lead.usuario.nombre }}{% endif %}</span>
+          <div class="eg-lead-mensaje__cuerpo">{{ mensaje.cuerpo|linebreaksbr }}</div>
+          <span class="eg-lead-mensaje__meta">
+            <time datetime="{{ mensaje.creado_en|date:'c' }}">{{ mensaje.creado_en|date:"j/n/Y H:i" }}</time>
+            {% if mensaje.leido_en %}
+              <span class="eg-lead-leido" title="Leído el {{ mensaje.leido_en|date:'j/n/Y H:i' }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 5 5L18 6"/><path d="m10 16 1 1L22 6"/></svg>Leído el {{ mensaje.leido_en|date:"j/n/Y H:i" }}</span>
+            {% else %}
+              <span class="eg-lead-no-leido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>No leído</span>
+            {% endif %}
+          </span>
+        </div>
+      {% empty %}
+        <p class="eg-lead-vacio">Sin mensajes: la solicitud se envió sin consulta escrita y nadie escribió todavía.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endwith %}
+{% else %}
+{{ block.super }}
+{% endif %}
+{% endblock %}
