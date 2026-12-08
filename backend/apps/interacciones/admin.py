@@ -28,8 +28,86 @@ def _url_admin(obj):
         return None
 
 
+ACTOR_ESTUDIANTE = "estudiante"
+ACTOR_INSTITUTO = "instituto"
+ACTOR_SISTEMA = "sistema"
+
+
+def _evento(fecha, actor, accion, detalles=(), tipo="neutro"):
+    return {
+        "fecha": fecha,
+        "actor": actor,
+        "accion": accion,
+        "detalles": list(detalles),
+        "tipo": tipo,
+    }
+
+
+def _lectura(mensaje):
+    if mensaje.leido_en:
+        leido = timezone.localtime(mensaje.leido_en)
+        return f"Leído el {leido:%d/%m/%Y %H:%M}"
+    return "No leído"
+
+
+def historial_actividad(lead, mensajes):
+    """Línea de tiempo del lead con metadatos, sin el texto de los mensajes.
+
+    Minimización de datos (Ley 25.326): el equipo audita que hubo
+    contacto, quién lo hizo, cuándo y si se leyó, pero no lee la
+    conversación privada entre la persona y el instituto.
+    """
+    eventos = [_evento(
+        lead.consentimiento_en, ACTOR_ESTUDIANTE,
+        "Solicitud de información con consentimiento",
+        ["Autorizó compartir nombre y correo"], "ok",
+    )]
+    respuestas_instituto = 0
+    for indice, mensaje in enumerate(mensajes):
+        largo = f"{len(mensaje.cuerpo)} caracteres"
+        if mensaje.remitente_tipo == MensajeLead.Remitente.ESTUDIANTE:
+            accion = (
+                "Consulta inicial enviada" if indice == 0
+                else "Réplica enviada por el estudiante"
+            )
+            actor = ACTOR_ESTUDIANTE
+        else:
+            respuestas_instituto += 1
+            accion = (
+                "Respuesta enviada por el instituto"
+                if respuestas_instituto == 1
+                else "Nueva respuesta del instituto"
+            )
+            actor = ACTOR_INSTITUTO
+        eventos.append(_evento(
+            mensaje.creado_en, actor, accion, [largo, _lectura(mensaje)],
+            "mensaje",
+        ))
+    if lead.visto_en:
+        eventos.append(_evento(
+            lead.visto_en, ACTOR_INSTITUTO,
+            "Consulta vista por el instituto", ["Primera apertura"], "ok",
+        ))
+    if lead.cerrado_en:
+        eventos.append(_evento(
+            lead.cerrado_en, ACTOR_ESTUDIANTE, "Consulta cerrada",
+            ["No admite mensajes nuevos"], "neutro",
+        ))
+    if lead.revocado_en:
+        eventos.append(_evento(
+            lead.revocado_en, ACTOR_ESTUDIANTE, "Consentimiento revocado",
+            ["Ley 25.326: datos personales ocultos y conversación bloqueada"],
+            "alerta",
+        ))
+    # Mismo instante: el orden en que se agregaron (estable).
+    return sorted(eventos, key=lambda e: e["fecha"])
+
+
 def resumen_auditoria(lead):
-    """Datos del detalle de un lead para la plantilla del admin."""
+    """Datos del detalle de un lead para la plantilla del admin.
+
+    No incluye el texto de los mensajes: solo metadatos.
+    """
     mensajes = list(lead.mensajes.order_by("creado_en", "pk"))
     primera = next(
         (
@@ -39,9 +117,11 @@ def resumen_auditoria(lead):
         None,
     )
     ahora = timezone.now()
+    revocado = lead.revocado_en is not None
     return {
         "lead": lead,
-        "mensajes": mensajes,
+        "eventos": historial_actividad(lead, mensajes),
+        "cantidad_mensajes": len(mensajes),
         "cantidad_estudiante": sum(
             m.remitente_tipo == MensajeLead.Remitente.ESTUDIANTE
             for m in mensajes
@@ -58,7 +138,9 @@ def resumen_auditoria(lead):
         "token_vencido": (
             lead.token_vence_en is not None and lead.token_vence_en <= ahora
         ),
-        "url_usuario": _url_admin(lead.usuario),
+        # Revocado: no se muestran nombre ni correo de la persona.
+        "anonimo": revocado,
+        "url_usuario": None if revocado else _url_admin(lead.usuario),
         "url_carrera": _url_admin(lead.carrera),
         "url_instituto": _url_admin(lead.carrera.instituto),
     }
@@ -86,7 +168,7 @@ class LeadAdmin(admin.ModelAdmin):
     """
 
     list_display = (
-        "id", "usuario", "instituto", "carrera", "estado",
+        "id", "estudiante", "instituto", "carrera", "estado",
         "cantidad_mensajes", "ultima_actividad", "primera_respuesta",
     )
     list_filter = ("estado",)
@@ -98,7 +180,8 @@ class LeadAdmin(admin.ModelAdmin):
         "usuario", "carrera", "consentimiento_en", "revocado_en", "estado",
         "visto_en", "cerrado_en", "token_vence_en",
     )
-    # El hilo se muestra como conversación en la plantilla propia.
+    # Detalle propio: resumen, hitos e historial de actividad (sin el
+    # texto de los mensajes).
     change_form_template = "admin/interacciones/lead/change_form.html"
     actions = ["reenviar"]
 
@@ -131,6 +214,12 @@ class LeadAdmin(admin.ModelAdmin):
                 ),
             ),
         )
+
+    @admin.display(description="estudiante", ordering="usuario__email")
+    def estudiante(self, lead):
+        if lead.revocado_en:
+            return "Datos ocultos (consentimiento revocado)"
+        return lead.usuario
 
     @admin.display(description="instituto")
     def instituto(self, lead):

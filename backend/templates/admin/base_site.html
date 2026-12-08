@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% load static %}
+{% load i18n static %}
 {% comment %}
   Panel de administración con la identidad visual de ESTUGUIA (sistema
   visual del wireframe 2026: Inter + Plus Jakarta Sans, marca azul con
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'admin/css/estuguia_admin.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'admin/css/estuguia_admin.css' %}?v=7">
 {% endblock %}
 
 {% block branding %}
@@ -30,6 +30,23 @@
   </a>
   <span class="eg-etiqueta">Panel de administración</span>
 </div>
+{% endblock %}
+
+{% comment %}
+  Barra de usuario con clases propias (mismos textos y enlaces que la de
+  Django) para que en el celular se acomode en dos líneas sin desbordar.
+  Sin el selector de tema: el panel es solo claro.
+{% endcomment %}
+{% block welcome-msg %}<span class="eg-saludo">{% translate 'Welcome,' %} <strong>{% firstof user.get_short_name user.get_username %}</strong></span>{% endblock %}
+{% block userlinks %}
+<span class="eg-enlaces-usuario">
+  {% if site_url %}<a href="{{ site_url }}">{% translate 'View site' %}</a><span class="eg-sep" aria-hidden="true">/</span>{% endif %}
+  {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">{% translate 'Change password' %}</a><span class="eg-sep" aria-hidden="true">/</span>{% endif %}
+  <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+    {% csrf_token %}
+    <button type="submit">{% translate 'Log out' %}</button>
+  </form>
+</span>
 {% endblock %}
 
 {% block nav-global %}{% endblock %}

@@ -2,7 +2,10 @@
 {% load static admin_urls %}
 {% comment %}
   Detalle de una solicitud de información (lead), solo lectura.
-  Tarjeta de resumen, 4 hitos de auditoría y la conversación tipo chat.
+  Tarjeta de resumen, 4 hitos de auditoría e historial de actividad.
+  Minimización de datos (Ley 25.326): el texto de los mensajes no llega
+  a esta plantilla; si se revocó el consentimiento, tampoco el nombre ni
+  el correo de la persona.
   Datos: LeadAdmin.change_view («auditoria»).
   Estilos: static/admin/css/estuguia_admin.css, sección «Detalle del lead».
 {% endcomment %}
@@ -45,17 +48,28 @@
   {# ── Tarjeta superior ─────────────────────────────────────────── #}
   <section class="eg-lead-card eg-lead-header" aria-labelledby="eg-lead-nombre">
     <div class="eg-lead-header__persona">
-      <span class="eg-lead-avatar" aria-hidden="true">{{ lead.usuario.nombre|slice:":1"|upper|default:"?" }}</span>
+      {% if auditoria.anonimo %}
+        <span class="eg-lead-avatar eg-lead-avatar--anonimo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        </span>
+      {% else %}
+        <span class="eg-lead-avatar" aria-hidden="true">{{ lead.usuario.nombre|slice:":1"|upper|default:"?" }}</span>
+      {% endif %}
       <div class="eg-lead-min0">
         <span class="eg-lead-etiqueta">Estudiante</span>
-        <h2 id="eg-lead-nombre" class="eg-lead-nombre">{{ lead.usuario.nombre }}</h2>
-        <div class="eg-lead-correo">
-          <a href="mailto:{{ lead.usuario.email }}" data-eg-correo>{{ lead.usuario.email }}</a>
-          <button type="button" class="eg-lead-copiar" data-eg-copiar="{{ lead.usuario.email }}" aria-label="Copiar el correo">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-            <span>Copiar</span>
-          </button>
-        </div>
+        {% if auditoria.anonimo %}
+          <h2 id="eg-lead-nombre" class="eg-lead-nombre">Datos ocultos</h2>
+          <p class="eg-lead-anonimo-nota">La persona revocó su consentimiento (Ley 25.326): no se muestran su nombre ni su correo.</p>
+        {% else %}
+          <h2 id="eg-lead-nombre" class="eg-lead-nombre">{{ lead.usuario.nombre }}</h2>
+          <div class="eg-lead-correo">
+            <a href="mailto:{{ lead.usuario.email }}" data-eg-correo>{{ lead.usuario.email }}</a>
+            <button type="button" class="eg-lead-copiar" data-eg-copiar="{{ lead.usuario.email }}" aria-label="Copiar el correo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+              <span>Copiar</span>
+            </button>
+          </div>
+        {% endif %}
         <div class="eg-lead-chips">
           {% if auditoria.url_carrera %}<a class="eg-lead-chip" href="{{ auditoria.url_carrera }}">{% else %}<span class="eg-lead-chip">{% endif %}
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
@@ -74,7 +88,7 @@
       <div class="eg-lead-metrica{% if not auditoria.primera_respuesta %} eg-lead-metrica--pendiente{% endif %}">
         <span class="eg-lead-metrica__etiqueta">Primera respuesta</span>
         <span class="eg-lead-metrica__valor" data-eg-primera-respuesta>{{ auditoria.primera_respuesta|default:"Sin responder" }}</span>
-        <span class="eg-lead-metrica__nota">{{ auditoria.mensajes|length }} mensaje{{ auditoria.mensajes|length|pluralize }} · {{ auditoria.cantidad_estudiante }} del estudiante, {{ auditoria.cantidad_instituto }} del instituto</span>
+        <span class="eg-lead-metrica__nota">{{ auditoria.cantidad_mensajes }} mensaje{{ auditoria.cantidad_mensajes|pluralize }} · {{ auditoria.cantidad_estudiante }} del estudiante, {{ auditoria.cantidad_instituto }} del instituto</span>
       </div>
     </div>
   </section>
@@ -148,31 +162,28 @@
     </div>
   </section>
 
-  {# ── Conversación ─────────────────────────────────────────────── #}
-  <section class="eg-lead-card eg-lead-chat" aria-labelledby="eg-lead-conversacion">
-    <div class="eg-lead-chat__cabecera">
-      <h2 id="eg-lead-conversacion" class="eg-lead-subtitulo">Conversación <span class="eg-lead-sutil">(solo lectura)</span></h2>
-      <span class="eg-lead-leyenda">
-        <span class="eg-lead-punto eg-lead-punto--estudiante"></span> Estudiante
-        <span class="eg-lead-punto eg-lead-punto--instituto"></span> Instituto
+  {# ── Historial de actividad (solo metadatos) ──────────────────── #}
+  <section class="eg-lead-card eg-lead-actividad" aria-labelledby="eg-lead-actividad">
+    <div class="eg-lead-actividad__cabecera">
+      <h2 id="eg-lead-actividad" class="eg-lead-subtitulo">Historial de actividad</h2>
+      <span class="eg-lead-privacidad">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+        Solo metadatos: el contenido de los mensajes es privado
       </span>
     </div>
-    <div class="eg-lead-chat__area">
-      {% for mensaje in auditoria.mensajes %}
-        <div class="eg-lead-mensaje eg-lead-mensaje--{{ mensaje.remitente_tipo }}">
-          <span class="eg-lead-mensaje__remitente">{% if mensaje.remitente_tipo == 'instituto' %}Instituto · {{ lead.carrera.instituto.nombre }}{% else %}Estudiante · {{ lead.usuario.nombre }}{% endif %}</span>
-          <div class="eg-lead-mensaje__cuerpo">{{ mensaje.cuerpo|linebreaksbr }}</div>
-          <span class="eg-lead-mensaje__meta">
-            <time datetime="{{ mensaje.creado_en|date:'c' }}">{{ mensaje.creado_en|date:"j/n/Y H:i" }}</time>
-            {% if mensaje.leido_en %}
-              <span class="eg-lead-leido" title="Leído el {{ mensaje.leido_en|date:'j/n/Y H:i' }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 5 5L18 6"/><path d="m10 16 1 1L22 6"/></svg>Leído el {{ mensaje.leido_en|date:"j/n/Y H:i" }}</span>
-            {% else %}
-              <span class="eg-lead-no-leido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>No leído</span>
-            {% endif %}
-          </span>
+    <div class="eg-lead-eventos">
+      {% for evento in auditoria.eventos %}
+        <div class="eg-lead-evento eg-lead-evento--{{ evento.tipo }}" data-eg-evento>
+          <span class="eg-lead-evento__punto eg-lead-evento__punto--{{ evento.actor }}" aria-hidden="true"></span>
+          <time class="eg-lead-evento__fecha" datetime="{{ evento.fecha|date:'c' }}">{{ evento.fecha|date:"j/n/Y" }} <strong>{{ evento.fecha|date:"H:i" }}</strong></time>
+          <div class="eg-lead-evento__cuerpo">
+            <span class="eg-lead-evento__accion">{{ evento.accion }}</span>
+            <span class="eg-lead-evento__datos">
+              <span class="eg-lead-actor eg-lead-actor--{{ evento.actor }}">{% if evento.actor == 'instituto' %}Instituto{% elif evento.actor == 'estudiante' %}Estudiante{% else %}Sistema{% endif %}</span>
+              {% for detalle in evento.detalles %}<span class="eg-lead-dato">{{ detalle }}</span>{% endfor %}
+            </span>
+          </div>
         </div>
-      {% empty %}
-        <p class="eg-lead-vacio">Sin mensajes: la solicitud se envió sin consulta escrita y nadie escribió todavía.</p>
       {% endfor %}
     </div>
   </section>

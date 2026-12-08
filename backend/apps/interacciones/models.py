@@ -98,7 +98,9 @@ class Lead(models.Model):
         ordering = ["-consentimiento_en"]
 
     def __str__(self):
-        return f"Lead {self.usuario} → {self.carrera} ({self.estado})"
+        # Sin datos personales: este texto aparece en el admin (listado,
+        # historial de cambios, accesibilidad) y en registros.
+        return f"Solicitud #{self.pk} → {self.carrera} ({self.estado})"
 
     @property
     def token_vigente(self):

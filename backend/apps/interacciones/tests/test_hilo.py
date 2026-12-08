@@ -374,11 +374,13 @@ class AdminTests:
         assert fila._cantidad_mensajes == 2
         assert fila._primera_respuesta is not None
 
-    def test_detalle_muestra_el_hilo_de_solo_lectura(
+    def test_detalle_no_muestra_el_texto_de_los_mensajes(
         self, cliente_admin, lead
     ):
         respuesta = cliente_admin.get(
             reverse("admin:interacciones_lead_change", args=[lead.pk])
         )
         assert respuesta.status_code == 200
-        assert CONSULTA in respuesta.content.decode()
+        html = respuesta.content.decode()
+        assert CONSULTA not in html
+        assert "Consulta inicial enviada" in html
