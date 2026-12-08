@@ -140,6 +140,30 @@ class DetalleLeadAdminTests:
         assert 'class="breadcrumbs"' in html
 
 
+class EstilosYMarcoLeadAdminTests:
+    def test_carga_los_estilos_del_admin_versionados(
+        self, cliente_admin, lead
+    ):
+        html = cliente_admin.get(url_detalle(lead)).content.decode()
+        # Hojas del admin de Django y la de EstuGuia (con versión para
+        # que el navegador no use una copia vieja en caché).
+        assert "admin/css/base.css" in html
+        assert "admin/css/forms.css" in html
+        assert "admin/css/estuguia_admin.css?v=" in html
+        assert "admin/js/lead_auditoria.js" in html
+
+    def test_conserva_barra_superior_y_pie(self, cliente_admin, lead):
+        html = cliente_admin.get(url_detalle(lead)).content.decode()
+        assert 'class="eg-marca"' in html
+        assert 'id="user-tools"' in html
+        assert 'class="eg-pie"' in html
+
+    def test_sin_barra_inferior_con_cerrar(self, cliente_admin, lead):
+        html = cliente_admin.get(url_detalle(lead)).content.decode()
+        assert 'class="submit-row"' not in html
+        assert "closelink" not in html
+
+
 class SoloLecturaLeadAdminTests:
     def test_post_al_detalle_se_bloquea(self, cliente_admin, lead):
         respuesta = cliente_admin.post(

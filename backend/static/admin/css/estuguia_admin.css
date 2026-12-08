@@ -764,6 +764,7 @@ ul.messagelist li.error {
 /* ---------------------------------------------------------------------
    Detalle del lead (interacciones): resumen, hitos y conversación.
    Plantilla: templates/admin/interacciones/lead/change_form.html
+   Los títulos van con #content para ganarle a «#content h2».
    --------------------------------------------------------------------- */
 .eg-insignia--lead-pendiente {
     background: var(--eg-amber-50);
@@ -821,7 +822,7 @@ ul.messagelist li.error {
     padding: 1.25rem 1.5rem;
 }
 
-.eg-lead-subtitulo {
+#content .eg-lead-subtitulo {
     margin: 0 0 0.75rem;
     padding: 0;
     background: none;
@@ -881,7 +882,7 @@ ul.messagelist li.error {
     font-weight: 800;
 }
 
-.eg-lead-nombre {
+#content .eg-lead-nombre {
     margin: 0.1rem 0 0;
     padding: 0;
     background: none;

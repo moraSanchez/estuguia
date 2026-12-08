@@ -7,10 +7,16 @@
   de static/admin/css/estuguia_admin.css (sección «Detalle del lead»).
 {% endcomment %}
 
+{# Conserva las hojas y scripts del admin y de base_site (estuguia_admin.css). #}
+{% block extrastyle %}{{ block.super }}{% endblock %}
 {% block extrahead %}
 {{ block.super }}
-<script src="{% static 'admin/js/lead_auditoria.js' %}" defer></script>
+<script src="{% static 'admin/js/lead_auditoria.js' %}?v=2" defer></script>
 {% endblock %}
+
+{# Solo lectura: sin la barra con el botón «Cerrar» (arriba ni abajo). #}
+{% block submit_buttons_top %}{% endblock %}
+{% block submit_buttons_bottom %}{% endblock %}
 
 {% block field_sets %}
 {% if auditoria %}
