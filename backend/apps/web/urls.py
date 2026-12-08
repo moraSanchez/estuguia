@@ -110,16 +110,6 @@ urlpatterns = [
         views_institucional.exportar_csv,
         name="panel_instituto_exportar",
     ),
-    path(
-        "panel/instituto/<int:pk>/",
-        views_institucional.panel_instituto,
-        name="panel_instituto_equipo",
-    ),
-    path(
-        "panel/instituto/<int:pk>/exportar/",
-        views_institucional.exportar_csv,
-        name="panel_instituto_exportar_equipo",
-    ),
     # Bandeja de consultas de estudiantes del instituto.
     path(
         "panel/instituto/consultas/",
@@ -130,11 +120,6 @@ urlpatterns = [
         "panel/instituto/consultas/<int:pk>/",
         views_consultas.panel_consulta,
         name="panel_instituto_consulta",
-    ),
-    path(
-        "panel/instituto/<int:pk>/consultas/",
-        views_consultas.panel_consultas,
-        name="panel_instituto_consultas_equipo",
     ),
     path(
         "panel/monitoreo/",
