@@ -9,6 +9,7 @@ from datetime import date, timedelta
 import pytest
 
 from django.core import mail
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -288,3 +289,76 @@ class BarraNavegacionTests:
         html = client.get(reverse("web:inicio")).content.decode()
         assert reverse("web:mis_consultas") in html
         assert reverse(BANDEJA) not in html
+
+
+class CsrfFormularioTests:
+    """El POST real del navegador pasa el control CSRF de Django.
+
+    Con «Referrer-Policy: no-referrer» el navegador manda «Origin: null»
+    y Django responde 403; la respuesta tiene que usar «same-origin».
+    """
+
+    ORIGEN = "http://testserver"
+
+    def _token(self, cliente, url):
+        respuesta = cliente.get(url)
+        assert respuesta.status_code == 200
+        assert respuesta["Referrer-Policy"] == "same-origin"
+        assert 'content="no-referrer"' not in respuesta.content.decode()
+        return cliente.cookies["csrftoken"].value
+
+    def test_responde_desde_el_panel_con_csrf(self, lector, lead):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.force_login(lector)
+        token = self._token(cliente, url_consulta(lead))
+
+        respuesta = cliente.post(
+            url_consulta(lead),
+            {"cuerpo": "Sí, quedan vacantes.", "csrfmiddlewaretoken": token},
+            headers={"Origin": self.ORIGEN},
+        )
+
+        assert respuesta.status_code == 302
+        lead.refresh_from_db()
+        assert lead.estado == Lead.Estado.EN_CONVERSACION
+        assert lead.mensajes.last().cuerpo == "Sí, quedan vacantes."
+
+    def test_responde_desde_el_enlace_con_csrf(self, lead):
+        cliente = Client(enforce_csrf_checks=True)
+        url = reverse("web:consulta_instituto", args=[lead.token_acceso])
+        token = self._token(cliente, url)
+
+        respuesta = cliente.post(
+            url,
+            {"cuerpo": "Hola", "csrfmiddlewaretoken": token},
+            headers={"Origin": self.ORIGEN},
+        )
+
+        assert respuesta.status_code == 302
+        assert lead.mensajes.count() == 2
+
+    def test_sin_token_csrf_se_rechaza(self, lector, lead):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.force_login(lector)
+
+        respuesta = cliente.post(
+            url_consulta(lead), {"cuerpo": "hola"},
+            headers={"Origin": self.ORIGEN},
+        )
+
+        assert respuesta.status_code == 403
+        assert lead.mensajes.count() == 1
+
+    def test_origin_null_se_rechaza(self, lector, lead):
+        # Lo que pasaba con «no-referrer»: el navegador manda Origin null.
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.force_login(lector)
+        token = self._token(cliente, url_consulta(lead))
+
+        respuesta = cliente.post(
+            url_consulta(lead),
+            {"cuerpo": "hola", "csrfmiddlewaretoken": token},
+            headers={"Origin": "null"},
+        )
+
+        assert respuesta.status_code == 403

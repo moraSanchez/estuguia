@@ -113,11 +113,18 @@ def cerrar_consulta(request, pk):
     return redirect("web:mi_consulta", pk=lead.pk)
 
 
+# «same-origin»: la URL (con el token) no sale como Referer hacia otros
+# sitios, pero los POST del propio sitio mandan su Origin real. Con
+# «no-referrer» el navegador manda «Origin: null» y el control CSRF de
+# Django rechaza el formulario (403).
+POLITICA_REFERER = "same-origin"
+
+
 def _sin_cache(respuesta):
     """El enlace lleva un token: que no quede en cachés ni buscadores."""
     respuesta["Cache-Control"] = "no-store"
     respuesta["X-Robots-Tag"] = "noindex, nofollow"
-    respuesta["Referrer-Policy"] = "no-referrer"
+    respuesta["Referrer-Policy"] = POLITICA_REFERER
     return respuesta
 
 
