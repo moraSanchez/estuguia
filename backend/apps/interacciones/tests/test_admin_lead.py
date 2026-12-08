@@ -1,0 +1,175 @@
+"""Detalle del lead en el admin: resumen, hitos y conversación.
+
+Es de solo lectura: no se crea, no se edita y no se borra.
+"""
+from datetime import date, timedelta
+
+import pytest
+
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.catalogo.models import Carrera, Convenio
+from apps.interacciones import services
+from apps.interacciones.models import Lead, MensajeLead
+
+pytestmark = pytest.mark.django_db
+
+CONSULTA = "¿Hay cupo para el turno noche?"
+PLANTILLA = "admin/interacciones/lead/change_form.html"
+
+
+@pytest.fixture
+def lead(carrera, estudiante):
+    carrera.estado = Carrera.Estado.PUBLICADA
+    carrera.verificado_en = timezone.now()
+    carrera.save()
+    Convenio.objects.create(
+        instituto=carrera.instituto, tipo=Convenio.Tipo.PILOTO,
+        email_contacto="admisiones@instituto.example",
+        fecha_inicio=date(2026, 1, 1),
+    )
+    lead, _ = services.solicitar_informacion(
+        estudiante, carrera, consentimiento=True, consulta=CONSULTA
+    )
+    return lead
+
+
+def url_detalle(lead):
+    return reverse("admin:interacciones_lead_change", args=[lead.pk])
+
+
+def responder_a_los(lead, minutos, texto="Sí, quedan vacantes."):
+    mensaje = services.responder_como_instituto(lead, texto)
+    MensajeLead.objects.filter(pk=mensaje.pk).update(
+        creado_en=lead.consentimiento_en + timedelta(minutes=minutos)
+    )
+    return mensaje
+
+
+class DetalleLeadAdminTests:
+    def test_carga_con_la_plantilla_propia(self, cliente_admin, lead):
+        respuesta = cliente_admin.get(url_detalle(lead))
+
+        assert respuesta.status_code == 200
+        assert PLANTILLA in [t.name for t in respuesta.templates]
+        assert respuesta.context["auditoria"]["lead"] == lead
+
+    def test_resumen_del_lead(self, cliente_admin, lead):
+        html = cliente_admin.get(url_detalle(lead)).content.decode()
+
+        assert lead.usuario.nombre in html
+        assert f'href="mailto:{lead.usuario.email}"' in html
+        assert f'data-eg-copiar="{lead.usuario.email}"' in html
+        assert lead.carrera.nombre in html
+        assert lead.carrera.instituto.nombre in html
+        assert reverse(
+            "admin:catalogo_carrera_change", args=[lead.carrera.pk]
+        ) in html
+        assert reverse(
+            "admin:catalogo_instituto_change",
+            args=[lead.carrera.instituto.pk],
+        ) in html
+        assert 'data-eg-estado="enviado"' in html
+        assert "eg-insignia--lead-enviado" in html
+        assert "Sin responder" in html
+
+    def test_tiempo_de_primera_respuesta(self, cliente_admin, lead):
+        responder_a_los(lead, 14)
+
+        respuesta = cliente_admin.get(url_detalle(lead))
+        html = respuesta.content.decode()
+
+        assert respuesta.context["auditoria"]["primera_respuesta"] == (
+            "14 min"
+        )
+        assert "14 min" in html
+        assert "Sin responder" not in html
+        assert 'data-eg-estado="en_conversacion"' in html
+
+    def test_hitos_de_auditoria(self, cliente_admin, lead):
+        cliente_admin.get(
+            reverse("web:consulta_instituto", args=[lead.token_acceso])
+        )
+        html = cliente_admin.get(url_detalle(lead)).content.decode()
+
+        for titulo in (
+            "Consentimiento otorgado", "Abierto por el instituto",
+            "Cierre / revocación", "Vencimiento del enlace",
+        ):
+            assert titulo in html
+        assert "Todavía no" not in html
+        assert "Ley 25.326" not in html
+
+    def test_revocacion_con_alerta(self, cliente_admin, lead):
+        services.revocar_consentimiento(lead)
+
+        html = cliente_admin.get(url_detalle(lead)).content.decode()
+
+        assert "Consentimiento revocado" in html
+        assert "eg-lead-hito--alerta" in html
+        assert "Ley 25.326" in html
+        assert 'data-eg-estado="revocado"' in html
+        # Revocar vence el enlace en el mismo momento.
+        assert "Vencido" in html
+
+    def test_conversacion_en_burbujas(self, cliente_admin, lead):
+        responder_a_los(lead, 30)
+
+        html = cliente_admin.get(url_detalle(lead)).content.decode()
+
+        assert html.count("eg-lead-mensaje--estudiante") == 1
+        assert html.count("eg-lead-mensaje--instituto") == 1
+        assert CONSULTA in html
+        assert "Sí, quedan vacantes." in html
+        assert f"Estudiante · {lead.usuario.nombre}" in html
+        assert f"Instituto · {lead.carrera.instituto.nombre}" in html
+        # La consulta la leyó el instituto al responder; la respuesta no.
+        assert "Leído el" in html
+        assert "No leído" in html
+        # Ya no está la tabla inline editable.
+        assert "mensajes-TOTAL_FORMS" not in html
+
+    def test_conserva_historial_y_migas(self, cliente_admin, lead):
+        html = cliente_admin.get(url_detalle(lead)).content.decode()
+
+        assert reverse(
+            "admin:interacciones_lead_history", args=[lead.pk]
+        ) in html
+        assert reverse("admin:interacciones_lead_changelist") in html
+        assert 'class="breadcrumbs"' in html
+
+
+class SoloLecturaLeadAdminTests:
+    def test_post_al_detalle_se_bloquea(self, cliente_admin, lead):
+        respuesta = cliente_admin.post(
+            url_detalle(lead), {"estado": Lead.Estado.CERRADO}
+        )
+
+        assert respuesta.status_code == 403
+        lead.refresh_from_db()
+        assert lead.estado == Lead.Estado.ENVIADO
+
+    def test_no_se_puede_borrar_ni_agregar(self, cliente_admin, lead):
+        borrar = reverse("admin:interacciones_lead_delete", args=[lead.pk])
+        assert cliente_admin.get(borrar).status_code == 403
+        assert cliente_admin.post(borrar, {"post": "yes"}).status_code == 403
+        assert cliente_admin.get(
+            reverse("admin:interacciones_lead_add")
+        ).status_code == 403
+        assert Lead.objects.filter(pk=lead.pk).exists()
+        assert lead.mensajes.count() == 1
+
+    def test_sin_botones_de_guardar_ni_borrar(self, cliente_admin, lead):
+        html = cliente_admin.get(url_detalle(lead)).content.decode()
+        assert 'name="_save"' not in html
+        assert 'name="_continue"' not in html
+        assert reverse(
+            "admin:interacciones_lead_delete", args=[lead.pk]
+        ) not in html
+
+    def test_estudiante_no_entra(self, client, estudiante, lead):
+        client.force_login(estudiante)
+        respuesta = client.get(url_detalle(lead))
+        assert respuesta.status_code == 302
+        assert reverse("admin:login") in respuesta.url

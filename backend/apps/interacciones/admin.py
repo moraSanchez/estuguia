@@ -1,30 +1,67 @@
-"""Django Admin de la app interacciones (lo personaliza agus)."""
+"""Django Admin de la app interacciones (lo personaliza agus).
+
+El detalle de un lead usa la plantilla
+``admin/interacciones/lead/change_form.html``: resumen, hitos de
+auditoría y el hilo en formato conversación, todo de solo lectura.
+"""
 from django.contrib import admin, messages
 from django.db.models import Count, Max, Min, Q
 from django.db.models.functions import Coalesce
+from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
 
 from . import services
 from .models import Lead, MensajeLead
 
 
-class MensajeLeadInline(admin.TabularInline):
-    """Hilo de la consulta, solo lectura para auditoría."""
+def _url_admin(obj):
+    """Enlace al detalle de ``obj`` en el admin, o None si no está."""
+    if obj is None:
+        return None
+    opciones = obj._meta
+    try:
+        return reverse(
+            f"admin:{opciones.app_label}_{opciones.model_name}_change",
+            args=[obj.pk],
+        )
+    except NoReverseMatch:
+        return None
 
-    model = MensajeLead
-    extra = 0
-    can_delete = False
-    fields = ("creado_en", "remitente_tipo", "cuerpo", "leido_en")
-    readonly_fields = fields
-    ordering = ("creado_en", "pk")
 
-    def has_add_permission(self, request, obj=None):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
+def resumen_auditoria(lead):
+    """Datos del detalle de un lead para la plantilla del admin."""
+    mensajes = list(lead.mensajes.order_by("creado_en", "pk"))
+    primera = next(
+        (
+            m for m in mensajes
+            if m.remitente_tipo == MensajeLead.Remitente.INSTITUTO
+        ),
+        None,
+    )
+    ahora = timezone.now()
+    return {
+        "lead": lead,
+        "mensajes": mensajes,
+        "cantidad_estudiante": sum(
+            m.remitente_tipo == MensajeLead.Remitente.ESTUDIANTE
+            for m in mensajes
+        ),
+        "cantidad_instituto": sum(
+            m.remitente_tipo == MensajeLead.Remitente.INSTITUTO
+            for m in mensajes
+        ),
+        "primera_respuesta": (
+            _duracion(primera.creado_en - lead.consentimiento_en)
+            if primera else None
+        ),
+        "primera_respuesta_en": primera.creado_en if primera else None,
+        "token_vencido": (
+            lead.token_vence_en is not None and lead.token_vence_en <= ahora
+        ),
+        "url_usuario": _url_admin(lead.usuario),
+        "url_carrera": _url_admin(lead.carrera),
+        "url_instituto": _url_admin(lead.carrera.instituto),
+    }
 
 
 def _duracion(delta):
@@ -61,8 +98,25 @@ class LeadAdmin(admin.ModelAdmin):
         "usuario", "carrera", "consentimiento_en", "revocado_en", "estado",
         "visto_en", "cerrado_en", "token_vence_en",
     )
-    inlines = [MensajeLeadInline]
+    # El hilo se muestra como conversación en la plantilla propia.
+    change_form_template = "admin/interacciones/lead/change_form.html"
     actions = ["reenviar"]
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        lead = (
+            Lead.objects.select_related("usuario", "carrera__instituto")
+            .filter(pk=object_id)
+            .first()
+            if str(object_id).isdigit() else None
+        )
+        if lead is not None:
+            extra_context = {
+                **(extra_context or {}),
+                "auditoria": resumen_auditoria(lead),
+            }
+        return super().change_view(
+            request, object_id, form_url, extra_context=extra_context
+        )
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(
@@ -105,6 +159,10 @@ class LeadAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        # Registro de auditoría: no se borra desde el admin.
         return False
 
     @admin.action(description="Reenviar las solicitudes seleccionadas")

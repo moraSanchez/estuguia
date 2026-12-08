@@ -1,0 +1,143 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+{% comment %}
+  Detalle de una solicitud de información (lead), solo lectura.
+  Resumen, hitos de auditoría y el hilo en formato conversación.
+  Los datos vienen de LeadAdmin.change_view («auditoria»); los estilos,
+  de static/admin/css/estuguia_admin.css (sección «Detalle del lead»).
+{% endcomment %}
+
+{% block extrahead %}
+{{ block.super }}
+<script src="{% static 'admin/js/lead_auditoria.js' %}" defer></script>
+{% endblock %}
+
+{% block field_sets %}
+{% if auditoria %}
+{% with lead=auditoria.lead %}
+<div class="eg-lead">
+
+  {# Resumen #}
+  <section class="eg-lead-card eg-lead-resumen" aria-labelledby="eg-lead-titulo">
+    <div class="eg-lead-resumen__cabecera">
+      <div class="eg-lead-resumen__persona">
+        <span class="eg-lead-avatar" aria-hidden="true">{{ lead.usuario.nombre|slice:":1"|upper|default:"?" }}</span>
+        <div class="eg-lead-min0">
+          <p class="eg-lead-etiqueta">Estudiante</p>
+          <h2 id="eg-lead-titulo" class="eg-lead-nombre">
+            {% if auditoria.url_usuario %}<a href="{{ auditoria.url_usuario }}">{{ lead.usuario.nombre }}</a>{% else %}{{ lead.usuario.nombre }}{% endif %}
+          </h2>
+          <p class="eg-lead-correo">
+            <a href="mailto:{{ lead.usuario.email }}" data-eg-correo>{{ lead.usuario.email }}</a>
+            <button type="button" class="eg-lead-copiar" data-eg-copiar="{{ lead.usuario.email }}" aria-label="Copiar el correo">Copiar</button>
+          </p>
+        </div>
+      </div>
+      <span class="eg-insignia eg-insignia--lead-{{ lead.estado }}" data-eg-estado="{{ lead.estado }}">{{ lead.get_estado_display }}</span>
+    </div>
+
+    <dl class="eg-lead-datos">
+      <div>
+        <dt>Carrera</dt>
+        <dd>{% if auditoria.url_carrera %}<a href="{{ auditoria.url_carrera }}">{{ lead.carrera.nombre }}</a>{% else %}{{ lead.carrera.nombre }}{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Instituto</dt>
+        <dd>{% if auditoria.url_instituto %}<a href="{{ auditoria.url_instituto }}">{{ lead.carrera.instituto.nombre }}</a>{% else %}{{ lead.carrera.instituto.nombre }}{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Primera respuesta del instituto</dt>
+        <dd>
+          {% if auditoria.primera_respuesta %}
+            <span class="eg-lead-tiempo eg-lead-tiempo--ok" data-eg-primera-respuesta>{{ auditoria.primera_respuesta }}</span>
+            <span class="eg-lead-sutil">el {{ auditoria.primera_respuesta_en|date:"j/n/Y H:i" }}</span>
+          {% else %}
+            <span class="eg-lead-tiempo eg-lead-tiempo--pendiente" data-eg-primera-respuesta>Sin responder</span>
+          {% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>Mensajes</dt>
+        <dd>{{ auditoria.mensajes|length }} <span class="eg-lead-sutil">({{ auditoria.cantidad_estudiante }} del estudiante · {{ auditoria.cantidad_instituto }} del instituto)</span></dd>
+      </div>
+    </dl>
+  </section>
+
+  {# Hitos de auditoría #}
+  <section aria-labelledby="eg-lead-hitos">
+    <h2 id="eg-lead-hitos" class="eg-lead-subtitulo">Hitos de auditoría</h2>
+    <ol class="eg-lead-hitos">
+      <li class="eg-lead-hito eg-lead-hito--ok">
+        <span class="eg-lead-hito__titulo">Consentimiento otorgado</span>
+        <span class="eg-lead-hito__valor">{{ lead.consentimiento_en|date:"j/n/Y H:i" }}</span>
+        <span class="eg-lead-hito__nota">Autorizó compartir nombre y correo.</span>
+      </li>
+      <li class="eg-lead-hito{% if lead.visto_en %} eg-lead-hito--ok{% else %} eg-lead-hito--pendiente{% endif %}">
+        <span class="eg-lead-hito__titulo">Abierto por el instituto</span>
+        {% if lead.visto_en %}
+          <span class="eg-lead-hito__valor">{{ lead.visto_en|date:"j/n/Y H:i" }}</span>
+          <span class="eg-lead-hito__nota">Primera apertura (enlace o panel).</span>
+        {% else %}
+          <span class="eg-lead-hito__valor">Todavía no</span>
+          <span class="eg-lead-hito__nota">El instituto no abrió la consulta.</span>
+        {% endif %}
+      </li>
+      {% if lead.revocado_en %}
+        <li class="eg-lead-hito eg-lead-hito--alerta" role="note">
+          <span class="eg-lead-hito__titulo">Consentimiento revocado</span>
+          <span class="eg-lead-hito__valor">{{ lead.revocado_en|date:"j/n/Y H:i" }}</span>
+          <span class="eg-lead-hito__nota">Ley 25.326: el instituto debe dejar de usar y eliminar los datos. El hilo quedó bloqueado.</span>
+        </li>
+      {% elif lead.cerrado_en %}
+        <li class="eg-lead-hito eg-lead-hito--neutro">
+          <span class="eg-lead-hito__titulo">Cierre</span>
+          <span class="eg-lead-hito__valor">{{ lead.cerrado_en|date:"j/n/Y H:i" }}</span>
+          <span class="eg-lead-hito__nota">El estudiante cerró la consulta.</span>
+        </li>
+      {% else %}
+        <li class="eg-lead-hito eg-lead-hito--neutro">
+          <span class="eg-lead-hito__titulo">Cierre / revocación</span>
+          <span class="eg-lead-hito__valor">Abierta</span>
+          <span class="eg-lead-hito__nota">Sin cierre ni revocación.</span>
+        </li>
+      {% endif %}
+      <li class="eg-lead-hito{% if auditoria.token_vencido %} eg-lead-hito--pendiente{% else %} eg-lead-hito--neutro{% endif %}">
+        <span class="eg-lead-hito__titulo">Vencimiento del enlace</span>
+        {% if lead.token_vence_en %}
+          <span class="eg-lead-hito__valor">{{ lead.token_vence_en|date:"j/n/Y H:i" }}</span>
+          <span class="eg-lead-hito__nota">{% if auditoria.token_vencido %}Vencido: el enlace del correo ya no muestra datos.{% else %}Vigente (vence en {{ lead.token_vence_en|timeuntil }}).{% endif %}</span>
+        {% else %}
+          <span class="eg-lead-hito__valor">Sin vencimiento</span>
+          <span class="eg-lead-hito__nota">Lead anterior al hilo de mensajes.</span>
+        {% endif %}
+      </li>
+    </ol>
+  </section>
+
+  {# Conversación #}
+  <section class="eg-lead-card eg-lead-hilo" aria-labelledby="eg-lead-conversacion">
+    <h2 id="eg-lead-conversacion" class="eg-lead-subtitulo">Conversación <span class="eg-lead-sutil">· solo lectura</span></h2>
+    <ol class="eg-lead-mensajes">
+      {% for mensaje in auditoria.mensajes %}
+        <li class="eg-lead-mensaje eg-lead-mensaje--{{ mensaje.remitente_tipo }}">
+          <span class="eg-lead-mensaje__remitente">
+            {% if mensaje.remitente_tipo == 'instituto' %}Instituto · {{ lead.carrera.instituto.nombre }}{% else %}Estudiante · {{ lead.usuario.nombre }}{% endif %}
+          </span>
+          <div class="eg-lead-mensaje__cuerpo">{{ mensaje.cuerpo|linebreaksbr }}</div>
+          <span class="eg-lead-mensaje__meta">
+            <time datetime="{{ mensaje.creado_en|date:'c' }}">{{ mensaje.creado_en|date:"j/n/Y H:i" }}</time>
+            ·
+            {% if mensaje.leido_en %}<span class="eg-lead-leido">Leído el {{ mensaje.leido_en|date:"j/n/Y H:i" }}</span>{% else %}<span class="eg-lead-no-leido">No leído</span>{% endif %}
+          </span>
+        </li>
+      {% empty %}
+        <li class="eg-lead-vacio">Sin mensajes: la solicitud se envió sin consulta escrita y nadie escribió todavía.</li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+{% endwith %}
+{% else %}
+{{ block.super }}
+{% endif %}
+{% endblock %}
