@@ -225,6 +225,13 @@ class ListadoLeadAdminTests:
         html = cliente_admin.get(listado).content.decode()
         assert lead.usuario.email not in html
         assert "Datos ocultos (consentimiento revocado)" in html
+        assert lead.usuario.nombre not in html
+
+    def test_el_texto_del_lead_no_tiene_datos_personales(self, lead):
+        texto = str(lead)
+        assert lead.usuario.email not in texto
+        assert lead.usuario.nombre not in texto
+        assert f"#{lead.pk}" in texto
 
 
 class SoloLecturaLeadAdminTests:
