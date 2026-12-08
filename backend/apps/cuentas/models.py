@@ -132,6 +132,14 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
         verbose_name="áreas de interés",
     )
 
+    # Registro con correo y contraseña desde la web: la cuenta queda
+    # inactiva hasta abrir el enlace de activación. Distingue estas
+    # cuentas de las desactivadas por el equipo (que no se reactivan solas).
+    # db_default: las cuentas existentes y las de otras ramas no cambian.
+    verificacion_pendiente = models.BooleanField(
+        "correo pendiente de verificación", default=False, db_default=False
+    )
+
     # Campos técnicos que requiere Django para sesión y panel de admin.
     is_active = models.BooleanField("activo", default=True)
     is_staff = models.BooleanField("acceso al panel", default=False)

@@ -64,6 +64,12 @@ def _consultas_pendientes_instituto(usuario):
     return consultas_pendientes_del_instituto(instituto_del_lector(usuario))
 
 
+def _client_id_google():
+    from apps.cuentas.google import client_id_web
+
+    return client_id_web()
+
+
 def sitio(request):
     match = getattr(request, "resolver_match", None)
     seccion = match.url_name if match else ""
@@ -78,7 +84,7 @@ def sitio(request):
             getattr(request, "user", None)
         ),
         # Client ID web de Google Sign-In; sin él no se muestra el botón.
-        "google_client_id": settings.GOOGLE_OAUTH_WEB_CLIENT_ID,
+        "google_client_id": _client_id_google(),
         "contacto_email": settings.CONTACTO_EMAIL,
         # Respuestas de institutos sin leer (punto en «Mis consultas»).
         # Se calcula solo si la plantilla lo usa.

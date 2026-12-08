@@ -31,15 +31,18 @@ def _logueada(client):
 # ---------------------------------------------------------------------
 # Registro
 # ---------------------------------------------------------------------
-def test_registro_crea_cuenta_y_lleva_al_perfil(client):
+def test_registro_crea_cuenta_pendiente_de_activacion(client):
     respuesta = client.post(reverse("web:registrarse"), REGISTRO)
 
+    # La cuenta queda inactiva hasta abrir el enlace del correo (ver
+    # apps/cuentas/tests/test_activacion.py).
     assert respuesta.status_code == 302
-    assert respuesta.url == reverse("web:perfil")
+    assert respuesta.url == reverse("web:activacion_enviada")
     usuario = Usuario.objects.get(email="sol@example.com")
     assert usuario.nombre == "Sol Gómez"
     assert usuario.declara_mayor_18 and usuario.acepto_terminos
-    assert _logueada(client)
+    assert not usuario.is_active and usuario.verificacion_pendiente
+    assert not _logueada(client)
 
 
 @pytest.mark.parametrize("campo", ["declara_mayor_18", "acepta_terminos"])
@@ -120,10 +123,15 @@ def test_salir_solo_por_post(client, estudiante):
 
 
 def test_boton_de_google_solo_con_client_id(client, settings):
+    settings.GOOGLE_OAUTH_CLIENT_ID = ""
     settings.GOOGLE_OAUTH_WEB_CLIENT_ID = ""
-    assert b"g_id_onload" not in client.get(reverse("web:ingresar")).content
+    assert b"data-boton-google" not in client.get(
+        reverse("web:ingresar")
+    ).content
     settings.GOOGLE_OAUTH_WEB_CLIENT_ID = "web.apps.googleusercontent.com"
-    assert b"g_id_onload" in client.get(reverse("web:ingresar")).content
+    assert b"data-boton-google" in client.get(
+        reverse("web:ingresar")
+    ).content
 
 
 # ---------------------------------------------------------------------

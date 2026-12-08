@@ -1,0 +1,14 @@
+{% autoescape off %}Hola, {{ usuario.nombre }}:
+
+Gracias por registrarte en ESTUGUIA. Para activar tu cuenta y confirmar
+que este correo es tuyo, entrá a este enlace:
+
+{{ enlace }}
+
+El enlace vale por {{ validez_horas }} horas. Si venció, podés pedir uno
+nuevo desde «Iniciar sesión».
+
+Si no creaste una cuenta en ESTUGUIA, ignorá este correo.
+
+El equipo de ESTUGUIA
+{% endautoescape %}
