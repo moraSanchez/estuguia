@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'dist/estuguia.css' %}?v=3">
+  <link rel="stylesheet" href="{% static 'dist/estuguia.css' %}?v=4">
   <style>
     /* Columnas del pie (marca 5, Explorar 3, Legal y contacto 4). Van acá
        para no depender de que el CSS compilado tenga las clases de grilla. */
@@ -29,8 +29,8 @@
 
   {% block contenido %}{% endblock %}
 
-  {% include "web/parciales/footer.html" %}
-  {% include "web/parciales/menu_movil.html" %}
+  {% block pie %}{% include "web/parciales/footer.html" %}{% endblock %}
+  {% block menu_movil %}{% include "web/parciales/menu_movil.html" %}{% endblock %}
 
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   <script src="{% static 'web/js/base.js' %}" defer></script>

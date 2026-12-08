@@ -1,0 +1,15 @@
+{% autoescape off %}Hola:
+
+{{ lead.usuario.nombre }} les escribió un mensaje nuevo sobre
+«{{ lead.carrera.nombre }}» (solicitud #{{ lead.pk }}):
+
+{{ mensaje.cuerpo }}
+
+Para ver la conversación y responder desde ESTUGUIA:
+
+{{ enlace }}
+
+No compartan este enlace: es personal para esta solicitud.
+
+El equipo de ESTUGUIA
+{% endautoescape %}

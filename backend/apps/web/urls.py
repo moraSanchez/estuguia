@@ -3,6 +3,7 @@ from django.urls import path
 
 from . import (
     views,
+    views_consultas,
     views_derechos,
     views_favoritos,
     views_institucional,
@@ -154,6 +155,26 @@ urlpatterns = [
         "mis-favoritos/solicitudes/<int:pk>/revocar/",
         views_favoritos.revocar_solicitud,
         name="revocar_solicitud",
+    ),
+    # Hilo de consultas con el instituto (leads).
+    path(
+        "mis-consultas/", views_consultas.mis_consultas, name="mis_consultas"
+    ),
+    path(
+        "mis-consultas/<int:pk>/",
+        views_consultas.mi_consulta,
+        name="mi_consulta",
+    ),
+    path(
+        "mis-consultas/<int:pk>/cerrar/",
+        views_consultas.cerrar_consulta,
+        name="cerrar_consulta",
+    ),
+    # Enlace del correo del instituto: responde sin registrarse.
+    path(
+        "interacciones/consulta/<uuid:token>/",
+        views_consultas.consulta_instituto,
+        name="consulta_instituto",
     ),
     path(
         "cuenta/recuperar/",

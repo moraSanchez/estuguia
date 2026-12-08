@@ -21,7 +21,7 @@ from django.utils import timezone
 from apps.comunidad.models import Denuncia, Publicacion, Respuesta, Voto
 from apps.estadisticas.models import EventoUso
 from apps.interacciones import services as interacciones
-from apps.interacciones.models import Favorito, Lead
+from apps.interacciones.models import Favorito, Lead, MensajeLead
 from apps.vocacional.models import ConsultaIA, TestResultado
 
 from .models import AvatarUsuario
@@ -109,6 +109,20 @@ def datos_personales(usuario):
             .select_related("carrera__instituto")
             .order_by("consentimiento_en")
         ],
+        "mensajes_de_consultas": [
+            {
+                "solicitud": m.lead.pk,
+                "carrera": m.lead.carrera.nombre,
+                "instituto": m.lead.carrera.instituto.nombre,
+                "remitente": m.get_remitente_tipo_display(),
+                "mensaje": m.cuerpo,
+                "enviado_en": _fecha(m.creado_en),
+                "leido_en": _fecha(m.leido_en),
+            }
+            for m in MensajeLead.objects.filter(lead__usuario=usuario)
+            .select_related("lead__carrera__instituto")
+            .order_by("creado_en", "pk")
+        ],
         "actividad": [
             {
                 "tipo": e.get_tipo_display(),
@@ -194,6 +208,7 @@ def exportar_csv(usuario):
         "solicitudes_de_informacion.csv": (
             datos["solicitudes_de_informacion"]
         ),
+        "mensajes_de_consultas.csv": datos["mensajes_de_consultas"],
         "actividad.csv": datos["actividad"],
         "comunidad_publicaciones.csv": comunidad["publicaciones"],
         "comunidad_respuestas.csv": comunidad["respuestas"],

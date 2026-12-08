@@ -1,0 +1,28 @@
+{# Burbujas del hilo. Recibe "mensajes_hilo", "soy" ("estudiante" o "instituto") y "nombre_otro". Los mensajes propios van a la derecha. #}
+<ol class="space-y-3" aria-label="Mensajes de la conversación">
+  {% for mensaje in mensajes_hilo %}
+    <li class="flex {% if mensaje.remitente_tipo == soy %}justify-end{% else %}justify-start{% endif %}"{% if forloop.last %} id="ultimo-mensaje"{% endif %}>
+      <div class="max-w-[85%] sm:max-w-[75%] flex flex-col {% if mensaje.remitente_tipo == soy %}items-end{% else %}items-start{% endif %}">
+        <span class="mb-1 px-1 text-[11px] font-semibold text-slate-500">{% if mensaje.remitente_tipo == soy %}Vos{% else %}{{ nombre_otro }}{% endif %}</span>
+        <div class="px-4 py-2.5 text-sm leading-relaxed whitespace-pre-line break-words shadow-sm
+          {% if mensaje.remitente_tipo == soy %}rounded-2xl rounded-br-md btn-gradient-primary text-white
+          {% else %}rounded-2xl rounded-bl-md bg-white border border-slate-200 text-slate-800{% endif %}">{{ mensaje.cuerpo }}</div>
+        <span class="mt-1 px-1 flex items-center gap-1 text-[11px] text-slate-400">
+          <time datetime="{{ mensaje.creado_en|date:'c' }}">{{ mensaje.creado_en|date:"j/n/Y H:i" }}</time>
+          {% if mensaje.remitente_tipo == soy %}
+            {% if mensaje.leido_en %}
+              <span class="inline-flex items-center gap-0.5 text-brand-600" title="Leído el {{ mensaje.leido_en|date:'j/n/Y H:i' }}"><i data-lucide="check-check" class="w-3.5 h-3.5"></i><span class="sr-only">Leído</span></span>
+            {% else %}
+              <span class="inline-flex items-center" title="Enviado"><i data-lucide="check" class="w-3.5 h-3.5"></i><span class="sr-only">Enviado, sin leer</span></span>
+            {% endif %}
+          {% endif %}
+        </span>
+      </div>
+    </li>
+  {% empty %}
+    <li class="py-10 text-center text-sm text-slate-500" id="ultimo-mensaje">
+      <i data-lucide="message-circle" class="w-6 h-6 mx-auto mb-2 text-slate-300"></i>
+      Todavía no hay mensajes en esta conversación.
+    </li>
+  {% endfor %}
+</ol>

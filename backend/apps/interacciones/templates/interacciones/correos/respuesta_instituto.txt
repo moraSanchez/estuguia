@@ -1,0 +1,13 @@
+{% autoescape off %}Hola, {{ lead.usuario.nombre }}:
+
+{{ lead.carrera.instituto.nombre }} respondió tu consulta sobre
+«{{ lead.carrera.nombre }}»:
+
+{{ mensaje.cuerpo }}
+
+Podés leer toda la conversación y contestarle desde «Mis consultas»:
+
+{{ enlace }}
+
+El equipo de ESTUGUIA
+{% endautoescape %}

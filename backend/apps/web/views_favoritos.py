@@ -67,6 +67,7 @@ def solicitar_informacion(request, pk):
         lead, creado = services.solicitar_informacion(
             request.user, carrera,
             consentimiento=request.POST.get("consentimiento") == "1",
+            consulta=request.POST.get("consulta", ""),
         )
     except services.SolicitudNoPermitida as error:
         messages.error(request, str(error))
@@ -82,8 +83,8 @@ def solicitar_informacion(request, pk):
         messages.success(
             request,
             f"Listo: le enviamos tus datos a {carrera.instituto.nombre} "
-            "para que te contacte. Podés revocar el permiso desde «Mis "
-            "favoritos».",
+            "para que te contacte. Vas a ver su respuesta en «Mis "
+            "consultas» y podés revocar el permiso desde «Mis favoritos».",
         )
     else:
         messages.info(

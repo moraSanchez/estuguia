@@ -17,6 +17,12 @@
 
     <div class="flex items-center gap-2">
       {% if user.is_authenticated %}
+        {% with sin_leer=consultas_sin_leer %}
+        <a href="{% url 'web:mis_consultas' %}" class="relative w-10 h-10 rounded-full bg-white text-slate-600 hover:text-brand-600 shadow-sm border border-white/80 flex items-center justify-center transition{% if seccion == 'mis_consultas' or seccion == 'mi_consulta' %} ring-2 ring-brand-200 text-brand-600{% endif %}" title="Mis consultas{% if sin_leer %} ({{ sin_leer }} sin leer){% endif %}" aria-label="Mis consultas{% if sin_leer %}: {{ sin_leer }} respuesta{{ sin_leer|pluralize }} sin leer{% endif %}">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          {% if sin_leer %}<span class="absolute -top-0.5 -right-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-[1.1rem] text-center ring-2 ring-white">{{ sin_leer }}</span>{% endif %}
+        </a>
+        {% endwith %}
         <a href="{% url 'web:mis_favoritos' %}" class="w-10 h-10 rounded-full bg-white text-slate-600 hover:text-rose-500 shadow-sm border border-white/80 flex items-center justify-center transition{% if seccion == 'mis_favoritos' %} ring-2 ring-rose-200 text-rose-500{% endif %}" title="Mis favoritos" aria-label="Mis favoritos">
           <i data-lucide="heart" class="w-4 h-4"></i>
         </a>

@@ -1,0 +1,96 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block titulo %}Consulta de {% if disponible %}{{ lead.usuario.nombre }}{% else %}ESTUGUIA{% endif %} | EstuGuia{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">{% endblock %}
+{# El instituto no usa las pestañas del sitio: sin barra inferior en el celular. #}
+{% block menu_movil %}{% endblock %}
+
+{% block contenido %}
+<main class="flex-1 bg-slate-50">
+  {% if not disponible %}
+    <div class="max-w-lg mx-auto px-4 py-16 sm:py-24 text-center">
+      <span class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mb-5"><i data-lucide="lock" class="w-7 h-7"></i></span>
+      {% if motivo == 'revocado' %}
+        <h1 class="font-display font-extrabold text-2xl text-slate-900">La persona revocó su consentimiento</h1>
+        <p class="mt-3 text-sm text-slate-600">Por la Ley 25.326 ya no podemos mostrar esta consulta ni sus datos de contacto. Les pedimos que dejen de usarlos y los eliminen de sus registros.</p>
+      {% else %}
+        <h1 class="font-display font-extrabold text-2xl text-slate-900">Este enlace ya no está disponible</h1>
+        <p class="mt-3 text-sm text-slate-600">El enlace venció. Si la persona vuelve a escribir, les llega un correo con un enlace nuevo.</p>
+      {% endif %}
+      <p class="mt-6 text-xs text-slate-500">¿Dudas? Escribinos a <a href="mailto:{{ contacto_email }}" class="font-semibold underline hover:text-brand-600">{{ contacto_email }}</a>.</p>
+    </div>
+  {% else %}
+    <div class="max-w-6xl mx-auto px-0 sm:px-6 pt-0 sm:pt-8 pb-0 sm:pb-16">
+      <header class="px-4 sm:px-0 pt-5 sm:pt-0 mb-4 sm:mb-6">
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-600 mb-2"><i data-lucide="handshake" class="w-3.5 h-3.5"></i> Instituto con convenio</span>
+        <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">Consulta sobre {{ lead.carrera.nombre }}</h1>
+        <p class="mt-1.5 text-sm text-slate-600">Para {{ lead.carrera.instituto.nombre }} · solicitud #{{ lead.pk }}</p>
+      </header>
+
+      <div class="md:grid md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[20rem_minmax(0,1fr)] md:gap-6 md:items-start space-y-4 md:space-y-0">
+
+        {# Datos de la persona: plegables en el celular, fijos en escritorio. #}
+        <aside class="px-4 sm:px-0 md:sticky md:top-20">
+          <details class="group bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 md:[&>summary]:pointer-events-none" open>
+            <summary class="list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 cursor-pointer">
+              <span class="flex items-center gap-3 min-w-0">
+                <span class="w-10 h-10 shrink-0 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center font-display font-extrabold text-sm" aria-hidden="true">{{ lead.usuario.nombre|slice:":1"|upper }}</span>
+                <span class="min-w-0">
+                  <span class="block font-semibold text-sm text-slate-900 truncate">{{ lead.usuario.nombre }}</span>
+                  <span class="block text-xs text-slate-500">Persona interesada</span>
+                </span>
+              </span>
+              <i data-lucide="chevron-down" class="md:hidden w-4 h-4 text-slate-400 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <dl class="px-4 sm:px-5 pb-4 space-y-3 text-sm border-t border-slate-100 pt-3">
+              <div>
+                <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Correo</dt>
+                <dd><a href="mailto:{{ lead.usuario.email }}" class="font-medium text-brand-600 hover:underline break-all">{{ lead.usuario.email }}</a></dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Carrera consultada</dt>
+                <dd class="font-medium text-slate-800">{{ lead.carrera.nombre }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Instituto</dt>
+                <dd class="font-medium text-slate-800">{{ lead.carrera.instituto.nombre }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Consentimiento</dt>
+                <dd class="text-slate-700">Otorgado el {{ lead.consentimiento_en|date:"j/n/Y H:i" }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Estado</dt>
+                <dd class="mt-0.5">{% include "web/parciales/estado_consulta.html" %}</dd>
+              </div>
+            </dl>
+            <p class="px-4 sm:px-5 pb-4 text-[11px] leading-snug text-slate-500">Datos compartidos solo para responder esta consulta, según el convenio con ESTUGUIA y la Ley 25.326. No reenvíen este enlace.</p>
+          </details>
+        </aside>
+
+        {# Conversación #}
+        <section class="flex flex-col bg-white sm:rounded-3xl border-t sm:border border-slate-100 sm:border-white sm:shadow-xl sm:shadow-indigoSoft-600/10 h-[calc(100dvh-4rem)] sm:h-[min(46rem,calc(100dvh-9rem))] overflow-hidden" aria-labelledby="titulo-hilo">
+          <h2 id="titulo-hilo" class="px-4 sm:px-5 py-3.5 border-b border-slate-100 font-display font-bold text-sm text-slate-900">Conversación</h2>
+          <div class="flex-1 overflow-y-auto overscroll-contain bg-slate-50/70 px-3 sm:px-5 py-4" data-hilo>
+            {% include "web/parciales/hilo_mensajes.html" with soy="instituto" nombre_otro=lead.usuario.nombre %}
+          </div>
+          <div class="border-t border-slate-100 bg-white px-3 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {% if hilo_abierto %}
+              {% url 'web:consulta_instituto' lead.token_acceso as accion %}
+              {% include "web/parciales/caja_mensaje.html" with accion=accion placeholder="Escribí tu respuesta…" %}
+              <p class="mt-2 px-1 text-[11px] text-slate-400">Le avisamos por correo a {{ lead.usuario.nombre }} cuando respondas.</p>
+            {% else %}
+              <p class="flex items-start gap-2 text-xs text-slate-600 bg-slate-50 rounded-2xl px-4 py-3"><i data-lucide="check-check" class="w-4 h-4 shrink-0 text-slate-400"></i><span>La persona cerró esta consulta{% if lead.cerrado_en %} el {{ lead.cerrado_en|date:"j/n/Y" }}{% endif %}. Ya no se pueden enviar mensajes.</span></p>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+    </div>
+  {% endif %}
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/consultas.js' %}" defer></script>
+{% endblock %}

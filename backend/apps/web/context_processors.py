@@ -1,4 +1,6 @@
 """Datos disponibles en todas las plantillas del sitio."""
+from functools import partial
+
 from django.conf import settings
 
 # Pestaña de la barra de navegación que corresponde a cada vista.
@@ -39,6 +41,14 @@ def es_lector_institucional(usuario):
     )
 
 
+def _consultas_sin_leer(usuario):
+    if usuario is None or not usuario.is_authenticated:
+        return 0
+    from apps.interacciones.services import consultas_sin_leer
+
+    return consultas_sin_leer(usuario)
+
+
 def sitio(request):
     match = getattr(request, "resolver_match", None)
     seccion = match.url_name if match else ""
@@ -55,4 +65,9 @@ def sitio(request):
         # Client ID web de Google Sign-In; sin él no se muestra el botón.
         "google_client_id": settings.GOOGLE_OAUTH_WEB_CLIENT_ID,
         "contacto_email": settings.CONTACTO_EMAIL,
+        # Respuestas de institutos sin leer (punto en «Mis consultas»).
+        # Se calcula solo si la plantilla lo usa.
+        "consultas_sin_leer": partial(
+            _consultas_sin_leer, getattr(request, "user", None)
+        ),
     }
