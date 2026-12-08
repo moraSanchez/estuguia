@@ -280,9 +280,13 @@ ORIENTACION_MENSAJE = env(
 # ---------------------------------------------------------------------
 # Client ID web (Google Cloud > Credenciales > ID de cliente de OAuth).
 GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
-# El flujo de Google Identity Services valida un ID token y no usa el
-# secret; se lee para tenerlo disponible si se suma el flujo con código.
+# Secret del mismo cliente: el sitio web lo usa para cambiar el código de
+# autorización por el ID token (flujo con redirección).
 GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
+# URL de vuelta fija (opcional). Por defecto se arma con el dominio del
+# pedido: <dominio>/accounts/google/login/callback/. Cada una tiene que
+# estar en «URI de redireccionamiento autorizados» del cliente.
+GOOGLE_OAUTH_REDIRECT_URI = env("GOOGLE_OAUTH_REDIRECT_URI", default="")
 # Client IDs aceptados al validar el ID token (web y Android).
 GOOGLE_OAUTH_CLIENT_IDS = env.list("GOOGLE_OAUTH_CLIENT_IDS", default=[])
 if GOOGLE_OAUTH_CLIENT_ID and (

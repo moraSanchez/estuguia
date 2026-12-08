@@ -123,10 +123,15 @@ def test_salir_solo_por_post(client, estudiante):
 
 
 def test_boton_de_google_solo_con_client_id(client, settings):
+    settings.GOOGLE_OAUTH_CLIENT_ID = ""
     settings.GOOGLE_OAUTH_WEB_CLIENT_ID = ""
-    assert b"g_id_onload" not in client.get(reverse("web:ingresar")).content
+    assert b"data-boton-google" not in client.get(
+        reverse("web:ingresar")
+    ).content
     settings.GOOGLE_OAUTH_WEB_CLIENT_ID = "web.apps.googleusercontent.com"
-    assert b"g_id_onload" in client.get(reverse("web:ingresar")).content
+    assert b"data-boton-google" in client.get(
+        reverse("web:ingresar")
+    ).content
 
 
 # ---------------------------------------------------------------------

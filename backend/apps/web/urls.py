@@ -7,6 +7,7 @@ from . import (
     views_consultas,
     views_derechos,
     views_favoritos,
+    views_google,
     views_institucional,
     views_monitoreo,
     views_test,
@@ -166,6 +167,18 @@ urlpatterns = [
         "cuenta/activar/<str:token>/",
         views_activacion.activar_cuenta,
         name="activar_cuenta",
+    ),
+    # «Continuar con Google» (OAuth 2.0 con redirección). La URL de
+    # vuelta va en «URI de redireccionamiento autorizados» del cliente.
+    path(
+        "accounts/google/login/",
+        views_google.google_iniciar,
+        name="google_iniciar",
+    ),
+    path(
+        "accounts/google/login/callback/",
+        views_google.google_callback,
+        name="google_callback",
     ),
     path("salir/", views.salir, name="salir"),
     path("perfil/", views.perfil, name="perfil"),

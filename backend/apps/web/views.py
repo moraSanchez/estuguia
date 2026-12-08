@@ -864,7 +864,8 @@ def registrarse_google(request):
     )
 
 
-def _ingresar_con_identidad(request, identidad, *, declaraciones):
+def _ingresar_con_identidad(request, identidad, *, declaraciones,
+                            destino=None):
     try:
         usuario, creado = servicios.ingresar_con_google(
             identidad,
@@ -887,7 +888,7 @@ def _ingresar_con_identidad(request, identidad, *, declaraciones):
         messages.success(request, "¡Cuenta creada! Completá tu perfil.")
         return redirect("web:perfil")
     _bienvenida_equipo(request, usuario)
-    return redirect(_inicio_de(usuario))
+    return redirect(destino or _inicio_de(usuario))
 
 
 @require_POST

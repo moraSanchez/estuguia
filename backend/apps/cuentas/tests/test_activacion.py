@@ -342,15 +342,17 @@ class GoogleTests:
         assert mail.outbox == []  # Google ya verificó el correo
 
     def test_boton_en_login_y_registro(self, client, settings):
-        settings.GOOGLE_OAUTH_WEB_CLIENT_ID = "web.apps.googleusercontent.com"
+        settings.GOOGLE_OAUTH_CLIENT_ID = "web.apps.googleusercontent.com"
         for nombre in ("web:ingresar", "web:registrarse"):
             html = client.get(reverse(nombre)).content.decode()
-            assert 'data-text="continue_with"' in html
+            assert "data-boton-google" in html
+            assert "Continuar con Google" in html
             assert "o continuá con tu correo" in html
 
     def test_sin_client_id_no_hay_boton(self, client, settings):
+        settings.GOOGLE_OAUTH_CLIENT_ID = ""
         settings.GOOGLE_OAUTH_WEB_CLIENT_ID = ""
         for nombre in ("web:ingresar", "web:registrarse"):
             html = client.get(reverse(nombre)).content.decode()
-            assert "g_id_onload" not in html
-            assert "accounts.google.com/gsi/client" not in html
+            assert "data-boton-google" not in html
+            assert "o continuá con tu correo" not in html
