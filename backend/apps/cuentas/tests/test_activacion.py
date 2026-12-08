@@ -347,7 +347,7 @@ class GoogleTests:
             html = client.get(reverse(nombre)).content.decode()
             assert "data-boton-google" in html
             assert "Continuar con Google" in html
-            assert "o continuá con tu correo" in html
+            assert "o continuá con Google" in html
 
     def test_sin_client_id_no_hay_boton(self, client, settings):
         settings.GOOGLE_OAUTH_CLIENT_ID = ""
@@ -355,4 +355,4 @@ class GoogleTests:
         for nombre in ("web:ingresar", "web:registrarse"):
             html = client.get(reverse(nombre)).content.decode()
             assert "data-boton-google" not in html
-            assert "o continuá con tu correo" not in html
+            assert "o continuá con Google" not in html
