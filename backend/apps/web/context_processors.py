@@ -19,6 +19,9 @@ PESTANAS = {
     "panel_monitoreo": "panel",
     "panel_instituto": "panel",
     "panel_instituto_equipo": "panel",
+    "panel_instituto_consultas": "panel",
+    "panel_instituto_consultas_equipo": "panel",
+    "panel_instituto_consulta": "panel",
     "panel_carrera": "panel",
 }
 
@@ -49,6 +52,18 @@ def _consultas_sin_leer(usuario):
     return consultas_sin_leer(usuario)
 
 
+def _consultas_pendientes_instituto(usuario):
+    if not es_lector_institucional(usuario):
+        return 0
+    from apps.interacciones.services import (
+        consultas_pendientes_del_instituto,
+    )
+
+    from .views_institucional import instituto_del_lector
+
+    return consultas_pendientes_del_instituto(instituto_del_lector(usuario))
+
+
 def sitio(request):
     match = getattr(request, "resolver_match", None)
     seccion = match.url_name if match else ""
@@ -69,5 +84,9 @@ def sitio(request):
         # Se calcula solo si la plantilla lo usa.
         "consultas_sin_leer": partial(
             _consultas_sin_leer, getattr(request, "user", None)
+        ),
+        # Instituto: consultas sin abrir o con mensajes sin leer.
+        "consultas_pendientes_instituto": partial(
+            _consultas_pendientes_instituto, getattr(request, "user", None)
         ),
     }

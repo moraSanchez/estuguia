@@ -23,6 +23,7 @@ from apps.catalogo.models import Carrera, Convenio, Instituto
 from apps.cuentas.models import Usuario
 from apps.estadisticas import reporte as reporte_institucional
 from apps.estadisticas.models import AccesoInstitucional
+from apps.interacciones import services as interacciones
 
 from .context_processors import es_equipo
 
@@ -130,6 +131,9 @@ def panel_instituto(request, instituto, vista_previa):
             "vista_previa": vista_previa,
             "url_exportar": f"{exportar}?periodo={periodo}",
             "min_institutos": reporte_institucional.MIN_INSTITUTOS_COMPARACION,
+            "consultas_pendientes": (
+                interacciones.consultas_pendientes_del_instituto(instituto)
+            ),
         },
     )
 

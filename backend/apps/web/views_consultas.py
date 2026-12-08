@@ -5,6 +5,9 @@
 - Enlace del instituto (/interacciones/consulta/<token>/): sin cuenta,
   con el token que recibió por correo. Muestra los datos de la persona
   solo mientras el consentimiento esté vigente.
+- Bandeja del panel institucional (/panel/instituto/consultas/): el
+  lector institucional ve y responde las consultas de su instituto sin
+  depender del enlace. El equipo la ve en modo vista previa.
 
 La lógica vive en ``apps.interacciones.services``.
 """
@@ -19,6 +22,12 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.interacciones import services
 from apps.interacciones.models import Lead, MensajeLead
+
+from .context_processors import es_equipo, es_lector_institucional
+from .views_institucional import (
+    acceso_panel_institucional,
+    instituto_del_lector,
+)
 
 
 def _consultas_de(usuario):
@@ -63,6 +72,9 @@ def _render_consultas(request, lead=None, status=200):
 
 @login_required(login_url="web:ingresar")
 def mis_consultas(request):
+    if es_lector_institucional(request.user):
+        # Los institutos tienen su bandeja en el panel.
+        return redirect("web:panel_instituto_consultas")
     return _render_consultas(request)
 
 
@@ -164,3 +176,87 @@ def consulta_instituto(request, token):
         },
         status=status,
     ))
+
+
+# ---------------------------------------------------------------------
+# Bandeja del panel institucional
+# ---------------------------------------------------------------------
+def _render_bandeja(request, instituto, vista_previa, lead=None,
+                    status=200, borrador=""):
+    contexto = {
+        "instituto": instituto,
+        "vista_previa": vista_previa,
+        "consultas": services.consultas_del_instituto(instituto),
+        "lead_actual": lead,
+        "largo_maximo": services.LARGO_MAXIMO_MENSAJE,
+    }
+    if lead is not None:
+        contexto.update(
+            mensajes_hilo=lead.mensajes.all(),
+            hilo_abierto=services.hilo_abierto(lead),
+            borrador=borrador,
+        )
+    return render(
+        request, "web/panel_instituto_consultas.html", contexto,
+        status=status,
+    )
+
+
+@acceso_panel_institucional
+def panel_consultas(request, instituto, vista_previa):
+    """Listado de consultas del instituto (GET)."""
+    return _render_bandeja(request, instituto, vista_previa)
+
+
+@login_required(login_url="web:ingresar")
+@require_http_methods(["GET", "POST"])
+def panel_consulta(request, pk):
+    """Conversación de una consulta desde el panel del instituto.
+
+    Solo para el lector institucional del instituto de la carrera: la
+    consulta de otro instituto da 404. El equipo la audita en el admin.
+    """
+    if es_equipo(request.user):
+        return redirect("admin:interacciones_lead_change", pk)
+    instituto = instituto_del_lector(request.user)
+    if instituto is None:
+        messages.error(
+            request, "Esa sección es solo para institutos con convenio."
+        )
+        return redirect("web:inicio")
+    lead = get_object_or_404(
+        Lead.objects.select_related("usuario", "carrera__instituto"),
+        pk=pk, carrera__instituto=instituto,
+    )
+    if not services.instituto_puede_ver(lead, por_enlace=False):
+        # Revocada o no entregada: sin datos personales.
+        messages.info(
+            request,
+            "Esa consulta ya no está disponible: la persona revocó su "
+            "consentimiento.",
+        )
+        return redirect("web:panel_instituto_consultas")
+
+    if request.method == "POST":
+        try:
+            services.responder_como_instituto(
+                lead, request.POST.get("cuerpo", ""), por_enlace=False
+            )
+        except services.MensajeNoPermitido as error:
+            messages.error(request, str(error))
+            lead.refresh_from_db()
+            return _render_bandeja(
+                request, instituto, False, lead, status=400,
+                borrador=request.POST.get("cuerpo", ""),
+            )
+        messages.success(
+            request,
+            "Enviamos tu respuesta. Le avisamos a la persona por correo.",
+        )
+        return redirect(
+            reverse("web:panel_instituto_consulta", args=[lead.pk])
+            + "#ultimo-mensaje"
+        )
+
+    lead = services.registrar_apertura_instituto(lead, por_enlace=False)
+    return _sin_cache(_render_bandeja(request, instituto, False, lead))

@@ -118,6 +118,22 @@ urlpatterns = [
         views_institucional.exportar_csv,
         name="panel_instituto_exportar_equipo",
     ),
+    # Bandeja de consultas de estudiantes del instituto.
+    path(
+        "panel/instituto/consultas/",
+        views_consultas.panel_consultas,
+        name="panel_instituto_consultas",
+    ),
+    path(
+        "panel/instituto/consultas/<int:pk>/",
+        views_consultas.panel_consulta,
+        name="panel_instituto_consulta",
+    ),
+    path(
+        "panel/instituto/<int:pk>/consultas/",
+        views_consultas.panel_consultas,
+        name="panel_instituto_consultas_equipo",
+    ),
     path(
         "panel/monitoreo/",
         views_monitoreo.panel_monitoreo,

@@ -1,0 +1,132 @@
+{% extends "web/base.html" %}
+{% load static %}
+
+{% block titulo %}Consultas de estudiantes · {{ instituto.nombre }} | EstuGuia{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{# En el celular, la conversación abierta ocupa toda la pantalla. #}
+{% block pie %}{% if lead_actual %}<div class="hidden md:block">{{ block.super }}</div>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block menu_movil %}{% if not lead_actual %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block contenido %}
+<main class="flex-1 bg-slate-50">
+  <div class="max-w-6xl mx-auto md:px-6 md:pt-8 md:pb-16{% if not lead_actual %} px-4 pt-8 pb-28{% endif %}">
+
+    <header class="mb-6 space-y-4{% if lead_actual %} hidden md:block{% endif %}">
+      {% if vista_previa %}
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-indigoSoft-50 border border-indigoSoft-100 text-sm text-indigoSoft-700">
+          <span class="inline-flex items-center gap-2 font-semibold"><i data-lucide="eye" class="w-4 h-4"></i> Vista previa del equipo: el detalle de cada consulta se audita en el admin.</span>
+          <a href="{% url 'web:panel_instituto_equipo' instituto.pk %}" class="text-xs font-semibold underline">Volver al panel</a>
+        </div>
+      {% else %}
+        <a href="{% url 'web:panel_instituto' %}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-600"><i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Volver al panel</a>
+      {% endif %}
+      <div>
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2"><i data-lucide="inbox" class="w-3.5 h-3.5"></i> Panel institucional</span>
+        <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Consultas de estudiantes</h1>
+        <p class="mt-2 text-sm text-slate-600 max-w-2xl">Personas que pidieron información sobre carreras de {{ instituto.nombre }} y autorizaron compartir sus datos. Si alguien revoca el permiso, su consulta deja de aparecer acá.</p>
+      </div>
+    </header>
+
+    <div class="md:grid md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)] md:gap-6 md:items-start">
+
+      {# Listado #}
+      <aside class="{% if lead_actual %}hidden md:block {% endif %}bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 overflow-hidden md:sticky md:top-20" aria-labelledby="titulo-listado">
+        <h2 id="titulo-listado" class="px-4 sm:px-5 py-3.5 border-b border-slate-100 font-display font-bold text-sm text-slate-900 flex items-center justify-between">
+          Consultas <span class="text-xs font-semibold text-slate-400">{{ consultas|length }}</span>
+        </h2>
+        <ul class="divide-y divide-slate-100 md:max-h-[calc(100dvh-12rem)] md:overflow-y-auto">
+          {% for consulta in consultas %}
+            <li>
+              <a href="{% if vista_previa %}{% url 'admin:interacciones_lead_change' consulta.pk %}{% else %}{% url 'web:panel_instituto_consulta' consulta.pk %}{% endif %}" class="flex items-start gap-3 px-4 sm:px-5 py-3.5 transition {% if lead_actual and consulta.pk == lead_actual.pk %}bg-brand-50/70 md:border-l-4 md:border-brand-500{% else %}hover:bg-slate-50{% endif %}"{% if lead_actual and consulta.pk == lead_actual.pk %} aria-current="page"{% endif %}>
+                <span class="w-10 h-10 shrink-0 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center font-display font-extrabold text-sm" aria-hidden="true">{{ consulta.usuario.nombre|slice:":1"|upper }}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-start justify-between gap-2">
+                    <span class="text-sm text-slate-900 truncate {% if consulta.sin_leer or consulta.estado == 'enviado' %}font-bold{% else %}font-semibold{% endif %}">{{ consulta.usuario.nombre }}</span>
+                    <time class="shrink-0 text-[11px] text-slate-400" datetime="{{ consulta.ultima_actividad|date:'c' }}">{{ consulta.ultima_actividad|date:"j/n" }}</time>
+                  </span>
+                  <span class="block text-xs text-slate-500 truncate">{{ consulta.carrera.nombre }}</span>
+                  <span class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {% include "web/parciales/estado_consulta.html" with lead=consulta %}
+                    {% if consulta.sin_responder %}
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold uppercase tracking-wide">Sin responder</span>
+                    {% endif %}
+                    {% if consulta.sin_leer %}
+                      <span class="ml-auto min-w-[1.25rem] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-5 text-center" title="Mensajes sin leer">{{ consulta.sin_leer }}<span class="sr-only"> sin leer</span></span>
+                    {% endif %}
+                  </span>
+                </span>
+              </a>
+            </li>
+          {% empty %}
+            <li class="px-5 py-12 text-center text-sm text-slate-500">
+              <i data-lucide="inbox" class="w-6 h-6 mx-auto mb-2 text-slate-300"></i>
+              Todavía no hay consultas de estudiantes. Cuando alguien pida información sobre una de tus carreras, aparece acá.
+            </li>
+          {% endfor %}
+        </ul>
+      </aside>
+
+      {% if lead_actual %}
+        {# Conversación #}
+        <section class="flex flex-col bg-white md:rounded-3xl md:border md:border-white md:shadow-xl md:shadow-indigoSoft-600/10 h-[calc(100dvh-4rem)] md:h-[min(46rem,calc(100dvh-9rem))] overflow-hidden" aria-labelledby="titulo-hilo">
+          <div class="flex items-center gap-2 sm:gap-3 px-2 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100">
+            <a href="{% url 'web:panel_instituto_consultas' %}" class="md:hidden w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100" aria-label="Volver a las consultas"><i data-lucide="arrow-left" class="w-5 h-5"></i></a>
+            <div class="min-w-0 flex-1">
+              <h2 id="titulo-hilo" class="font-display font-bold text-base text-slate-900 truncate">{{ lead_actual.usuario.nombre }}</h2>
+              <p class="text-xs text-slate-500 truncate">{{ lead_actual.carrera.nombre }}</p>
+            </div>
+            {% include "web/parciales/estado_consulta.html" with lead=lead_actual %}
+          </div>
+
+          <details class="group border-b border-slate-100 bg-white">
+            <summary class="list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-2 px-4 sm:px-5 py-2 text-xs font-semibold text-slate-600 cursor-pointer hover:text-brand-600">
+              <span class="inline-flex items-center gap-1.5"><i data-lucide="contact" class="w-3.5 h-3.5"></i> Datos de contacto</span>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <dl class="px-4 sm:px-5 pb-3 grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
+              <div class="min-w-0">
+                <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Correo</dt>
+                <dd><a href="mailto:{{ lead_actual.usuario.email }}" class="font-medium text-brand-600 hover:underline break-all">{{ lead_actual.usuario.email }}</a></dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Consentimiento</dt>
+                <dd class="text-slate-700">{{ lead_actual.consentimiento_en|date:"j/n/Y H:i" }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Solicitud</dt>
+                <dd class="text-slate-700">#{{ lead_actual.pk }}</dd>
+              </div>
+            </dl>
+            <p class="px-4 sm:px-5 pb-3 text-[11px] leading-snug text-slate-500">Datos compartidos solo para responder esta consulta, según el convenio con ESTUGUIA y la Ley 25.326.</p>
+          </details>
+
+          <div class="flex-1 overflow-y-auto overscroll-contain bg-slate-50/70 px-3 sm:px-5 py-4" data-hilo>
+            {% include "web/parciales/hilo_mensajes.html" with soy="instituto" nombre_otro=lead_actual.usuario.nombre %}
+          </div>
+
+          <div class="border-t border-slate-100 bg-white px-3 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {% if hilo_abierto %}
+              {% url 'web:panel_instituto_consulta' lead_actual.pk as accion %}
+              {% include "web/parciales/caja_mensaje.html" with accion=accion placeholder="Escribí tu respuesta…" %}
+              <p class="mt-2 px-1 text-[11px] text-slate-400">Le avisamos por correo a {{ lead_actual.usuario.nombre }} cuando respondas.</p>
+            {% else %}
+              <p class="flex items-start gap-2 text-xs text-slate-600 bg-slate-50 rounded-2xl px-4 py-3"><i data-lucide="check-check" class="w-4 h-4 shrink-0 text-slate-400"></i><span>La persona cerró esta consulta{% if lead_actual.cerrado_en %} el {{ lead_actual.cerrado_en|date:"j/n/Y" }}{% endif %}. Ya no se pueden enviar mensajes.</span></p>
+            {% endif %}
+          </div>
+        </section>
+      {% else %}
+        <section class="hidden md:flex flex-col items-center justify-center text-center bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 h-[min(46rem,calc(100dvh-9rem))] px-8">
+          <span class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mb-4"><i data-lucide="messages-square" class="w-7 h-7"></i></span>
+          <p class="font-display font-bold text-slate-900">Elegí una consulta</p>
+          <p class="mt-1 text-sm text-slate-500 max-w-xs">{% if vista_previa %}El detalle de cada conversación se abre en el admin.{% else %}Vas a ver la conversación con la persona y podés responderle desde acá.{% endif %}</p>
+        </section>
+      {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'web/js/consultas.js' %}" defer></script>
+{% endblock %}

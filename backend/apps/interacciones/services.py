@@ -26,6 +26,8 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.mail import EmailMessage, send_mail
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Max, Q
+from django.db.models.functions import Coalesce
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -383,12 +385,16 @@ def lead_por_token(token):
     )
 
 
-def instituto_puede_ver(lead):
-    """El enlace muestra los datos: entregado, sin revocar y vigente."""
+def instituto_puede_ver(lead, por_enlace=True):
+    """El instituto puede ver los datos: entregado y sin revocar.
+
+    Por el enlace del correo, además, el token tiene que estar vigente.
+    Desde el panel institucional (cuenta autenticada) no se mira el token.
+    """
     return (
         lead.estado in ESTADOS_ENTREGADOS
         and lead.revocado_en is None
-        and lead.token_vigente
+        and (lead.token_vigente or not por_enlace)
     )
 
 
@@ -397,13 +403,14 @@ def hilo_abierto(lead):
     return lead.estado in ESTADOS_HILO_ABIERTO and lead.revocado_en is None
 
 
-def registrar_apertura_instituto(lead):
-    """El instituto abrió el enlace: marca la apertura y lo leído.
+def registrar_apertura_instituto(lead, por_enlace=True):
+    """El instituto abrió la consulta (enlace o panel): marca la apertura
+    y lo leído.
 
     La primera apertura pasa el lead de «enviado» a «visto por el
     instituto» y guarda la fecha. Devuelve el lead actualizado.
     """
-    if not instituto_puede_ver(lead):
+    if not instituto_puede_ver(lead, por_enlace):
         return lead
     ahora = timezone.now()
     Lead.objects.filter(pk=lead.pk, visto_en__isnull=True).update(
@@ -433,8 +440,8 @@ def _lead_bloqueado(lead):
     )
 
 
-def responder_como_instituto(lead, cuerpo):
-    """Respuesta del instituto desde su enlace.
+def responder_como_instituto(lead, cuerpo, por_enlace=True):
+    """Respuesta del instituto desde su enlace o su panel.
 
     Pasa el lead a «en conversación» y avisa a la persona por correo.
     Lanza ``MensajeNoPermitido``.
@@ -442,7 +449,9 @@ def responder_como_instituto(lead, cuerpo):
     cuerpo = _limpiar_cuerpo(cuerpo)
     with transaction.atomic():
         lead = _lead_bloqueado(lead)
-        if not (instituto_puede_ver(lead) and hilo_abierto(lead)):
+        if not (
+            instituto_puede_ver(lead, por_enlace) and hilo_abierto(lead)
+        ):
             raise MensajeNoPermitido(
                 "Esta consulta ya no admite respuestas."
             )
@@ -520,6 +529,80 @@ def consultas_sin_leer(usuario):
         remitente_tipo=MensajeLead.Remitente.INSTITUTO,
         leido_en__isnull=True,
     ).count()
+
+
+def consultas_del_instituto(instituto):
+    """Consultas que el instituto puede ver en su panel.
+
+    Solo las entregadas y con el consentimiento vigente; la de actividad
+    más reciente primero. Cada una trae ``sin_leer`` (mensajes de la
+    persona sin leer), ``cantidad_mensajes``, ``ultima_actividad`` y
+    ``sin_responder``.
+    """
+    estudiante = Q(
+        mensajes__remitente_tipo=MensajeLead.Remitente.ESTUDIANTE
+    )
+    consultas = list(
+        Lead.objects.filter(
+            carrera__instituto=instituto,
+            estado__in=ESTADOS_ENTREGADOS,
+            revocado_en__isnull=True,
+        )
+        .select_related("usuario", "carrera")
+        .annotate(
+            sin_leer=Count(
+                "mensajes",
+                filter=estudiante & Q(mensajes__leido_en__isnull=True),
+            ),
+            cantidad_mensajes=Count("mensajes"),
+            ultima_actividad=Coalesce(
+                Max("mensajes__creado_en"), "consentimiento_en"
+            ),
+            ultima_de_estudiante=Max(
+                "mensajes__creado_en", filter=estudiante
+            ),
+            ultima_de_instituto=Max(
+                "mensajes__creado_en",
+                filter=Q(
+                    mensajes__remitente_tipo=MensajeLead.Remitente.INSTITUTO
+                ),
+            ),
+        )
+        .order_by("-ultima_actividad", "-pk")
+    )
+    for lead in consultas:
+        # Abierta y sin respuesta del instituto a lo último que escribió
+        # la persona (o sin ninguna respuesta todavía).
+        lead.sin_responder = hilo_abierto(lead) and (
+            lead.ultima_de_instituto is None
+            or (
+                lead.ultima_de_estudiante is not None
+                and lead.ultima_de_estudiante > lead.ultima_de_instituto
+            )
+        )
+    return consultas
+
+
+def consultas_pendientes_del_instituto(instituto):
+    """Consultas que el instituto no abrió o con mensajes sin leer."""
+    if instituto is None:
+        return 0
+    return (
+        Lead.objects.filter(
+            carrera__instituto=instituto,
+            estado__in=ESTADOS_ENTREGADOS,
+            revocado_en__isnull=True,
+        )
+        .filter(
+            Q(estado=Lead.Estado.ENVIADO)
+            | Q(
+                mensajes__remitente_tipo=MensajeLead.Remitente.ESTUDIANTE,
+                mensajes__leido_en__isnull=True,
+            )
+        )
+        .distinct()
+        .count()
+    )
 
 
 def _avisar_respuesta_a_estudiante(mensaje):
