@@ -173,6 +173,9 @@ h1, h2, h3, h4, h5 {
     min-height: 4.25rem;
     padding: 0 1.5rem;
     box-sizing: border-box;
+    /* #container es flex en columna: sin esto, el encabezado se achica y
+       la barra de usuario se monta sobre el contenido en el celular. */
+    flex-shrink: 0;
 }
 
 #site-name {
@@ -268,6 +271,27 @@ h1, h2, h3, h4, h5 {
 #user-tools strong {
     color: var(--eg-slate-900);
     font-weight: 600;
+}
+
+.eg-saludo {
+    margin-right: 0.35rem;
+}
+
+.eg-enlaces-usuario {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem;
+}
+
+.eg-sep {
+    color: var(--eg-slate-300);
+    font-weight: 400;
+}
+
+#logout-form {
+    display: inline-flex;
+    margin: 0;
 }
 
 #user-tools a,
@@ -1418,7 +1442,49 @@ a.eg-lead-chip:hover {
         display: none;
     }
 
-    #user-tools {
+    /* Barra de usuario en el celular: correo arriba (recortado si es
+       largo) y enlaces abajo, sin salirse de la pantalla. «#header»
+       gana sobre responsive.css del admin, que se carga después. */
+    #header #user-tools {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.2rem;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0.45rem 0.6rem;
         border-radius: var(--eg-radio-2xl);
+        line-height: 1.3;
+        text-align: center;
+    }
+
+    #header .eg-saludo {
+        display: block;
+        max-width: 100%;
+        margin: 0;
+        overflow: hidden;
+        font-size: 0.75rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #header .eg-enlaces-usuario {
+        justify-content: center;
+        gap: 0.15rem 0.35rem;
+    }
+
+    /* Sin barras sueltas cuando un enlace pasa a la línea siguiente. */
+    #header .eg-sep {
+        display: none;
+    }
+
+    #header #user-tools a,
+    #header #logout-form button {
+        padding: 0.35rem 0.55rem;
+        font-size: 0.8125rem;
+        line-height: 1.2;
+        white-space: nowrap;
     }
 }
