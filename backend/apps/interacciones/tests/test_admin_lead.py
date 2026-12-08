@@ -71,8 +71,12 @@ class DetalleLeadAdminTests:
             args=[lead.carrera.instituto.pk],
         ) in html
         assert 'data-eg-estado="enviado"' in html
-        assert "eg-insignia--lead-enviado" in html
+        assert "eg-lead-pill--enviado" in html
         assert "Sin responder" in html
+        # Sin el subtítulo crudo «Lead <correo> → <carrera> (<estado>)»,
+        # ni en la página ni en la pestaña del navegador.
+        assert str(lead) not in html
+        assert "Solicitud de información #" in html
 
     def test_tiempo_de_primera_respuesta(self, cliente_admin, lead):
         responder_a_los(lead, 14)
@@ -94,10 +98,13 @@ class DetalleLeadAdminTests:
         html = cliente_admin.get(url_detalle(lead)).content.decode()
 
         for titulo in (
-            "Consentimiento otorgado", "Abierto por el instituto",
-            "Cierre / revocación", "Vencimiento del enlace",
+            "Consentimiento", "Primera apertura", "Estado / cierre",
+            "Vencimiento del enlace",
         ):
             assert titulo in html
+        assert html.count('class="eg-lead-hito ') == 4
+        # Tarjetas, no listas numeradas.
+        assert "<ol" not in html.split('class="eg-lead"')[1]
         assert "Todavía no" not in html
         assert "Ley 25.326" not in html
 
@@ -130,14 +137,16 @@ class DetalleLeadAdminTests:
         # Ya no está la tabla inline editable.
         assert "mensajes-TOTAL_FORMS" not in html
 
-    def test_conserva_historial_y_migas(self, cliente_admin, lead):
+    def test_migas_sin_boton_historial(self, cliente_admin, lead):
         html = cliente_admin.get(url_detalle(lead)).content.decode()
 
+        assert 'class="breadcrumbs"' in html
+        assert reverse("admin:interacciones_lead_changelist") in html
+        assert f"Solicitud #{lead.pk}" in html
+        assert 'class="historylink"' not in html
         assert reverse(
             "admin:interacciones_lead_history", args=[lead.pk]
-        ) in html
-        assert reverse("admin:interacciones_lead_changelist") in html
-        assert 'class="breadcrumbs"' in html
+        ) not in html
 
 
 class EstilosYMarcoLeadAdminTests:
