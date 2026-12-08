@@ -10,6 +10,7 @@ from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 
 from apps.cuentas import servicios
+from apps.cuentas.correo import validar_correo_real
 from apps.cuentas.models import Usuario
 
 
@@ -70,6 +71,11 @@ class RegistroSerializer(_DeclaracionesMixin):
             raise serializers.ValidationError(
                 "Ya existe una cuenta con este correo."
             )
+        # Correo real: sintaxis, no descartable y dominio con MX.
+        try:
+            validar_correo_real(valor)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(list(error.messages))
         return valor
 
     def validate_declara_mayor_18(self, valor):

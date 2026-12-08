@@ -278,12 +278,42 @@ ORIENTACION_MENSAJE = env(
 # ---------------------------------------------------------------------
 # Google Sign-In (OAuth 2.0)
 # ---------------------------------------------------------------------
+# Client ID web (Google Cloud > Credenciales > ID de cliente de OAuth).
+GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
+# El flujo de Google Identity Services valida un ID token y no usa el
+# secret; se lee para tenerlo disponible si se suma el flujo con código.
+GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
+# Client IDs aceptados al validar el ID token (web y Android).
 GOOGLE_OAUTH_CLIENT_IDS = env.list("GOOGLE_OAUTH_CLIENT_IDS", default=[])
-# Client ID que usa el botón de Google del sitio web. Por defecto, el
-# primero de GOOGLE_OAUTH_CLIENT_IDS.
+if GOOGLE_OAUTH_CLIENT_ID and (
+    GOOGLE_OAUTH_CLIENT_ID not in GOOGLE_OAUTH_CLIENT_IDS
+):
+    GOOGLE_OAUTH_CLIENT_IDS = [
+        GOOGLE_OAUTH_CLIENT_ID, *GOOGLE_OAUTH_CLIENT_IDS
+    ]
+# Client ID que usa el botón de Google del sitio web. Por defecto,
+# GOOGLE_OAUTH_CLIENT_ID o el primero de GOOGLE_OAUTH_CLIENT_IDS. Sin
+# client ID el botón no se muestra.
 GOOGLE_OAUTH_WEB_CLIENT_ID = env(
     "GOOGLE_OAUTH_WEB_CLIENT_ID",
     default=GOOGLE_OAUTH_CLIENT_IDS[0] if GOOGLE_OAUTH_CLIENT_IDS else "",
+)
+
+# ---------------------------------------------------------------------
+# Registro con correo real y verificado
+# ---------------------------------------------------------------------
+# Comprueba que el dominio del correo tenga registros MX (o A).
+CORREO_VERIFICAR_DNS = env.bool("CORREO_VERIFICAR_DNS", default=True)
+CORREO_DNS_TIMEOUT_SEGUNDOS = env.float(
+    "CORREO_DNS_TIMEOUT_SEGUNDOS", default=3.0
+)
+# Validez del enlace de activación y espera entre reenvíos.
+ACTIVACION_VALIDEZ_HORAS = env.int("ACTIVACION_VALIDEZ_HORAS", default=24)
+ACTIVACION_REENVIO_SEGUNDOS = env.int(
+    "ACTIVACION_REENVIO_SEGUNDOS", default=60
+)
+ACTIVACION_REENVIOS_POR_HORA = env.int(
+    "ACTIVACION_REENVIOS_POR_HORA", default=5
 )
 
 # ---------------------------------------------------------------------

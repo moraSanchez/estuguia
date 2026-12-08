@@ -10,6 +10,7 @@ from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo.models import AreaEstudio, Localidad
 from apps.comunidad.models import Publicacion, Relacion
 from apps.cuentas import avatar, servicios
+from apps.cuentas.correo import validar_correo_real
 from apps.cuentas.models import RangoEtario, Usuario
 
 # Clases del sistema visual (wireframe) para inputs y selects.
@@ -55,6 +56,8 @@ class LoginForm(forms.Form):
     def __init__(self, *args, request=None, **kwargs):
         self.request = request
         self.usuario = None
+        # Correo de una cuenta que espera activación (para reenviarla).
+        self.cuenta_pendiente_email = ""
         super().__init__(*args, **kwargs)
 
     def clean(self):
@@ -64,6 +67,15 @@ class LoginForm(forms.Form):
         self.usuario = authenticate(
             self.request, username=datos["email"], password=datos["password"]
         )
+        if self.usuario is None and servicios.cuenta_pendiente(
+            datos["email"], datos["password"]
+        ):
+            self.cuenta_pendiente_email = datos["email"].lower()
+            raise forms.ValidationError(
+                "Todavía no activaste tu cuenta. Abrí el enlace que te "
+                "mandamos por correo o pedí uno nuevo.",
+                code="cuenta_pendiente",
+            )
         if self.usuario is None:
             raise forms.ValidationError(
                 "El email o la contraseña no son válidos. Por favor, revisá "
@@ -118,12 +130,25 @@ class RegistroForm(forms.Form):
         },
     )
 
+    def __init__(self, *args, **kwargs):
+        self.cuenta_pendiente_email = ""
+        super().__init__(*args, **kwargs)
+
     def clean_email(self):
-        email = self.cleaned_data["email"].lower()
-        if Usuario.objects.filter(email__iexact=email).exists():
+        email = self.cleaned_data["email"].strip().lower()
+        existente = Usuario.objects.filter(email__iexact=email).first()
+        if existente is not None and existente.verificacion_pendiente:
+            self.cuenta_pendiente_email = email
+            raise forms.ValidationError(
+                "Ya empezaste el registro con este correo. Revisá tu "
+                "bandeja de entrada o pedí un nuevo enlace de activación."
+            )
+        if existente is not None:
             raise forms.ValidationError(
                 "Este email ya está registrado. Iniciá sesión."
             )
+        # Correo real: sintaxis, no descartable y dominio con MX.
+        validar_correo_real(email)
         return email
 
     def clean(self):
@@ -146,10 +171,12 @@ class RegistroForm(forms.Form):
         ).strip()
 
     def save(self):
+        # Desde la web, la cuenta queda pendiente hasta activar el correo.
         return servicios.registrar_usuario(
             email=self.cleaned_data["email"],
             nombre=self.nombre_completo(),
             password=self.cleaned_data["password"],
+            verificar_correo=True,
         )
 
 

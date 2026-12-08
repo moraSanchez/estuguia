@@ -80,6 +80,8 @@ from .forms_panel import CarreraPanelForm, OfertasFormSet, PeriodosFormSet
 PUBLICADA = Carrera.Estado.PUBLICADA
 BACKEND_SESION = "django.contrib.auth.backends.ModelBackend"
 SESION_GOOGLE = "registro_google"
+# Correo de la cuenta recién registrada que espera activación.
+SESION_ACTIVACION = "activacion_email"
 
 # Opciones de los filtros del buscador (valor, etiqueta).
 OPCIONES_ZONA = [
@@ -821,13 +823,9 @@ def registrarse(request):
     form = RegistroForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         usuario = form.save()
-        login(request, usuario, backend=BACKEND_SESION)
-        messages.success(
-            request,
-            f"¡Gracias por sumarte, {form.cleaned_data['nombre']}! "
-            "Completá tu perfil.",
-        )
-        return redirect("web:perfil")
+        # La cuenta queda pendiente: se activa con el enlace del correo.
+        request.session[SESION_ACTIVACION] = usuario.email
+        return redirect("web:activacion_enviada")
     return render(
         request,
         "web/cuenta/ingresar.html",

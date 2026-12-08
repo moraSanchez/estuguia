@@ -3,6 +3,7 @@ from django.urls import path
 
 from . import (
     views,
+    views_activacion,
     views_consultas,
     views_derechos,
     views_favoritos,
@@ -149,6 +150,22 @@ urlpatterns = [
         "registrarse/google/",
         views.registrarse_google,
         name="registrarse_google",
+    ),
+    # Activación de la cuenta por correo (registro con contraseña).
+    path(
+        "registrarse/revisa-tu-correo/",
+        views_activacion.activacion_enviada,
+        name="activacion_enviada",
+    ),
+    path(
+        "registrarse/reenviar-activacion/",
+        views_activacion.reenviar_activacion,
+        name="reenviar_activacion",
+    ),
+    path(
+        "cuenta/activar/<str:token>/",
+        views_activacion.activar_cuenta,
+        name="activar_cuenta",
     ),
     path("salir/", views.salir, name="salir"),
     path("perfil/", views.perfil, name="perfil"),

@@ -4,7 +4,7 @@
 {% block titulo %}{% if modo == "registro" %}Crear cuenta{% else %}Iniciar sesión{% endif %} | EstuGuia{% endblock %}
 
 {% block head %}
-  {% if modo == "login" and google_client_id %}
+  {% if google_client_id %}
     <script src="https://accounts.google.com/gsi/client" async></script>
   {% endif %}
 {% endblock %}
@@ -27,9 +27,47 @@
     <a href="{% url 'web:registrarse' %}" class="text-center py-2 rounded-full transition {% if modo == 'registro' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'registro' %} aria-current="page"{% endif %}>Registrarse</a>
   </nav>
 
-  {% if form.non_field_errors %}
+  {% if form.cuenta_pendiente_email %}
+    {# Cuenta registrada que todavía no activó el correo. #}
+    <div class="mb-4 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900" role="alert">
+      <p class="flex items-start gap-2 text-sm font-semibold"><i data-lucide="mail-warning" class="w-4 h-4 mt-0.5 shrink-0"></i> <span>{% if modo == "registro" %}Ya empezaste el registro con este correo.{% else %}Todavía no activaste tu cuenta.{% endif %}</span></p>
+      <p class="mt-1 text-xs text-amber-800">Abrí el enlace que te mandamos a <strong class="break-all">{{ form.cuenta_pendiente_email }}</strong>. Si no lo encontrás (revisá spam), pedí uno nuevo.</p>
+      <form method="post" action="{% url 'web:reenviar_activacion' %}" class="mt-3">
+        {% csrf_token %}
+        <input type="hidden" name="email" value="{{ form.cuenta_pendiente_email }}">
+        <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-white border border-amber-300 text-sm font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"><i data-lucide="send" class="w-4 h-4"></i> Reenviar el correo de activación</button>
+      </form>
+    </div>
+  {% elif form.non_field_errors %}
     <div class="mb-4 p-3 text-sm font-semibold rounded-2xl flex items-start gap-2 bg-rose-50 border border-rose-200 text-rose-700" role="alert">
       <i data-lucide="circle-alert" class="w-4 h-4 mt-0.5 shrink-0"></i> <span>{{ form.non_field_errors|join:" " }}</span>
+    </div>
+  {% endif %}
+
+  {% if google_client_id %}
+    {# Google Identity Services: envía el ID token por POST a login_uri. #}
+    <div id="g_id_onload"
+         data-client_id="{{ google_client_id }}"
+         data-login_uri="{{ request.scheme }}://{{ request.get_host }}{% url 'web:ingresar_google' %}"
+         data-ux_mode="redirect"
+         data-auto_prompt="false"></div>
+    <div class="flex justify-center min-h-[44px] overflow-hidden" data-boton-google>
+      <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large" data-text="continue_with" data-shape="pill" data-logo_alignment="center" data-locale="es-419" data-width="320"></div>
+    </div>
+    <script>
+      // Botón de Google al ancho de la tarjeta (GIS acepta 200–400 px).
+      (function () {
+        var caja = document.querySelector("[data-boton-google]");
+        var boton = caja && caja.querySelector(".g_id_signin");
+        if (boton) boton.dataset.width = String(Math.max(200, Math.min(400, caja.clientWidth)));
+      })();
+    </script>
+    {% if modo == "registro" %}
+      <p class="mt-2 text-center text-[11px] text-slate-500">Si es tu primera vez, te vamos a pedir que confirmes que sos mayor de 18 años y aceptes los Términos.</p>
+    {% endif %}
+    <div class="relative py-5 flex items-center justify-center text-[11px] uppercase font-bold text-slate-400">
+      <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+      <span class="relative bg-white px-3">o continuá con tu correo</span>
     </div>
   {% endif %}
 
@@ -56,26 +94,14 @@
     {% endif %}
 
     <button type="submit" class="w-full btn-gradient-primary text-white font-semibold py-3 rounded-full text-sm inline-flex items-center justify-center gap-2 cursor-pointer">
-      {% if modo == "registro" %}Registrarme y comenzar{% else %}Ingresar{% endif %}
+      {% if modo == "registro" %}Crear mi cuenta{% else %}Ingresar{% endif %}
       <i data-lucide="arrow-right" class="w-4 h-4"></i>
     </button>
   </form>
 
-  {% if modo == "login" and google_client_id %}
-    <div class="relative py-5 flex items-center justify-center text-[11px] uppercase font-bold text-slate-400">
-      <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
-      <span class="relative bg-white px-3">o continuá con</span>
-    </div>
-    {# Google Identity Services: envía el ID token por POST a login_uri. #}
-    <div id="g_id_onload"
-         data-client_id="{{ google_client_id }}"
-         data-login_uri="{{ request.scheme }}://{{ request.get_host }}{% url 'web:ingresar_google' %}"
-         data-ux_mode="redirect"
-         data-auto_prompt="false"
-         data-locale="es-419"></div>
-    <div class="flex justify-center">
-      <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large" data-text="continue_with" data-shape="pill" data-logo_alignment="center" data-width="320"></div>
-    </div>
+
+  {% if modo == "registro" %}
+    <p class="mt-3 text-center text-[11px] text-slate-500">Te vamos a mandar un correo para confirmar tu dirección antes de activar la cuenta.</p>
   {% endif %}
 
   <p class="mt-6 text-center text-xs text-slate-500">
