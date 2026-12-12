@@ -271,10 +271,12 @@ class ConvenioAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
         "instituto", "tipo", "estado", "fecha_inicio", "plan",
         "estado_suscripcion", "suscripcion_vence",
     )
-    list_filter = ("tipo", "estado", "plan", "estado_suscripcion")
+    list_filter = (
+        "tipo", "estado", "plan", "estado_suscripcion", "cancelar_al_vencer",
+    )
     search_fields = ("instituto__nombre", "email_contacto")
     autocomplete_fields = ("instituto",)
-    readonly_fields = ("pagos_mercadopago",)
+    readonly_fields = ("pagos_mercadopago", "cancelacion_solicitada_en")
     fieldsets = (
         (None, {
             "fields": (
@@ -289,7 +291,8 @@ class ConvenioAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
             ),
             "fields": (
                 "plan", "estado_suscripcion", "suscripcion_inicio",
-                "suscripcion_vence", "pagos_mercadopago",
+                "suscripcion_vence", "cancelar_al_vencer",
+                "cancelacion_solicitada_en", "pagos_mercadopago",
             ),
         }),
     )

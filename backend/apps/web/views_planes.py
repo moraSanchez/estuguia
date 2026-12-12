@@ -10,6 +10,9 @@
   de la URL nunca activan un plan por sí solos. Con un sitio local
   Mercado Pago no vuelve: al abrir los planes se buscan los pagos de los
   intentos pendientes.
+- /panel/instituto/planes/cancelar/ y /mantener/: cancelación programada
+  del plan pago (sigue hasta su vencimiento) y su anulación.
+- /panel/instituto/planes/pagos/<id>/: comprobante de un pago aprobado.
 - /pagos/mercadopago/webhook/: notificaciones de Mercado Pago (POST,
   sin CSRF ni sesión, con firma si hay ``MERCADOPAGO_WEBHOOK_SECRET``).
 
@@ -22,7 +25,7 @@ from functools import wraps
 from django.conf import settings
 from django.contrib import messages
 from django.http import Http404, HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import (
@@ -130,7 +133,9 @@ def confirmar_plan(request, instituto, codigo):
     if convenio is None:
         messages.error(request, SIN_CONVENIO)
         return volver
-    if _es_plan_actual(convenio, plan):
+    # Un plan pago vigente se puede renovar antes de que venza (el
+    # período nuevo se suma); el Básico vigente no tiene nada que hacer.
+    if _es_plan_actual(convenio, plan) and plan.gratuito:
         messages.info(request, f"El Plan {plan.nombre} ya es tu plan actual.")
         return volver
 
@@ -166,6 +171,7 @@ def confirmar_plan(request, instituto, codigo):
         return redirect(url)
 
     return render(request, "web/panel_instituto_plan_confirmar.html", {
+        "renovacion": _es_plan_actual(convenio, plan),
         "instituto": instituto,
         "convenio": convenio,
         "plan": plan,
@@ -174,6 +180,77 @@ def confirmar_plan(request, instituto, codigo):
         "mostrar_ayuda_configuracion": settings.DEBUG,
         "dias": settings.SUSCRIPCION_DIAS,
     })
+
+
+@require_POST
+@_cuenta_instituto
+def cancelar_plan(request, instituto):
+    """Cancelación programada: el plan sigue hasta su vencimiento."""
+    convenio = _convenio(request, instituto)
+    if convenio is None:
+        messages.error(request, SIN_CONVENIO)
+    else:
+        try:
+            convenio = services.programar_cancelacion(convenio)
+        except services.CambioNoPermitido as error:
+            messages.info(request, str(error))
+        else:
+            messages.success(
+                request,
+                f"Listo: tu Plan {convenio.get_plan_display()} sigue hasta "
+                f"el {convenio.suscripcion_vence:%d/%m/%Y} y después pasa "
+                "al Plan Básico.",
+            )
+    return redirect("web:panel_instituto_planes")
+
+
+@require_POST
+@_cuenta_instituto
+def mantener_plan(request, instituto):
+    """Deshace la cancelación programada antes del vencimiento."""
+    convenio = _convenio(request, instituto)
+    if convenio is None:
+        messages.error(request, SIN_CONVENIO)
+    else:
+        try:
+            convenio = services.deshacer_cancelacion(convenio)
+        except services.CambioNoPermitido as error:
+            messages.info(request, str(error))
+        else:
+            messages.success(
+                request,
+                f"Perfecto: mantenés el Plan {convenio.get_plan_display()}.",
+            )
+    return redirect("web:panel_instituto_planes")
+
+
+@require_safe
+@_cuenta_instituto
+def comprobante_pago(request, instituto, pk):
+    """Detalle de un pago aprobado del instituto (para imprimir)."""
+    pago = get_object_or_404(
+        PagoSuscripcion.objects.select_related("convenio__instituto"),
+        pk=pk, convenio__instituto=instituto,
+        estado=PagoSuscripcion.Estado.APPROVED,
+    )
+    datos_mp = pago.metadatos.get("pago_mp", {})
+    return render(request, "web/panel_instituto_comprobante.html", {
+        "instituto": instituto,
+        "pago": pago,
+        "medio_pago": MEDIOS_PAGO.get(
+            datos_mp.get("payment_type_id"), ""
+        ),
+    })
+
+
+MEDIOS_PAGO = {
+    "credit_card": "Tarjeta de crédito",
+    "debit_card": "Tarjeta de débito",
+    "prepaid_card": "Tarjeta prepaga",
+    "account_money": "Dinero en cuenta de Mercado Pago",
+    "ticket": "Pago en efectivo",
+    "bank_transfer": "Transferencia",
+}
 
 
 MENSAJES_ESTADO = {

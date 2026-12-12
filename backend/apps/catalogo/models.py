@@ -361,6 +361,14 @@ class Convenio(models.Model):
         "vencimiento / próxima renovación", null=True, blank=True,
         help_text="Vacío en el Plan Básico: no vence.",
     )
+    # Cancelación programada: el plan pago sigue hasta su vencimiento y
+    # ese día pasa al Básico, sin perder los días pagados.
+    cancelar_al_vencer = models.BooleanField(
+        "pasa al Básico al vencer", default=False, db_default=False
+    )
+    cancelacion_solicitada_en = models.DateTimeField(
+        "cancelación pedida el", null=True, blank=True
+    )
 
     # Tipos de convenio que habilitan el envío de leads (CU08, paso 2).
     TIPOS_CON_LEADS = (Tipo.CAPTACION, Tipo.PILOTO)

@@ -22,6 +22,7 @@ PESTANAS = {
     "panel_instituto_consulta": "panel",
     "panel_instituto_planes": "panel",
     "panel_instituto_plan_confirmar": "panel",
+    "panel_instituto_comprobante": "panel",
     "panel_carrera": "panel",
 }
 

@@ -134,6 +134,21 @@ urlpatterns = [
         name="panel_instituto_planes_retorno",
     ),
     path(
+        "panel/instituto/planes/cancelar/",
+        views_planes.cancelar_plan,
+        name="panel_instituto_plan_cancelar",
+    ),
+    path(
+        "panel/instituto/planes/mantener/",
+        views_planes.mantener_plan,
+        name="panel_instituto_plan_mantener",
+    ),
+    path(
+        "panel/instituto/planes/pagos/<int:pk>/",
+        views_planes.comprobante_pago,
+        name="panel_instituto_comprobante",
+    ),
+    path(
         "panel/instituto/planes/<slug:codigo>/",
         views_planes.confirmar_plan,
         name="panel_instituto_plan_confirmar",

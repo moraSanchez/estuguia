@@ -6,7 +6,12 @@ Reglas:
   URL de retorno), con la misma referencia, el mismo monto y en ARS.
 - Cada pago aprobado habilita ``SUSCRIPCION_DIAS`` días. Si renueva el
   mismo plan antes de que venza, el período se suma al vigente.
-- Pasar al Plan Básico no pasa por Mercado Pago y es inmediato.
+- Pasar al Plan Básico no pasa por Mercado Pago y es inmediato. La
+  cancelación programada, en cambio, mantiene el plan pago hasta su
+  vencimiento y ese día lo pasa al Básico.
+- Al vencer sin cancelación, el plan queda «vencida» para renovarlo. El
+  vencimiento se aplica al abrir el panel de planes y con el comando
+  diario ``vencer_suscripciones``.
 - Cada cambio del convenio queda en la auditoría (sin administradora:
   lo hizo el sistema o el instituto).
 """
@@ -91,18 +96,93 @@ def _guardar_auditado(convenio, anteriores, campos):
 
 
 def actualizar_vencimiento(convenio, hoy=None):
-    """Marca como vencido un plan pago cuyo período terminó."""
+    """Aplica el fin de un plan pago cuyo período terminó.
+
+    Con cancelación programada pasa al Plan Básico desde el día siguiente
+    al vencimiento; sin ella queda vencido, a la espera de una renovación.
+    """
     hoy = hoy or timezone.localdate()
     if (
-        convenio is not None
-        and convenio.plan_pago
-        and convenio.estado_suscripcion == EstadoSuscripcion.ACTIVA
-        and convenio.suscripcion_vence is not None
-        and convenio.suscripcion_vence < hoy
+        convenio is None
+        or not convenio.plan_pago
+        or convenio.estado_suscripcion != EstadoSuscripcion.ACTIVA
+        or convenio.suscripcion_vence is None
+        or convenio.suscripcion_vence >= hoy
     ):
-        anteriores = instantanea_desde_db(convenio)
+        return convenio
+    anteriores = instantanea_desde_db(convenio)
+    if convenio.cancelar_al_vencer:
+        convenio.suscripcion_inicio = (
+            convenio.suscripcion_vence + timedelta(days=1)
+        )
+        convenio.plan = planes.Plan.BASICO
+        convenio.suscripcion_vence = None
+        convenio.cancelar_al_vencer = False
+        convenio.cancelacion_solicitada_en = None
+        campos = [
+            "plan", "suscripcion_inicio", "suscripcion_vence",
+            "cancelar_al_vencer", "cancelacion_solicitada_en",
+        ]
+    else:
         convenio.estado_suscripcion = EstadoSuscripcion.VENCIDA
-        _guardar_auditado(convenio, anteriores, ["estado_suscripcion"])
+        campos = ["estado_suscripcion"]
+    _guardar_auditado(convenio, anteriores, campos)
+    return convenio
+
+
+def vencer_suscripciones(hoy=None):
+    """Aplica todos los vencimientos pendientes. Devuelve cuántos."""
+    hoy = hoy or timezone.localdate()
+    vencidos = Convenio.objects.filter(
+        estado_suscripcion=EstadoSuscripcion.ACTIVA,
+        suscripcion_vence__lt=hoy,
+    ).exclude(plan=planes.Plan.BASICO)
+    cantidad = 0
+    for convenio in vencidos:
+        with transaction.atomic():
+            convenio = Convenio.objects.select_for_update().get(
+                pk=convenio.pk
+            )
+            actualizar_vencimiento(convenio, hoy)
+            cantidad += 1
+    return cantidad
+
+
+def programar_cancelacion(convenio):
+    """El plan pago sigue hasta su vencimiento y después pasa al Básico."""
+    with transaction.atomic():
+        convenio = Convenio.objects.select_for_update().get(pk=convenio.pk)
+        if not convenio.plan_pago or not convenio.plan_vigente():
+            raise CambioNoPermitido(
+                "Solo se puede cancelar un plan pago vigente."
+            )
+        if convenio.cancelar_al_vencer:
+            raise CambioNoPermitido(
+                "La cancelación ya estaba programada."
+            )
+        anteriores = instantanea_desde_db(convenio)
+        convenio.cancelar_al_vencer = True
+        convenio.cancelacion_solicitada_en = timezone.now()
+        _guardar_auditado(convenio, anteriores, [
+            "cancelar_al_vencer", "cancelacion_solicitada_en",
+        ])
+    return convenio
+
+
+def deshacer_cancelacion(convenio):
+    """Mantiene el plan: deja sin efecto la cancelación programada."""
+    with transaction.atomic():
+        convenio = Convenio.objects.select_for_update().get(pk=convenio.pk)
+        if not convenio.cancelar_al_vencer or not convenio.plan_vigente():
+            raise CambioNoPermitido(
+                "No hay una cancelación programada para deshacer."
+            )
+        anteriores = instantanea_desde_db(convenio)
+        convenio.cancelar_al_vencer = False
+        convenio.cancelacion_solicitada_en = None
+        _guardar_auditado(convenio, anteriores, [
+            "cancelar_al_vencer", "cancelacion_solicitada_en",
+        ])
     return convenio
 
 
@@ -120,9 +200,12 @@ def cambiar_a_basico(convenio):
         convenio.estado_suscripcion = EstadoSuscripcion.ACTIVA
         convenio.suscripcion_inicio = timezone.localdate()
         convenio.suscripcion_vence = None
+        convenio.cancelar_al_vencer = False
+        convenio.cancelacion_solicitada_en = None
         _guardar_auditado(convenio, anteriores, [
             "plan", "estado_suscripcion", "suscripcion_inicio",
-            "suscripcion_vence",
+            "suscripcion_vence", "cancelar_al_vencer",
+            "cancelacion_solicitada_en",
         ])
     return convenio
 
@@ -338,10 +421,14 @@ def _activar_plan(convenio, pago):
     convenio.plan = pago.plan
     convenio.estado_suscripcion = EstadoSuscripcion.ACTIVA
     convenio.suscripcion_vence = hasta
+    # Pagar de nuevo deja sin efecto una cancelación programada.
+    convenio.cancelar_al_vencer = False
+    convenio.cancelacion_solicitada_en = None
     pago.periodo_desde, pago.periodo_hasta = desde, hasta
     _guardar_auditado(convenio, anteriores, [
         "plan", "estado_suscripcion", "suscripcion_inicio",
-        "suscripcion_vence",
+        "suscripcion_vence", "cancelar_al_vencer",
+        "cancelacion_solicitada_en",
     ])
 
 

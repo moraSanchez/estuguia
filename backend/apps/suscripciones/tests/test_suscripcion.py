@@ -15,6 +15,7 @@ from unittest import mock
 
 import pytest
 
+from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
 
@@ -758,6 +759,224 @@ class SincronizacionTests:
         aprobado.save()
         cliente.get(reverse(PLANES))
         sin_red.assert_not_called()
+
+
+# ---------------------------------------------------------------------
+# Ciclo de vida: vencimiento, renovación anticipada y cancelación
+# ---------------------------------------------------------------------
+CANCELAR = "web:panel_instituto_plan_cancelar"
+MANTENER = "web:panel_instituto_plan_mantener"
+COMPROBANTE = "web:panel_instituto_comprobante"
+
+
+class VencimientoTests:
+    def test_con_cancelacion_pasa_a_basico(self, cliente, convenio):
+        vence = timezone.localdate() - timedelta(days=1)
+        con_plan(convenio, Plan.PRO, vence)
+        convenio.cancelar_al_vencer = True
+        convenio.cancelacion_solicitada_en = timezone.now()
+        convenio.save()
+        cliente.get(reverse(PLANES))
+        convenio.refresh_from_db()
+        assert convenio.plan == Plan.BASICO
+        assert convenio.estado_suscripcion == EstadoSuscripcion.ACTIVA
+        assert convenio.suscripcion_vence is None
+        assert convenio.suscripcion_inicio == vence + timedelta(days=1)
+        assert not convenio.cancelar_al_vencer
+        assert convenio.cancelacion_solicitada_en is None
+        assert Auditoria.objects.filter(
+            entidad="catalogo.Convenio", entidad_id=convenio.pk,
+            campo="plan", valor_anterior="pro", valor_nuevo="basico",
+        ).exists()
+
+    def test_vigente_hasta_el_ultimo_dia(self, cliente, convenio):
+        con_plan(convenio, Plan.PRO, timezone.localdate())
+        convenio.cancelar_al_vencer = True
+        convenio.save()
+        cliente.get(reverse(PLANES))
+        convenio.refresh_from_db()
+        assert convenio.plan == Plan.PRO
+        assert convenio.plan_vigente()
+
+    def test_comando_diario(self, convenio, otro_instituto):
+        ayer = timezone.localdate() - timedelta(days=1)
+        con_plan(convenio, Plan.PRO, ayer)
+        otro = otro_instituto.convenios.get()
+        con_plan(otro, Plan.DESTACADO, ayer)
+        otro.cancelar_al_vencer = True
+        otro.save()
+        vigente = crear_convenio(Instituto.objects.create(
+            nombre="Vigente", gestion=Instituto.Gestion.PRIVADA
+        ))
+        con_plan(vigente, Plan.PRO, timezone.localdate() + timedelta(9))
+
+        call_command("vencer_suscripciones", stdout=mock.Mock())
+
+        convenio.refresh_from_db()
+        otro.refresh_from_db()
+        vigente.refresh_from_db()
+        assert convenio.plan == Plan.PRO
+        assert convenio.estado_suscripcion == EstadoSuscripcion.VENCIDA
+        assert otro.plan == Plan.BASICO
+        assert otro.estado_suscripcion == EstadoSuscripcion.ACTIVA
+        assert vigente.estado_suscripcion == EstadoSuscripcion.ACTIVA
+
+
+class RenovacionAnticipadaTests:
+    def test_se_ofrece_y_se_confirma(self, cliente, convenio):
+        vence = timezone.localdate() + timedelta(days=5)
+        con_plan(convenio, Plan.PRO, vence)
+        assert "Renovar 30 días más" in cliente.get(
+            reverse(PLANES)
+        ).content.decode()
+        html = cliente.get(reverse(CONFIRMAR, args=["pro"])).content.decode()
+        assert "Renovar el Plan Pro" in html
+        assert "se suma al vigente" in html
+        assert "Confirmar y pagar con Mercado Pago" in html
+
+    def test_paga_y_suma_al_vencimiento(self, cliente, convenio):
+        vence = timezone.localdate() + timedelta(days=5)
+        con_plan(convenio, Plan.PRO, vence)
+        preferencia = Respuesta({"id": "p", "init_point": "https://mp/i"})
+        with mock.patch(POST, return_value=preferencia):
+            respuesta = cliente.post(reverse(CONFIRMAR, args=["pro"]))
+        assert respuesta.url == "https://mp/i"
+        pago = PagoSuscripcion.objects.get()
+        with mock.patch(GET, return_value=pago_mp(pago)):
+            notificar(cliente)
+        convenio.refresh_from_db()
+        pago.refresh_from_db()
+        assert convenio.suscripcion_vence == vence + timedelta(days=30)
+        assert pago.periodo_desde == vence + timedelta(days=1)
+
+
+class CancelacionProgramadaTests:
+    @pytest.fixture
+    def con_pro(self, convenio):
+        return con_plan(
+            convenio, Plan.PRO, timezone.localdate() + timedelta(days=12)
+        )
+
+    def test_boton_solo_con_plan_pago_vigente(self, cliente, convenio):
+        texto = "Cancelar plan al finalizar el período"
+        assert texto not in cliente.get(reverse(PLANES)).content.decode()
+        con_plan(convenio, Plan.PRO, timezone.localdate() + timedelta(3))
+        assert texto in cliente.get(reverse(PLANES)).content.decode()
+
+    def test_programar_y_mantener(self, cliente, con_pro):
+        with mock.patch(POST) as post, mock.patch(GET) as get:
+            respuesta = cliente.post(reverse(CANCELAR), follow=True)
+        post.assert_not_called()
+        get.assert_not_called()
+        con_pro.refresh_from_db()
+        assert con_pro.cancelar_al_vencer
+        assert con_pro.cancelacion_solicitada_en is not None
+        # Conserva el plan y los días pagados.
+        assert con_pro.plan == Plan.PRO and con_pro.plan_vigente()
+        vence = f"{con_pro.suscripcion_vence:%d/%m/%Y}"
+        assert vence in " ".join(textos(respuesta))
+        html = respuesta.content.decode()
+        assert "Mantener plan" in html
+        assert "pasás al Plan Básico (gratuito)" in html
+        assert "Cancelar plan al finalizar el período" not in html
+
+        respuesta = cliente.post(reverse(MANTENER), follow=True)
+        con_pro.refresh_from_db()
+        assert not con_pro.cancelar_al_vencer
+        assert con_pro.cancelacion_solicitada_en is None
+        assert "mantenés el Plan Pro" in " ".join(textos(respuesta))
+        assert Auditoria.objects.filter(
+            entidad="catalogo.Convenio", entidad_id=con_pro.pk,
+            campo="cancelar_al_vencer",
+        ).count() == 2
+
+    def test_basico_no_se_cancela(self, cliente, convenio):
+        respuesta = cliente.post(reverse(CANCELAR), follow=True)
+        convenio.refresh_from_db()
+        assert not convenio.cancelar_al_vencer
+        assert "Solo se puede cancelar" in " ".join(textos(respuesta))
+        respuesta = cliente.post(reverse(MANTENER), follow=True)
+        assert "No hay una cancelación" in " ".join(textos(respuesta))
+
+    def test_solo_post_y_solo_institutos(self, client, cliente, estudiante,
+                                         con_pro):
+        assert cliente.get(reverse(CANCELAR)).status_code == 405
+        assert cliente.get(reverse(MANTENER)).status_code == 405
+        client.force_login(estudiante)
+        assert client.post(reverse(CANCELAR)).url == reverse("web:inicio")
+        con_pro.refresh_from_db()
+        assert not con_pro.cancelar_al_vencer
+
+    def test_confirmacion_del_basico_la_recomienda(self, cliente, con_pro):
+        html = cliente.get(
+            reverse(CONFIRMAR, args=["basico"])
+        ).content.decode()
+        assert "Cancelar al finalizar el período" in html
+        assert "Pasar al Plan Básico hoy" in html
+        assert reverse(CANCELAR) in html
+
+    def test_pagar_de_nuevo_deshace_la_cancelacion(self, client, con_pro):
+        vence = con_pro.suscripcion_vence
+        con_pro.cancelar_al_vencer = True
+        con_pro.save()
+        pago = nuevo_pago(con_pro)
+        with mock.patch(GET, return_value=pago_mp(pago)):
+            notificar(client)
+        con_pro.refresh_from_db()
+        assert not con_pro.cancelar_al_vencer
+        assert con_pro.suscripcion_vence == vence + timedelta(days=30)
+
+    def test_pasar_a_basico_hoy_la_limpia(self, cliente, con_pro):
+        con_pro.cancelar_al_vencer = True
+        con_pro.save()
+        cliente.post(reverse(CONFIRMAR, args=["basico"]))
+        con_pro.refresh_from_db()
+        assert con_pro.plan == Plan.BASICO
+        assert not con_pro.cancelar_al_vencer
+
+
+class ComprobanteTests:
+    @pytest.fixture
+    def aprobado(self, convenio):
+        pago = nuevo_pago(convenio)
+        pago.estado = Estado.APPROVED
+        pago.payment_id = "194833061752"
+        pago.aprobado_en = timezone.now()
+        pago.periodo_desde = date(2026, 12, 12)
+        pago.periodo_hasta = date(2027, 1, 10)
+        pago.metadatos = {"pago_mp": {"payment_type_id": "credit_card"}}
+        pago.save()
+        return pago
+
+    def test_detalle_del_pago_aprobado(self, cliente, aprobado):
+        respuesta = cliente.get(reverse(COMPROBANTE, args=[aprobado.pk]))
+        assert respuesta.status_code == 200
+        html = respuesta.content.decode()
+        assert "n.º 194833061752" in html
+        assert aprobado.external_reference in html
+        assert "Del 12/12/2026 al 10/1/2027" in html
+        assert "Plan Pro" in html and "$60.000" in html
+        assert "Tarjeta de crédito" in html
+
+    def test_enlace_en_el_historial(self, cliente, aprobado):
+        html = cliente.get(reverse(PLANES)).content.decode()
+        assert reverse(COMPROBANTE, args=[aprobado.pk]) in html
+        assert "Ver comprobante" in html
+
+    def test_solo_pagos_aprobados_propios(self, cliente, convenio,
+                                          otro_instituto):
+        pendiente = nuevo_pago(convenio)
+        ajeno = nuevo_pago(otro_instituto.convenios.get())
+        ajeno.estado = Estado.APPROVED
+        ajeno.save()
+        for pago in (pendiente, ajeno):
+            assert cliente.get(
+                reverse(COMPROBANTE, args=[pago.pk])
+            ).status_code == 404
+
+    def test_visitante_va_al_login(self, client, aprobado):
+        respuesta = client.get(reverse(COMPROBANTE, args=[aprobado.pk]))
+        assert reverse("web:ingresar") in respuesta.url
 
 
 class FirmaTests:

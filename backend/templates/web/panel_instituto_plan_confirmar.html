@@ -10,7 +10,7 @@
 
     <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 p-5 sm:p-7" aria-labelledby="titulo-confirmar">
       <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i> {% if plan.gratuito %}Cambio de plan{% else %}Antes de pagar{% endif %}</span>
-      <h1 id="titulo-confirmar" class="mt-2 font-display font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">{% if plan.gratuito %}Pasar al Plan Básico{% else %}Plan {{ plan.nombre }} para {{ instituto.nombre }}{% endif %}</h1>
+      <h1 id="titulo-confirmar" class="mt-2 font-display font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">{% if plan.gratuito %}Pasar al Plan Básico{% elif renovacion %}Renovar el Plan {{ plan.nombre }}{% else %}Plan {{ plan.nombre }} para {{ instituto.nombre }}{% endif %}</h1>
 
       <dl class="mt-5 divide-y divide-slate-100 text-sm">
         <div class="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4 py-2.5"><dt class="text-slate-500 sm:shrink-0">Plan elegido</dt><dd class="text-left sm:text-right font-semibold text-slate-900">Plan {{ plan.nombre }}</dd></div>
@@ -28,13 +28,28 @@
 
       {% if plan.gratuito %}
         {% if convenio.plan_pago and convenio.plan_vigente %}
-          <p class="mt-5 p-3 rounded-2xl bg-amber-50 text-xs text-amber-900">El cambio es inmediato: dejás el Plan {{ plan_actual.nombre }} hoy y los días que quedan del período pago no se reintegran.</p>
+          {% if convenio.cancelar_al_vencer %}
+            <p class="mt-5 p-3 rounded-2xl bg-slate-50 text-xs text-slate-600">Ya programaste el paso al Plan Básico para cuando venza tu plan, el {{ convenio.suscripcion_vence|date:"j/n/Y" }}.</p>
+          {% else %}
+            <form method="post" action="{% url 'web:panel_instituto_plan_cancelar' %}" class="mt-6 space-y-2">
+              {% csrf_token %}
+              <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 px-4 rounded-xl text-sm sm:text-base shadow-sm transition focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200"><i data-lucide="calendar-x" class="hidden sm:block w-5 h-5 shrink-0"></i> Cancelar al finalizar el período</button>
+              <p class="text-xs text-slate-500 text-center">Recomendado: seguís con el Plan {{ plan_actual.nombre }} hasta el {{ convenio.suscripcion_vence|date:"j/n/Y" }} y ese día pasás al Básico.</p>
+            </form>
+          {% endif %}
+          <form method="post" class="mt-5 space-y-3">
+            {% csrf_token %}
+            <p class="p-3 rounded-2xl bg-amber-50 text-xs text-amber-900">Si pasás al Básico hoy, dejás el Plan {{ plan_actual.nombre }} en el momento y los días que quedan del período pago no se reintegran.</p>
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 font-semibold text-sm transition">Pasar al Plan Básico hoy</button>
+            <a href="{% url 'web:panel_instituto_planes' %}" class="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900 font-semibold text-sm transition">Volver a planes</a>
+          </form>
+        {% else %}
+          <form method="post" class="mt-6 space-y-3">
+            {% csrf_token %}
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 px-4 rounded-xl text-sm sm:text-base shadow-sm transition focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">Confirmar cambio al Plan Básico</button>
+            <a href="{% url 'web:panel_instituto_planes' %}" class="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900 font-semibold text-sm transition">Volver a planes</a>
+          </form>
         {% endif %}
-        <form method="post" class="mt-6 space-y-3">
-          {% csrf_token %}
-          <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 px-4 rounded-xl text-sm sm:text-base shadow-sm transition focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">Confirmar cambio al Plan Básico</button>
-          <a href="{% url 'web:panel_instituto_planes' %}" class="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900 font-semibold text-sm transition">Volver a planes</a>
-        </form>
       {% else %}
         {% if convenio.plan_pago and convenio.plan_vigente %}
           <p class="mt-5 p-3 rounded-2xl bg-slate-50 text-xs text-slate-600">{% if convenio.plan == plan.codigo %}El nuevo período se suma al vigente: empieza el día después del {{ convenio.suscripcion_vence|date:"j/n/Y" }}.{% else %}Cuando se acredite el pago, el Plan {{ plan.nombre }} reemplaza al Plan {{ plan_actual.nombre }} desde ese día, sin prorrateo.{% endif %}</p>
