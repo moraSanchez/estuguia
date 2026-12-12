@@ -206,6 +206,40 @@ class PlanesTests:
         assert list(respuesta.context["pagos"]) == [propio]
         assert ajeno.external_reference not in respuesta.content.decode()
 
+    def test_oculta_intentos_abandonados(self, cliente, convenio):
+        hace = timezone.now() - timedelta(hours=3)
+        viejo = nuevo_pago(convenio)
+        con_pago = nuevo_pago(convenio)
+        con_pago.payment_id = "555"
+        rechazado = nuevo_pago(convenio)
+        rechazado.estado = Estado.REJECTED
+        for pago in (viejo, con_pago, rechazado):
+            pago.creado_en = hace
+            pago.save()
+        reciente = nuevo_pago(convenio)
+
+        pagos = list(cliente.get(reverse(PLANES)).context["pagos"])
+        assert viejo not in pagos
+        assert {reciente, con_pago, rechazado} <= set(pagos)
+        # Sigue en la base para auditoría.
+        assert PagoSuscripcion.objects.filter(pk=viejo.pk).exists()
+
+    def test_oculta_intentos_anteriores_a_un_aprobado(self, cliente,
+                                                      convenio):
+        ahora = timezone.now()
+        abandonado = nuevo_pago(convenio)
+        abandonado.creado_en = ahora - timedelta(minutes=20)
+        abandonado.save()
+        aprobado = nuevo_pago(convenio)
+        aprobado.estado = Estado.APPROVED
+        aprobado.payment_id = "987"
+        aprobado.creado_en = ahora - timedelta(minutes=10)
+        aprobado.save()
+        posterior = nuevo_pago(convenio)
+
+        pagos = list(cliente.get(reverse(PLANES)).context["pagos"])
+        assert pagos == [posterior, aprobado]
+
     def test_retorno_con_pago_de_otro_instituto(self, cliente,
                                                 otro_instituto):
         ajeno = nuevo_pago(otro_instituto.convenios.get())

@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Max, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -50,6 +51,9 @@ CAMPOS_AUDITORIA = (
     "external_reference", "live_mode",
 )
 MAXIMO_EVENTOS = 20
+# Horas tras las que un intento sin pago se considera abandonado y deja
+# de mostrarse en el historial del panel.
+HORAS_INTENTO_ABANDONADO = 2
 
 
 class CambioNoPermitido(Exception):
@@ -417,4 +421,28 @@ def pagos_del_instituto(instituto):
     return (
         PagoSuscripcion.objects.filter(convenio__instituto=instituto)
         .order_by("-creado_en", "-pk")
+    )
+
+
+def historial_visible(instituto, ahora=None):
+    """Pagos del historial del panel, sin los intentos abandonados.
+
+    Un intento pendiente sin pago en Mercado Pago se oculta si pasaron
+    ``HORAS_INTENTO_ABANDONADO`` o si después hubo un pago aprobado. Sigue
+    en la base (el admin lo muestra) y ``sincronizar_pendientes`` lo
+    revisa: si aparece su pago, vuelve a verse.
+    """
+    ahora = ahora or timezone.now()
+    pagos = pagos_del_instituto(instituto)
+    abandonado = Q(
+        creado_en__lt=ahora - timedelta(hours=HORAS_INTENTO_ABANDONADO)
+    )
+    ultimo_aprobado = (
+        pagos.filter(estado=Estado.APPROVED)
+        .aggregate(ultimo=Max("creado_en"))["ultimo"]
+    )
+    if ultimo_aprobado is not None:
+        abandonado |= Q(creado_en__lt=ultimo_aprobado)
+    return pagos.exclude(
+        Q(estado=Estado.PENDING, payment_id="") & abandonado
     )

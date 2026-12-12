@@ -87,7 +87,7 @@ def planes_instituto(request, instituto):
         {"plan": plan, "actual": _es_plan_actual(convenio, plan)}
         for plan in planes.todos()
     ]
-    pagos = services.pagos_del_instituto(instituto)
+    pagos = services.historial_visible(instituto)
     return render(request, "web/panel_instituto_planes.html", {
         "instituto": instituto,
         "convenio": convenio,
