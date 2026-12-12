@@ -21,7 +21,7 @@ from django.utils import timezone
 from apps.catalogo.models import Convenio, Instituto
 from apps.cuentas.models import Usuario
 from apps.estadisticas.models import AccesoInstitucional
-from apps.suscripciones import mercadopago, planes
+from apps.suscripciones import mercadopago, planes, services
 from apps.suscripciones.models import PagoSuscripcion
 from apps.trazabilidad.models import Auditoria
 
@@ -72,6 +72,13 @@ def credenciales(settings):
     settings.SITIO_URL = "http://localhost:8000"
     settings.SUSCRIPCION_DIAS = 30
     return settings
+
+
+@pytest.fixture(autouse=True)
+def sin_red():
+    """Ninguna prueba sale a internet: sin pagos encontrados por defecto."""
+    with mock.patch(GET, return_value=Respuesta({"results": []})) as get:
+        yield get
 
 
 def crear_convenio(instituto):
@@ -291,13 +298,13 @@ class PreferenciaTests:
         assert item["unit_price"] == 60000
         assert "ESTUGUIA" in item["title"] and "Pro" in item["title"]
         assert cuerpo["external_reference"] == pago.external_reference
-        assert cuerpo["back_urls"]["success"] == (
-            "http://testserver/panel/instituto/planes/retorno/success/"
-        )
-        assert set(cuerpo["back_urls"]) == {"success", "failure", "pending"}
-        # Sin https no hay auto_return ni webhook.
+        # Sitio local: Mercado Pago rechaza back_urls y webhooks locales
+        # (el checkout termina en «Algo anduvo mal»), así que no van.
+        assert "back_urls" not in cuerpo
         assert "auto_return" not in cuerpo
         assert "notification_url" not in cuerpo
+        # Sin payer: paga quien inicia sesión en Mercado Pago.
+        assert "payer" not in cuerpo
         cabeceras = post.call_args.kwargs["headers"]
         assert cabeceras["Authorization"] == "Bearer TEST-1234-token"
         assert cabeceras["X-Idempotency-Key"] == pago.external_reference
@@ -317,6 +324,34 @@ class PreferenciaTests:
         assert cuerpo["notification_url"] == (
             "https://estuguia.example/pagos/mercadopago/webhook/"
         )
+        assert cuerpo["back_urls"] == {
+            resultado: "https://estuguia.example/panel/instituto/planes/"
+            f"retorno/{resultado}/"
+            for resultado in ("success", "failure", "pending")
+        }
+        assert cuerpo["auto_return"] == "approved"
+        assert "payer" not in cuerpo
+
+    def test_webhook_local_no_se_envia(self, cliente, settings):
+        settings.MERCADOPAGO_NOTIFICATION_URL = (
+            "http://127.0.0.1:8000/pagos/mercadopago/webhook/"
+        )
+        preferencia = Respuesta({"id": "p", "init_point": "https://mp/i"})
+        with mock.patch(POST, return_value=preferencia) as post:
+            cliente.post(reverse(CONFIRMAR, args=["pro"]))
+        assert "notification_url" not in post.call_args.kwargs["json"]
+
+    @pytest.mark.parametrize("url, publica", [
+        ("https://estuguia.example/x/", True),
+        ("http://estuguia.example/x/", False),
+        ("https://localhost:8000/x/", False),
+        ("https://127.0.0.1/x/", False),
+        ("http://127.0.0.1:8000/x/", False),
+        ("https://algo.localhost/x/", False),
+        ("", False),
+    ])
+    def test_url_publica(self, url, publica):
+        assert services.url_publica(url) is publica
 
     def test_sandbox_con_credenciales_app_usr(self, cliente, settings):
         # Las credenciales de prueba actuales también empiezan con APP_USR.
@@ -632,6 +667,63 @@ class WebhookTests:
         nuevo_pago(convenio)
         with mock.patch(GET, return_value=Respuesta({}, 500)):
             assert notificar(client).status_code == 502
+
+
+class SincronizacionTests:
+    """Sin retorno ni webhook (sitio local), el panel busca el pago."""
+
+    @staticmethod
+    def api(pago, status="approved"):
+        def responder(url, **kwargs):
+            if url.endswith("/v1/payments/search"):
+                assert kwargs["params"]["external_reference"] == (
+                    pago.external_reference
+                )
+                return Respuesta({"results": [{"id": 987, "status": status}]})
+            assert url.endswith("/v1/payments/987")
+            return pago_mp(pago, status)
+        return responder
+
+    def test_al_abrir_planes_se_confirma_el_pago(self, cliente, convenio):
+        pago = nuevo_pago(convenio)
+        with mock.patch(GET, side_effect=self.api(pago)):
+            respuesta = cliente.get(reverse(PLANES))
+        convenio.refresh_from_db()
+        pago.refresh_from_db()
+        assert pago.estado == Estado.APPROVED
+        assert convenio.plan == Plan.PRO
+        assert "Pago aprobado" in " ".join(textos(respuesta))
+        assert pago.metadatos["eventos"][-1]["origen"] == "consulta"
+
+    def test_rechazado(self, cliente, convenio):
+        pago = nuevo_pago(convenio)
+        with mock.patch(GET, side_effect=self.api(pago, "rejected")):
+            respuesta = cliente.get(reverse(PLANES))
+        pago.refresh_from_db()
+        assert pago.estado == Estado.REJECTED
+        assert "rechazó el pago" in " ".join(textos(respuesta))
+
+    def test_sin_pago_todavia(self, cliente, convenio, sin_red):
+        pago = nuevo_pago(convenio)
+        respuesta = cliente.get(reverse(PLANES))
+        assert sin_red.call_count == 1
+        pago.refresh_from_db()
+        assert pago.estado == Estado.PENDING
+        assert not textos(respuesta)
+
+    def test_mercado_pago_caido_no_rompe(self, cliente, convenio):
+        nuevo_pago(convenio)
+        with mock.patch(GET, return_value=Respuesta({}, 500)):
+            assert cliente.get(reverse(PLANES)).status_code == 200
+
+    def test_solo_los_pendientes_del_instituto(self, cliente, convenio,
+                                               otro_instituto, sin_red):
+        nuevo_pago(otro_instituto.convenios.get())
+        aprobado = nuevo_pago(convenio)
+        aprobado.estado = Estado.APPROVED
+        aprobado.save()
+        cliente.get(reverse(PLANES))
+        sin_red.assert_not_called()
 
 
 class FirmaTests:

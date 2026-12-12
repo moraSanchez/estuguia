@@ -12,6 +12,7 @@ Reglas:
 """
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db import transaction
@@ -125,16 +126,39 @@ def cambiar_a_basico(convenio):
 # ---------------------------------------------------------------------
 # Pago con Checkout Pro
 # ---------------------------------------------------------------------
+# Hosts que Mercado Pago no acepta en back_urls ni notification_url: con
+# ellos descarta las URLs y el checkout termina en «Algo anduvo mal».
+HOSTS_LOCALES = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "10.0.2.2"}
+
+
+def url_publica(url):
+    """Si la URL es https y no apunta a la propia máquina."""
+    partes = urlsplit(url or "")
+    host = (partes.hostname or "").lower()
+    return (
+        partes.scheme == "https"
+        and bool(host)
+        and host not in HOSTS_LOCALES
+        and not host.endswith((".localhost", ".local"))
+    )
+
+
 def _url_notificacion():
-    if settings.MERCADOPAGO_NOTIFICATION_URL:
-        return settings.MERCADOPAGO_NOTIFICATION_URL
-    if settings.SITIO_URL.startswith("https://"):
-        return settings.SITIO_URL + reverse("web:mercadopago_webhook")
-    return ""
+    url = settings.MERCADOPAGO_NOTIFICATION_URL or (
+        settings.SITIO_URL + reverse("web:mercadopago_webhook")
+    )
+    return url if url_publica(url) else ""
 
 
 def datos_preferencia(pago, plan, back_urls):
-    """Cuerpo de la preferencia de Checkout Pro para un pago."""
+    """Cuerpo de la preferencia de Checkout Pro para un pago.
+
+    No lleva ``payer``: paga quien inicia sesión en Mercado Pago (en
+    pruebas, el comprador de prueba). ``back_urls``, ``auto_return`` y
+    ``notification_url`` van solo con URLs https públicas; en desarrollo
+    el pago se confirma consultándolo desde el panel
+    (``sincronizar_pendientes``).
+    """
     datos = {
         "items": [{
             "id": f"estuguia-plan-{plan.codigo}",
@@ -148,12 +172,11 @@ def datos_preferencia(pago, plan, back_urls):
             "unit_price": float(pago.monto),
         }],
         "external_reference": pago.external_reference,
-        "back_urls": back_urls,
         "statement_descriptor": "ESTUGUIA",
         "metadata": {"pago_id": pago.pk, "plan": plan.codigo},
     }
-    # Mercado Pago solo vuelve solo al sitio (auto_return) con https.
-    if back_urls.get("success", "").startswith("https://"):
+    if back_urls and all(url_publica(url) for url in back_urls.values()):
+        datos["back_urls"] = back_urls
         datos["auto_return"] = "approved"
     notificacion = _url_notificacion()
     if notificacion:
@@ -352,6 +375,42 @@ def _quitar_pendiente(convenio):
     else:
         convenio.estado_suscripcion = EstadoSuscripcion.ACTIVA
     _guardar_auditado(convenio, anteriores, ["estado_suscripcion"])
+
+
+def sincronizar_pendientes(instituto, limite=5, dias=7):
+    """Busca en Mercado Pago los pagos de los intentos pendientes.
+
+    Respaldo del retorno y del webhook, que no llegan en desarrollo ni si
+    el instituto cierra la pestaña. Cada pago encontrado se verifica con
+    ``procesar_pago``. Devuelve los ``PagoSuscripcion`` que cambiaron de
+    estado. Si Mercado Pago no responde, no hace nada.
+    """
+    if not mercadopago.configurado():
+        return []
+    pendientes = (
+        PagoSuscripcion.objects.filter(
+            convenio__instituto=instituto, estado=Estado.PENDING,
+            creado_en__gte=timezone.now() - timedelta(days=dias),
+        ).exclude(preference_id="").order_by("-creado_en")[:limite]
+    )
+    cambiados = []
+    try:
+        for pago in pendientes:
+            resultados = mercadopago.buscar_pagos(pago.external_reference)
+            if not resultados:
+                continue
+            elegido = next(
+                (r for r in resultados if r.get("status") == "approved"),
+                resultados[0],
+            )
+            actualizado = procesar_pago(
+                elegido.get("id"), "consulta", pago_esperado=pago
+            )
+            if actualizado is not None and actualizado.estado != pago.estado:
+                cambiados.append(actualizado)
+    except mercadopago.ErrorMercadoPago:
+        pass
+    return cambiados
 
 
 def pagos_del_instituto(instituto):

@@ -7,7 +7,9 @@
   Pago; el Plan Básico se aplica sin pago.
 - /panel/instituto/planes/retorno/<resultado>/: vuelta desde Mercado
   Pago. El estado se consulta a la API por ``payment_id``; los parámetros
-  de la URL nunca activan un plan por sí solos.
+  de la URL nunca activan un plan por sí solos. Con un sitio local
+  Mercado Pago no vuelve: al abrir los planes se buscan los pagos de los
+  intentos pendientes.
 - /pagos/mercadopago/webhook/: notificaciones de Mercado Pago (POST,
   sin CSRF ni sesión, con firma si hay ``MERCADOPAGO_WEBHOOK_SECRET``).
 
@@ -76,6 +78,9 @@ def _es_plan_actual(convenio, plan):
 @require_safe
 @_cuenta_instituto
 def planes_instituto(request, instituto):
+    # Respaldo del retorno y del webhook (en desarrollo no llegan).
+    for pago in services.sincronizar_pendientes(instituto):
+        _avisar_estado(request, pago)
     convenio = _convenio(request, instituto)
     plan_actual = planes.obtener(convenio.plan) if convenio else None
     tarjetas = [
@@ -99,12 +104,19 @@ def planes_instituto(request, instituto):
 
 
 def _back_urls(request):
-    return {
-        resultado: request.build_absolute_uri(
-            reverse("web:panel_instituto_planes_retorno", args=[resultado])
+    """URLs de vuelta: con SITIO_URL si es pública, si no las del pedido.
+
+    Mercado Pago no acepta las locales (``datos_preferencia`` las omite).
+    """
+    rutas = {
+        resultado: reverse(
+            "web:panel_instituto_planes_retorno", args=[resultado]
         )
         for resultado in RESULTADOS_RETORNO
     }
+    if services.url_publica(settings.SITIO_URL):
+        return {r: settings.SITIO_URL + ruta for r, ruta in rutas.items()}
+    return {r: request.build_absolute_uri(ruta) for r, ruta in rutas.items()}
 
 
 @require_http_methods(["GET", "POST"])

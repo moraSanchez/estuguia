@@ -4,7 +4,7 @@ Usa ``requests`` (ya es dependencia del proyecto) en lugar del SDK:
 solo hacen falta dos llamadas, crear la preferencia y consultar un pago.
 
 - Preferencias: POST /checkout/preferences
-- Pagos: GET /v1/payments/{id}
+- Pagos: GET /v1/payments/{id} y GET /v1/payments/search
 - Firma de los webhooks: cabecera ``x-signature`` (HMAC-SHA256 del
   manifiesto ``id:<data.id>;request-id:<x-request-id>;ts:<ts>;``).
 """
@@ -104,6 +104,24 @@ def consultar_pago(payment_id):
         ),
         "consultar pago",
     )
+
+
+def buscar_pagos(external_reference):
+    """Pagos de una referencia externa, el más reciente primero."""
+    cabeceras = _cabeceras()
+    datos = _respuesta(
+        lambda: requests.get(
+            f"{API_URL}/v1/payments/search", headers=cabeceras,
+            params={
+                "external_reference": external_reference,
+                "sort": "date_created", "criteria": "desc",
+            },
+            timeout=settings.MERCADOPAGO_TIMEOUT_SEGUNDOS,
+        ),
+        "buscar pagos",
+    )
+    resultados = datos.get("results") if isinstance(datos, dict) else None
+    return resultados if isinstance(resultados, list) else []
 
 
 def url_de_pago(preferencia):
