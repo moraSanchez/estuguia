@@ -33,15 +33,6 @@ def configurado():
     return bool(settings.MERCADOPAGO_ACCESS_TOKEN)
 
 
-def modo_sandbox():
-    valor = str(settings.MERCADOPAGO_SANDBOX).strip().lower()
-    if valor in ("1", "true", "si", "sí", "yes"):
-        return True
-    if valor in ("0", "false", "no"):
-        return False
-    return settings.MERCADOPAGO_ACCESS_TOKEN.startswith("TEST-")
-
-
 def _cabeceras(idempotencia=None):
     if not configurado():
         raise MercadoPagoNoConfigurado(
@@ -125,9 +116,13 @@ def buscar_pagos(external_reference):
 
 
 def url_de_pago(preferencia):
-    """URL de Checkout Pro a la que se manda al instituto."""
-    if modo_sandbox() and preferencia.get("sandbox_init_point"):
-        return preferencia["sandbox_init_point"]
+    """URL de Checkout Pro a la que se manda al instituto.
+
+    Siempre ``init_point``, también en pruebas: con las credenciales de
+    prueba actuales (``APP_USR-`` de una cuenta de prueba vendedora), el
+    ``sandbox_init_point`` heredado rompe el inicio de sesión de las
+    cuentas de prueba compradoras. Solo si falta, el de sandbox.
+    """
     return preferencia.get("init_point") or preferencia.get(
         "sandbox_init_point", ""
     )

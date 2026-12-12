@@ -362,8 +362,6 @@ MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
 # URL pública del webhook. Si se omite, se arma con SITIO_URL solo cuando
 # es https (Mercado Pago no puede notificar a 127.0.0.1).
 MERCADOPAGO_NOTIFICATION_URL = env("MERCADOPAGO_NOTIFICATION_URL", default="")
-# Usar sandbox_init_point. Vacío: sí, si el token empieza con «TEST-».
-MERCADOPAGO_SANDBOX = env("MERCADOPAGO_SANDBOX", default="")
 MERCADOPAGO_TIMEOUT_SEGUNDOS = env.int(
     "MERCADOPAGO_TIMEOUT_SEGUNDOS", default=10
 )

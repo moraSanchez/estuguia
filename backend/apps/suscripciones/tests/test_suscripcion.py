@@ -68,7 +68,6 @@ def credenciales(settings):
     settings.MERCADOPAGO_ACCESS_TOKEN = "TEST-1234-token"
     settings.MERCADOPAGO_WEBHOOK_SECRET = ""
     settings.MERCADOPAGO_NOTIFICATION_URL = ""
-    settings.MERCADOPAGO_SANDBOX = ""
     settings.SITIO_URL = "http://localhost:8000"
     settings.SUSCRIPCION_DIAS = 30
     return settings
@@ -281,8 +280,8 @@ class PreferenciaTests:
             respuesta = cliente.post(reverse(CONFIRMAR, args=["pro"]))
 
         assert respuesta.status_code == 302
-        # Token «TEST-»: se usa el checkout de sandbox.
-        assert respuesta.url == "https://sandbox.mp.example/init"
+        # Siempre init_point, aunque venga sandbox_init_point.
+        assert respuesta.url == "https://mp.example/init"
         pago = PagoSuscripcion.objects.get()
         assert pago.estado == Estado.PENDING
         assert pago.preference_id == "123-pref"
@@ -353,23 +352,24 @@ class PreferenciaTests:
     def test_url_publica(self, url, publica):
         assert services.url_publica(url) is publica
 
-    def test_sandbox_con_credenciales_app_usr(self, cliente, settings):
-        # Las credenciales de prueba actuales también empiezan con APP_USR.
+    def test_prueba_app_usr_usa_init_point(self, cliente, settings):
+        # El sandbox_init_point heredado rompe el login de los TESTUSER.
         settings.MERCADOPAGO_ACCESS_TOKEN = "APP_USR-prueba"
-        settings.MERCADOPAGO_SANDBOX = "True"
         preferencia = Respuesta({
-            "id": "pref", "init_point": "https://mp.example/init",
-            "sandbox_init_point": "https://sandbox.mp.example/init",
+            "id": "pref",
+            "init_point": "https://www.mercadopago.com.ar/checkout/v1/r",
+            "sandbox_init_point": "https://sandbox.mercadopago.com.ar/r",
         })
         with mock.patch(POST, return_value=preferencia):
             respuesta = cliente.post(reverse(CONFIRMAR, args=["pro"]))
-        assert respuesta.url == "https://sandbox.mp.example/init"
+        assert respuesta.url == (
+            "https://www.mercadopago.com.ar/checkout/v1/r"
+        )
 
-    def test_sandbox_sin_sandbox_init_point(self, settings):
-        settings.MERCADOPAGO_SANDBOX = "True"
+    def test_sin_init_point_usa_el_de_sandbox(self):
         assert mercadopago.url_de_pago(
-            {"init_point": "https://mp.example/init"}
-        ) == "https://mp.example/init"
+            {"sandbox_init_point": "https://sandbox.mp.example/init"}
+        ) == "https://sandbox.mp.example/init"
 
     def test_error_de_mercado_pago(self, cliente):
         with mock.patch(POST, return_value=Respuesta({}, 500)):
