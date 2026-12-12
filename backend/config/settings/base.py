@@ -367,13 +367,12 @@ MERCADOPAGO_SANDBOX = env("MERCADOPAGO_SANDBOX", default="")
 MERCADOPAGO_TIMEOUT_SEGUNDOS = env.int(
     "MERCADOPAGO_TIMEOUT_SEGUNDOS", default=10
 )
-# Precio mensual en ARS de los planes pagos. La propuesta deja los
-# valores para después de los pilotos: estos son provisorios.
+# Precio mensual en ARS de los planes pagos (Básico: $0).
 SUSCRIPCION_PRECIO_PRO_ARS = env.str(
-    "SUSCRIPCION_PRECIO_PRO_ARS", default="45000"
+    "SUSCRIPCION_PRECIO_PRO_ARS", default="60000"
 )
 SUSCRIPCION_PRECIO_DESTACADO_ARS = env.str(
-    "SUSCRIPCION_PRECIO_DESTACADO_ARS", default="90000"
+    "SUSCRIPCION_PRECIO_DESTACADO_ARS", default="120000"
 )
 # Días que habilita cada pago aprobado.
 SUSCRIPCION_DIAS = env.int("SUSCRIPCION_DIAS", default=30)

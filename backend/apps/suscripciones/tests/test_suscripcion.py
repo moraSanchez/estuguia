@@ -21,7 +21,7 @@ from django.utils import timezone
 from apps.catalogo.models import Convenio, Instituto
 from apps.cuentas.models import Usuario
 from apps.estadisticas.models import AccesoInstitucional
-from apps.suscripciones import mercadopago
+from apps.suscripciones import mercadopago, planes
 from apps.suscripciones.models import PagoSuscripcion
 from apps.trazabilidad.models import Auditoria
 
@@ -70,8 +70,6 @@ def credenciales(settings):
     settings.MERCADOPAGO_NOTIFICATION_URL = ""
     settings.MERCADOPAGO_SANDBOX = ""
     settings.SITIO_URL = "http://localhost:8000"
-    settings.SUSCRIPCION_PRECIO_PRO_ARS = "45000"
-    settings.SUSCRIPCION_PRECIO_DESTACADO_ARS = "90000"
     settings.SUSCRIPCION_DIAS = 30
     return settings
 
@@ -121,7 +119,7 @@ def otro_instituto(django_user_model):
     return instituto
 
 
-def nuevo_pago(convenio, plan=Plan.PRO, monto="45000"):
+def nuevo_pago(convenio, plan=Plan.PRO, monto="60000"):
     return PagoSuscripcion.objects.create(
         convenio=convenio, plan=plan, monto=Decimal(monto),
         preference_id="pref-1",
@@ -185,7 +183,8 @@ class PlanesTests:
         html = respuesta.content.decode()
         for nombre in ("Plan Básico", "Plan Pro", "Plan Destacado"):
             assert nombre in html
-        assert "$45.000" in html and "$90.000" in html
+        assert "$0" in html
+        assert "$60.000" in html and "$120.000" in html
         assert "Plan actual" in html
         assert "Suscribirme" in html
         assert "Patrocinado" in html
@@ -238,13 +237,31 @@ class PlanesTests:
 # ---------------------------------------------------------------------
 # Confirmación previa y preferencia de Checkout Pro
 # ---------------------------------------------------------------------
+class PreciosTests:
+    def test_montos_de_la_propuesta(self):
+        assert planes.obtener(Plan.BASICO).precio == Decimal("0")
+        assert planes.obtener(Plan.PRO).precio == Decimal("60000")
+        assert planes.obtener(Plan.DESTACADO).precio == Decimal("120000")
+
+    def test_preferencia_del_destacado(self, cliente):
+        preferencia = Respuesta({
+            "id": "pref", "init_point": "https://mp.example/init",
+        })
+        with mock.patch(POST, return_value=preferencia) as post:
+            cliente.post(reverse(CONFIRMAR, args=["destacado"]))
+        item, = post.call_args.kwargs["json"]["items"]
+        assert item["unit_price"] == 120000
+        assert item["currency_id"] == "ARS"
+        assert PagoSuscripcion.objects.get().monto == Decimal("120000")
+
+
 class PreferenciaTests:
     def test_confirmacion_previa(self, cliente):
         respuesta = cliente.get(reverse(CONFIRMAR, args=["destacado"]))
         html = respuesta.content.decode()
         assert respuesta.status_code == 200
         assert "Confirmar y pagar con Mercado Pago" in html
-        assert "$90.000 ARS" in html
+        assert "$120.000 ARS" in html
         assert "Mensual" in html
         assert PagoSuscripcion.objects.count() == 0
 
@@ -262,7 +279,7 @@ class PreferenciaTests:
         pago = PagoSuscripcion.objects.get()
         assert pago.estado == Estado.PENDING
         assert pago.preference_id == "123-pref"
-        assert pago.monto == Decimal("45000.00")
+        assert pago.monto == Decimal("60000.00")
         assert pago.convenio == convenio and pago.usuario == lector
 
         url, = post.call_args.args
@@ -271,7 +288,7 @@ class PreferenciaTests:
         item, = cuerpo["items"]
         assert item["quantity"] == 1
         assert item["currency_id"] == "ARS"
-        assert item["unit_price"] == 45000.0
+        assert item["unit_price"] == 60000
         assert "ESTUGUIA" in item["title"] and "Pro" in item["title"]
         assert cuerpo["external_reference"] == pago.external_reference
         assert cuerpo["back_urls"]["success"] == (
@@ -300,6 +317,24 @@ class PreferenciaTests:
         assert cuerpo["notification_url"] == (
             "https://estuguia.example/pagos/mercadopago/webhook/"
         )
+
+    def test_sandbox_con_credenciales_app_usr(self, cliente, settings):
+        # Las credenciales de prueba actuales también empiezan con APP_USR.
+        settings.MERCADOPAGO_ACCESS_TOKEN = "APP_USR-prueba"
+        settings.MERCADOPAGO_SANDBOX = "True"
+        preferencia = Respuesta({
+            "id": "pref", "init_point": "https://mp.example/init",
+            "sandbox_init_point": "https://sandbox.mp.example/init",
+        })
+        with mock.patch(POST, return_value=preferencia):
+            respuesta = cliente.post(reverse(CONFIRMAR, args=["pro"]))
+        assert respuesta.url == "https://sandbox.mp.example/init"
+
+    def test_sandbox_sin_sandbox_init_point(self, settings):
+        settings.MERCADOPAGO_SANDBOX = "True"
+        assert mercadopago.url_de_pago(
+            {"init_point": "https://mp.example/init"}
+        ) == "https://mp.example/init"
 
     def test_error_de_mercado_pago(self, cliente):
         with mock.patch(POST, return_value=Respuesta({}, 500)):
@@ -497,7 +532,7 @@ def firma(secreto, data_id, request_id, ts="1700000000"):
 
 class WebhookTests:
     def test_aprobado_activa_y_es_idempotente(self, client, convenio):
-        pago = nuevo_pago(convenio, plan=Plan.DESTACADO, monto="90000")
+        pago = nuevo_pago(convenio, plan=Plan.DESTACADO, monto="120000")
         with mock.patch(GET, return_value=pago_mp(pago)):
             assert notificar(client).status_code == 200
             assert notificar(client).status_code == 200
@@ -551,7 +586,7 @@ class WebhookTests:
 
     def test_pago_ajeno_se_ignora(self, client, convenio):
         respuesta = Respuesta({
-            "id": 5, "status": "approved", "transaction_amount": 45000,
+            "id": 5, "status": "approved", "transaction_amount": 60000,
             "currency_id": "ARS", "external_reference": "otra-tienda",
         })
         with mock.patch(GET, return_value=respuesta):

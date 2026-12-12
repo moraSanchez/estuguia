@@ -343,12 +343,16 @@ class Convenio(models.Model):
         VENCIDA = "vencida", "Vencida"
         CANCELADA = "cancelada", "Cancelada"
 
+    # db_default: el código anterior a la suscripción sigue pudiendo
+    # crear convenios en la misma base.
     plan = models.CharField(
-        max_length=15, choices=Plan.choices, default=Plan.BASICO
+        max_length=15, choices=Plan.choices, default=Plan.BASICO,
+        db_default=Plan.BASICO,
     )
     estado_suscripcion = models.CharField(
         "estado de la suscripción", max_length=20,
         choices=EstadoSuscripcion.choices, default=EstadoSuscripcion.ACTIVA,
+        db_default=EstadoSuscripcion.ACTIVA,
     )
     suscripcion_inicio = models.DateField(
         "inicio del plan", null=True, blank=True
