@@ -75,6 +75,14 @@ def svg(contenido, fondo, rx, escala=1.0, titulo="EstuGuía"):
 (destino / "icono.svg").write_text(svg(isotipo(), BLANCO, 112, 0.9), encoding="utf-8")
 # Maskable (Android): fondo a sangre, isotipo dentro de la zona segura (80 %).
 (destino / "icono-maskable.svg").write_text(svg(isotipo(), BLANCO, 0, 0.72), encoding="utf-8")
+# Isotipo sin fondo y con el recuadro ajustado al dibujo (encabezado del
+# sitio, junto al texto «EstuGuía»).
+(destino / "isotipo.svg").write_text(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="66 50 380 390" '
+    'role="img" aria-label="EstuGuía"><title>EstuGuía</title>'
+    f'{isotipo()}</svg>',
+    encoding="utf-8",
+)
 # iOS (apple-touch-icon): a sangre y sin transparencia; iOS redondea solo.
 (destino / "icono-apple.svg").write_text(svg(isotipo(), BLANCO, 0, 0.84), encoding="utf-8")
 # Favicon: solo la rosa de los vientos, más gruesa, para 16–32 px.

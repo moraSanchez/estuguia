@@ -36,3 +36,11 @@ def test_manifiesto_con_iconos_existentes():
     for icono in manifiesto["icons"]:
         assert (MARCA / icono["src"]).is_file()
     assert (MARCA / "logo_ESTUGUIA.webp").is_file()
+
+
+def test_logo_del_encabezado_es_el_isotipo(client):
+    html = client.get(reverse("web:inicio")).content.decode()
+    # Encabezado y pie usan el mismo parcial.
+    assert html.count("web/img/marca/isotipo.svg") == 2
+    assert ">EG</div>" not in html
+    assert (MARCA / "isotipo.svg").is_file()
