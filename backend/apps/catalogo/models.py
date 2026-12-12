@@ -329,6 +329,35 @@ class Convenio(models.Model):
         max_length=15, choices=Estado.choices, default=Estado.VIGENTE
     )
 
+    # Suscripción institucional (Sección 2.5, Fase 2). Los convenios
+    # existentes, piloto incluidos, quedan en el Plan Básico sin
+    # vencimiento. Los pagos con Mercado Pago están en apps.suscripciones.
+    class Plan(models.TextChoices):
+        BASICO = "basico", "Básico"
+        PRO = "pro", "Pro"
+        DESTACADO = "destacado", "Destacado"
+
+    class EstadoSuscripcion(models.TextChoices):
+        ACTIVA = "activa", "Activa"
+        PENDIENTE_PAGO = "pendiente_pago", "Pendiente de pago"
+        VENCIDA = "vencida", "Vencida"
+        CANCELADA = "cancelada", "Cancelada"
+
+    plan = models.CharField(
+        max_length=15, choices=Plan.choices, default=Plan.BASICO
+    )
+    estado_suscripcion = models.CharField(
+        "estado de la suscripción", max_length=20,
+        choices=EstadoSuscripcion.choices, default=EstadoSuscripcion.ACTIVA,
+    )
+    suscripcion_inicio = models.DateField(
+        "inicio del plan", null=True, blank=True
+    )
+    suscripcion_vence = models.DateField(
+        "vencimiento / próxima renovación", null=True, blank=True,
+        help_text="Vacío en el Plan Básico: no vence.",
+    )
+
     # Tipos de convenio que habilitan el envío de leads (CU08, paso 2).
     TIPOS_CON_LEADS = (Tipo.CAPTACION, Tipo.PILOTO)
 
@@ -340,3 +369,18 @@ class Convenio(models.Model):
 
     def __str__(self):
         return f"{self.instituto} — {self.get_tipo_display()}"
+
+    @property
+    def plan_pago(self):
+        return self.plan != self.Plan.BASICO
+
+    def plan_vigente(self, hoy=None):
+        """Si el plan pago está activo y no venció (el Básico, siempre)."""
+        if not self.plan_pago:
+            return self.estado_suscripcion == self.EstadoSuscripcion.ACTIVA
+        hoy = hoy or timezone.localdate()
+        return (
+            self.estado_suscripcion == self.EstadoSuscripcion.ACTIVA
+            and self.suscripcion_vence is not None
+            and self.suscripcion_vence >= hoy
+        )

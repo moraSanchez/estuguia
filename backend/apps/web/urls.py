@@ -10,6 +10,7 @@ from . import (
     views_google,
     views_institucional,
     views_monitoreo,
+    views_planes,
     views_test,
 )
 
@@ -120,6 +121,27 @@ urlpatterns = [
         "panel/instituto/consultas/<int:pk>/",
         views_consultas.panel_consulta,
         name="panel_instituto_consulta",
+    ),
+    # Plan y suscripción del instituto (Mercado Pago, Checkout Pro).
+    path(
+        "panel/instituto/planes/",
+        views_planes.planes_instituto,
+        name="panel_instituto_planes",
+    ),
+    path(
+        "panel/instituto/planes/retorno/<str:resultado>/",
+        views_planes.retorno_pago,
+        name="panel_instituto_planes_retorno",
+    ),
+    path(
+        "panel/instituto/planes/<slug:codigo>/",
+        views_planes.confirmar_plan,
+        name="panel_instituto_plan_confirmar",
+    ),
+    path(
+        "pagos/mercadopago/webhook/",
+        views_planes.webhook_mercadopago,
+        name="mercadopago_webhook",
     ),
     path(
         "panel/monitoreo/",

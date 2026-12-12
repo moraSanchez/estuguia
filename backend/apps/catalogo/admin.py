@@ -10,6 +10,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.urls import reverse
 from django.utils.html import format_html
 
 from apps.trazabilidad.admin_mixins import (
@@ -266,7 +267,48 @@ class CarreraAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
 # ---------------------------------------------------------------------
 @admin.register(Convenio)
 class ConvenioAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
-    list_display = ("instituto", "tipo", "estado", "fecha_inicio")
-    list_filter = ("tipo", "estado")
+    list_display = (
+        "instituto", "tipo", "estado", "fecha_inicio", "plan",
+        "estado_suscripcion", "suscripcion_vence",
+    )
+    list_filter = ("tipo", "estado", "plan", "estado_suscripcion")
     search_fields = ("instituto__nombre", "email_contacto")
     autocomplete_fields = ("instituto",)
+    readonly_fields = ("pagos_mercadopago",)
+    fieldsets = (
+        (None, {
+            "fields": (
+                "instituto", "tipo", "email_contacto", "fecha_inicio",
+                "estado",
+            ),
+        }),
+        ("Suscripción institucional", {
+            "description": (
+                "Se actualiza sola con los pagos aprobados de Mercado "
+                "Pago. Un cambio manual queda en la auditoría."
+            ),
+            "fields": (
+                "plan", "estado_suscripcion", "suscripcion_inicio",
+                "suscripcion_vence", "pagos_mercadopago",
+            ),
+        }),
+    )
+
+    @admin.display(description="Pagos con Mercado Pago")
+    def pagos_mercadopago(self, obj):
+        if obj is None or obj.pk is None:
+            return "—"
+        pagos = obj.pagos.all()
+        if not pagos:
+            return "Sin pagos registrados."
+        aprobados = sum(
+            1 for pago in pagos if pago.estado == pago.Estado.APPROVED
+        )
+        url = (
+            reverse("admin:suscripciones_pagosuscripcion_changelist")
+            + f"?convenio__id__exact={obj.pk}"
+        )
+        return format_html(
+            '<a href="{}">Ver {} pago(s)</a> · {} aprobado(s)',
+            url, len(pagos), aprobados,
+        )
