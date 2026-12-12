@@ -114,9 +114,8 @@
         <article class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6 hover:shadow-xl hover:shadow-indigoSoft-600/10 transition-shadow">
           <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div class="flex items-start gap-3.5">
-              <div class="w-12 h-12 rounded-2xl {% if inst.gestion == 'estatal' %}bg-emerald-50 text-emerald-700{% else %}bg-brand-50 text-brand-700{% endif %} font-display font-extrabold flex items-center justify-center shrink-0">
-                {% include "web/parciales/iniciales.html" with nombre=inst.nombre %}
-              </div>
+              {# Mismo borde izquierdo que las cajas de carreras de abajo. #}
+              {% include "web/parciales/iniciales.html" with nombre=inst.nombre %}
               <div>
                 <h2 class="font-display font-bold text-lg text-slate-900 leading-snug">
                   <a href="{% url 'web:ficha_instituto' inst.pk %}" class="hover:text-brand-600 transition">{{ inst.nombre }}</a>
