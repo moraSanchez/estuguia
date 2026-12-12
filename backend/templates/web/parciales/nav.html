@@ -2,7 +2,7 @@
   <nav class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3" aria-label="Navegación principal">
     {% include "web/parciales/logo.html" %}
 
-    <div class="hidden lg:flex items-center gap-1 p-1.5 rounded-full glass-nav shadow-sm">
+    <div class="hidden lg:flex items-center gap-0.5 xl:gap-1 p-1.5 rounded-full glass-nav shadow-sm shrink-0">
       <a href="{% url 'web:inicio' %}" class="nav-pestana{% if pestana == 'inicio' %} activa" aria-current="page{% endif %}">Inicio</a>
       <a href="{% url 'web:buscar' %}" class="nav-pestana{% if pestana == 'buscar' %} activa" aria-current="page{% endif %}">Buscar carreras</a>
       <a href="{% url 'web:test_vocacional' %}" class="nav-pestana{% if pestana == 'test' %} activa" aria-current="page{% endif %}">Test vocacional</a>
@@ -15,7 +15,7 @@
       {% endif %}
     </div>
 
-    <div class="flex items-center gap-1.5 sm:gap-2">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       {% if user.is_authenticated %}
         {% if es_lector_institucional %}
         {# Instituto: su bandeja está en el panel, no en «Mis consultas». #}
@@ -36,13 +36,13 @@
         <a href="{% url 'web:mis_favoritos' %}" class="w-10 h-10 rounded-full bg-white text-slate-600 hover:text-rose-500 shadow-sm border border-white/80 flex items-center justify-center transition{% if seccion == 'mis_favoritos' %} ring-2 ring-rose-200 text-rose-500{% endif %}" title="Mis favoritos" aria-label="Mis favoritos">
           <i data-lucide="heart" class="w-4 h-4"></i>
         </a>
-        <a href="{% url 'web:perfil' %}" class="inline-flex items-center gap-2 pl-1.5 pr-1.5 sm:pr-4 py-1.5 rounded-full bg-white text-slate-800 hover:text-brand-600 font-semibold text-sm shadow-sm border border-white/80 transition{% if seccion == 'perfil' %} ring-2 ring-brand-200{% endif %}" title="Mi perfil" aria-label="Mi perfil: {{ user.nombre_para_mostrar }}">
+        <a href="{% url 'web:perfil' %}" class="inline-flex items-center gap-2 pl-1.5 pr-1.5 sm:pr-4 lg:pr-1.5 xl:pr-4 py-1.5 rounded-full bg-white text-slate-800 hover:text-brand-600 font-semibold text-sm shadow-sm border border-white/80 transition{% if seccion == 'perfil' %} ring-2 ring-brand-200{% endif %}" title="Mi perfil" aria-label="Mi perfil: {{ user.nombre_para_mostrar }}">
           {% include "web/parciales/avatar.html" with clase="w-8 h-8 text-xs" %}
-          <span class="hidden sm:inline max-w-[9rem] truncate">{{ user.nombre_para_mostrar }}</span>
+          <span class="hidden sm:inline lg:hidden xl:inline max-w-[9rem] truncate">{{ user.nombre_para_mostrar }}</span>
         </a>
         <form method="post" action="{% url 'web:salir' %}">
           {% csrf_token %}
-          <button type="submit" class="px-2.5 sm:px-4 py-2.5 rounded-full text-slate-600 hover:text-slate-900 hover:bg-white/60 font-semibold text-sm transition cursor-pointer">Salir</button>
+          <button type="submit" class="whitespace-nowrap px-2.5 sm:px-4 py-2.5 rounded-full text-slate-600 hover:text-slate-900 hover:bg-white/60 font-semibold text-sm transition cursor-pointer">Salir</button>
         </form>
       {% else %}
         <a href="{% url 'web:ingresar' %}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white text-slate-800 hover:text-brand-600 font-semibold text-sm shadow-sm border border-white/80 hover:shadow transition">
