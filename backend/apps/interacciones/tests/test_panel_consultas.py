@@ -221,14 +221,13 @@ class AislamientoInstitutosTests:
         lead.refresh_from_db()
         assert lead.estado == Lead.Estado.ENVIADO
 
-    def test_no_entra_a_la_bandeja_de_otro_instituto(
+    def test_no_hay_bandeja_por_id_de_instituto(
         self, client, lector, otra_carrera
     ):
         client.force_login(lector)
-        respuesta = client.get(reverse(
-            "web:panel_instituto_consultas_equipo",
-            args=[otra_carrera.instituto.pk],
-        ))
+        respuesta = client.get(
+            f"/panel/instituto/{otra_carrera.instituto.pk}/consultas/"
+        )
         assert respuesta.status_code == 404
 
     def test_acceso_inactivo_no_entra(self, client, lector, lead):
@@ -248,22 +247,18 @@ class AislamientoInstitutosTests:
             assert respuesta.status_code == 302
             assert reverse("web:ingresar") in respuesta.url
 
-    def test_equipo_ve_la_bandeja_y_audita_en_el_admin(
-        self, cliente_admin, lead
-    ):
-        respuesta = cliente_admin.get(reverse(
-            "web:panel_instituto_consultas_equipo",
-            args=[lead.carrera.instituto.pk],
-        ))
-        assert respuesta.status_code == 200
-        assert respuesta.context["vista_previa"]
-        detalle = cliente_admin.get(url_consulta(lead))
-        assert detalle.url == reverse(
-            "admin:interacciones_lead_change", args=[lead.pk]
-        )
-        # Mirar no cambia el estado.
+    def test_el_equipo_no_entra_a_la_bandeja(self, cliente_admin, lead):
+        for url in (reverse(BANDEJA), url_consulta(lead)):
+            respuesta = cliente_admin.get(url)
+            assert respuesta.status_code == 302
+            assert respuesta.url == reverse("web:panel")
+        respuesta = cliente_admin.post(url_consulta(lead), {"cuerpo": "x"})
+        assert respuesta.url == reverse("web:panel")
+        assert lead.mensajes.count() == 1
+        # No abrió la consulta ni cambió su estado.
         lead.refresh_from_db()
         assert lead.estado == Lead.Estado.ENVIADO
+        assert lead.visto_en is None
 
 
 class BarraNavegacionTests:

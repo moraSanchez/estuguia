@@ -1,18 +1,11 @@
 {% extends "web/base.html" %}
 {% load static %}
 
-{% block titulo %}Panel de {{ reporte.instituto.nombre }} | EstuGuia{% endblock %}
+{% block titulo %}Panel de {{ reporte.instituto.nombre }} | EstuGuía{% endblock %}
 
 {% block contenido %}
 <main id="panel-instituto" class="flex-1 bg-slate-50">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-28 md:pb-16 space-y-6">
-
-    {% if vista_previa %}
-      <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-indigoSoft-50 border border-indigoSoft-100 text-sm text-indigoSoft-700">
-        <span class="inline-flex items-center gap-2 font-semibold"><i data-lucide="eye" class="w-4 h-4"></i> Vista previa del equipo: así ve este panel el instituto.</span>
-        <a href="{% url 'web:panel_instituto' %}" class="text-xs font-semibold underline">Elegir otro instituto</a>
-      </div>
-    {% endif %}
 
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
       <div class="min-w-0">
@@ -21,7 +14,6 @@
         </span>
         <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">{{ reporte.instituto.nombre }}</h1>
         <p class="mt-2 text-sm text-slate-600 max-w-2xl">Cómo interactúan los estudiantes con tus carreras en ESTUGUIA, del {{ reporte.desde|date:"j/n/Y" }} al {{ reporte.hasta|date:"j/n/Y" }}. Todos los datos son agregados y anónimos.</p>
-        {% if vista_previa %}<div class="mt-4">{% include "web/parciales/panel_pestanas.html" %}</div>{% endif %}
       </div>
       <div class="flex flex-col items-stretch sm:items-end gap-2 shrink-0">
         <nav class="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Período">
@@ -29,8 +21,11 @@
             <a href="?periodo={{ valor }}" class="chip{% if valor == periodo %} activo{% endif %}"{% if valor == periodo %} aria-current="page"{% endif %}>{{ etiqueta }}</a>
           {% endfor %}
         </nav>
-        <a href="{% if vista_previa %}{% url 'web:panel_instituto_consultas_equipo' reporte.instituto.pk %}{% else %}{% url 'web:panel_instituto_consultas' %}{% endif %}" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-brand-600 hover:border-brand-200 transition">
+        <a href="{% url 'web:panel_instituto_consultas' %}" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-brand-600 hover:border-brand-200 transition">
           <i data-lucide="inbox" class="w-3.5 h-3.5"></i> Consultas de estudiantes{% if consultas_pendientes %} <span class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold inline-flex items-center justify-center">{{ consultas_pendientes }}</span>{% endif %}
+        </a>
+        <a href="{% url 'web:panel_instituto_planes' %}" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-brand-600 hover:border-brand-200 transition">
+          <i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Plan y suscripción
         </a>
         <a href="{{ url_exportar }}" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-brand-600 hover:border-brand-200 transition">
           <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar reporte (CSV)
@@ -140,7 +135,7 @@
       <h2 id="titulo-leads" class="font-display font-bold text-lg text-slate-900">Solicitudes de información recibidas</h2>
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p class="text-xs text-slate-500">Los datos de contacto de cada estudiante se comparten solo con su consentimiento. Acá se muestran cantidades; las conversaciones están en la bandeja de consultas.</p>
-        <a href="{% if vista_previa %}{% url 'web:panel_instituto_consultas_equipo' reporte.instituto.pk %}{% else %}{% url 'web:panel_instituto_consultas' %}{% endif %}" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full btn-gradient-primary text-white text-xs font-semibold">
+        <a href="{% url 'web:panel_instituto_consultas' %}" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full btn-gradient-primary text-white text-xs font-semibold">
           <i data-lucide="inbox" class="w-3.5 h-3.5"></i> Consultas de estudiantes
           {% if consultas_pendientes %}<span class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-white text-brand-700 text-[11px] font-bold inline-flex items-center justify-center">{{ consultas_pendientes }}</span>{% endif %}
         </a>

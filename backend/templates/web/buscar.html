@@ -1,14 +1,14 @@
 {% extends "web/base.html" %}
 {% load static %}
 
-{% block titulo %}Buscar carreras | EstuGuia{% endblock %}
+{% block titulo %}Buscar carreras | EstuGuía{% endblock %}
 
 {% block contenido %}
 <form method="get" action="{% url 'web:buscar' %}" id="form-buscar" class="flex-1 bg-indigoSoft-50/70">
 
   <!-- Encabezado con buscador -->
   <div class="hero-sky-bg">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-14 text-center">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-12 sm:pt-14 sm:pb-14 text-center">
       <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
         <i data-lucide="layers" class="w-3.5 h-3.5"></i> Catálogo terciario verificado · CABA y GBA
       </span>
@@ -33,7 +33,7 @@
       </button>
     </div>
     <aside id="sidebar-filtros" aria-label="Filtros"
-           class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm hidden flex-col justify-end lg:static lg:z-auto lg:bg-transparent lg:backdrop-blur-none lg:flex lg:col-span-3">
+           class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm hidden flex-col justify-end lg:static lg:z-auto lg:bg-transparent lg:backdrop-blur-none lg:flex lg:justify-start lg:col-span-3">
       <div class="bg-white w-full max-h-[85vh] overflow-y-auto rounded-t-3xl lg:rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 p-5 space-y-5 lg:max-h-none lg:sticky lg:top-24 self-start">
         <div class="flex items-center justify-between">
           <h2 class="font-display font-bold text-base text-slate-900">Filtros</h2>
@@ -114,9 +114,8 @@
         <article class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6 hover:shadow-xl hover:shadow-indigoSoft-600/10 transition-shadow">
           <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div class="flex items-start gap-3.5">
-              <div class="w-12 h-12 rounded-2xl {% if inst.gestion == 'estatal' %}bg-emerald-50 text-emerald-700{% else %}bg-brand-50 text-brand-700{% endif %} font-display font-extrabold flex items-center justify-center shrink-0">
-                {% include "web/parciales/iniciales.html" with nombre=inst.nombre %}
-              </div>
+              {# Mismo borde izquierdo que las cajas de carreras de abajo. #}
+              {% include "web/parciales/iniciales.html" with nombre=inst.nombre %}
               <div>
                 <h2 class="font-display font-bold text-lg text-slate-900 leading-snug">
                   <a href="{% url 'web:ficha_instituto' inst.pk %}" class="hover:text-brand-600 transition">{{ inst.nombre }}</a>

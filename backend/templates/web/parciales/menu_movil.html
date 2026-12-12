@@ -1,4 +1,4 @@
-<nav class="md:hidden fixed bottom-0 inset-x-0 z-40 barra-vidrio border-t border-white/70" aria-label="Pestañas">
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 barra-vidrio border-t border-white/70" aria-label="Pestañas">
   <div class="grid {% if es_equipo or es_lector_institucional %}grid-cols-5{% else %}grid-cols-4{% endif %} text-[11px] font-semibold">
     <a href="{% url 'web:inicio' %}" class="nav-movil{% if pestana == 'inicio' %} activa{% endif %}"><i data-lucide="home" class="w-5 h-5"></i>Inicio</a>
     <a href="{% url 'web:buscar' %}" class="nav-movil{% if pestana == 'buscar' %} activa{% endif %}"><i data-lucide="search" class="w-5 h-5"></i>Buscar</a>

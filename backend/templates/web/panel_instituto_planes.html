@@ -1,0 +1,213 @@
+{% extends "web/base.html" %}
+
+{% block titulo %}Plan y suscripción · {{ instituto.nombre }} | EstuGuía{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block contenido %}
+<main id="panel-planes" class="flex-1 bg-slate-50">
+  <div class="max-w-6xl mx-auto px-3 sm:px-6 pt-6 sm:pt-8 pb-28 md:pb-16 space-y-6">
+
+    <header class="space-y-4">
+      <a href="{% url 'web:panel_instituto' %}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-600"><i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Volver al panel</a>
+      <div>
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Panel institucional</span>
+        <h1 class="font-display font-extrabold text-2xl sm:text-4xl text-slate-900 tracking-tight">Plan y suscripción</h1>
+        <p class="mt-2 text-sm text-slate-600 max-w-2xl">Elegí el plan de {{ instituto.nombre }} en ESTUGUIA. Los planes pagos se abonan por mes con Mercado Pago y nunca cambian el orden de la búsqueda ni los resultados del test vocacional.</p>
+      </div>
+    </header>
+
+    {% if not mp_configurado %}
+      <div class="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900" role="note">
+        <i data-lucide="triangle-alert" class="w-4 h-4 mt-0.5 shrink-0"></i>
+        <div>
+          <p class="font-semibold">Los pagos con Mercado Pago todavía no están habilitados.</p>
+          {% if mostrar_ayuda_configuracion %}
+            <p class="mt-1 text-xs">Para el equipo de desarrollo: falta <code class="px-1 rounded bg-amber-100">MERCADOPAGO_ACCESS_TOKEN</code> en <code class="px-1 rounded bg-amber-100">backend/.env</code>. Cargalo y reiniciá el servidor. Mientras tanto se puede ver la comparativa y pasar al Plan Básico.</p>
+          {% else %}
+            <p class="mt-1 text-xs">Podés ver los planes y pasar al Plan Básico. Para contratar un plan pago, escribinos.</p>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if not convenio %}
+      <div class="flex items-start gap-3 p-4 rounded-2xl bg-slate-100 text-sm text-slate-700" role="note">
+        <i data-lucide="file-warning" class="w-4 h-4 mt-0.5 shrink-0 text-slate-500"></i>
+        <p>Tu instituto no tiene un convenio vigente. La suscripción se asocia al convenio: escribinos para activarlo.</p>
+      </div>
+    {% endif %}
+
+    {% if pago_pendiente %}
+      <div class="flex items-start gap-3 p-4 rounded-2xl bg-brand-50 border border-brand-100 text-sm text-brand-900" role="status">
+        <i data-lucide="clock" class="w-4 h-4 mt-0.5 shrink-0"></i>
+        <p>Hay un pago del Plan {{ pago_pendiente.get_plan_display }} pendiente de acreditación en Mercado Pago. Cuando se confirme, el plan se activa solo.</p>
+      </div>
+    {% endif %}
+
+    {# Plan actual #}
+    {% if convenio and plan_actual %}
+    <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 p-5 sm:p-6" aria-labelledby="titulo-plan-actual">
+      <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+        <div class="min-w-0">
+          <h2 id="titulo-plan-actual" class="text-xs font-bold uppercase tracking-wider text-slate-500">Tu plan actual</h2>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigoSoft-50 text-indigoSoft-600 font-display font-extrabold text-lg"><i data-lucide="badge-check" class="w-4 h-4"></i> Plan {{ plan_actual.nombre }}</span>
+            {% if convenio.estado_suscripcion == 'activa' %}
+              <span class="inline-flex px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">Activa</span>
+            {% elif convenio.estado_suscripcion == 'pendiente_pago' %}
+              <span class="inline-flex px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-bold">Pendiente de pago</span>
+            {% elif convenio.estado_suscripcion == 'vencida' %}
+              <span class="inline-flex px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-xs font-bold">Vencida</span>
+            {% else %}
+              <span class="inline-flex px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Cancelada</span>
+            {% endif %}
+          </div>
+          <p class="mt-2 text-sm text-slate-600">
+            {% if plan_actual.gratuito %}
+              Sin costo y sin vencimiento.
+            {% elif convenio.suscripcion_vence %}
+              {% if convenio.estado_suscripcion == 'activa' %}Vigente hasta el{% else %}Venció el{% endif %}
+              <strong class="text-slate-900">{{ convenio.suscripcion_vence|date:"j/n/Y" }}</strong>{% if convenio.suscripcion_inicio %} · desde el {{ convenio.suscripcion_inicio|date:"j/n/Y" }}{% endif %}.
+              {% if convenio.estado_suscripcion == 'activa' and not convenio.cancelar_al_vencer %}Para renovar, pagá un nuevo mes antes de esa fecha: no hay débito automático.{% endif %}
+            {% endif %}
+          </p>
+          {% if convenio.plan_pago and convenio.plan_vigente %}
+            {% if convenio.cancelar_al_vencer %}
+              <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200" role="status">
+                <p class="flex-1 text-sm text-amber-900"><i data-lucide="calendar-clock" class="inline w-4 h-4 -mt-0.5 mr-1"></i> Cancelaste el Plan {{ plan_actual.nombre }}. Seguís con todos sus beneficios hasta el <strong>{{ convenio.suscripcion_vence|date:"j/n/Y" }}</strong> y después pasás al Plan Básico (gratuito).</p>
+                <form method="post" action="{% url 'web:panel_instituto_plan_mantener' %}" class="shrink-0">
+                  {% csrf_token %}
+                  <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition">Mantener plan</button>
+                </form>
+              </div>
+            {% else %}
+              <form method="post" action="{% url 'web:panel_instituto_plan_cancelar' %}" class="mt-4">
+                {% csrf_token %}
+                <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-rose-200 hover:text-rose-600 text-sm font-semibold transition"><i data-lucide="calendar-x" class="w-4 h-4"></i> Cancelar plan al finalizar el período</button>
+                <span class="block mt-1.5 text-xs text-slate-500">Conservás los días pagados: el {{ convenio.suscripcion_vence|date:"j/n/Y" }} pasás al Plan Básico.</span>
+              </form>
+            {% endif %}
+          {% endif %}
+        </div>
+        <ul class="md:max-w-sm space-y-1.5 text-sm text-slate-700">
+          {% for beneficio in plan_actual.beneficios %}
+            <li class="flex items-start gap-2"><i data-lucide="check" class="w-4 h-4 mt-0.5 shrink-0 text-emerald-500"></i><span>{{ beneficio.texto }}{% if beneficio.proximamente %} <span class="text-[11px] font-semibold text-slate-400">(próximamente)</span>{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% endif %}
+
+    {# Comparativa #}
+    <section aria-labelledby="titulo-planes">
+      <h2 id="titulo-planes" class="font-display font-bold text-lg text-slate-900 mb-3">Compará los planes</h2>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {% for tarjeta in tarjetas %}
+          {% with plan=tarjeta.plan %}
+          <article class="flex flex-col min-w-0 bg-white rounded-3xl p-5 sm:p-6 shadow-lg shadow-indigoSoft-600/5 {% if tarjeta.actual %}border-2 border-brand-500{% else %}border border-white{% endif %}" aria-labelledby="plan-{{ plan.codigo }}">
+            <div class="flex items-start justify-between gap-2">
+              <h3 id="plan-{{ plan.codigo }}" class="font-display font-extrabold text-xl text-slate-900">Plan {{ plan.nombre }}</h3>
+              {% if tarjeta.actual %}<span class="shrink-0 inline-flex px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-xs font-bold">Plan actual</span>{% endif %}
+            </div>
+            <p class="mt-1 text-sm text-slate-500">{{ plan.resumen }}</p>
+            <p class="mt-4">
+              {% if plan.gratuito %}
+                <span class="font-display font-extrabold text-3xl text-slate-900">$0</span><span class="text-sm text-slate-500"> /mes · gratuito</span>
+              {% else %}
+                <span class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">${{ plan.precio|floatformat:"-2g" }}</span><span class="text-sm text-slate-500"> ARS /mes</span>
+              {% endif %}
+            </p>
+            <ul class="mt-4 space-y-2 text-sm text-slate-700 flex-1">
+              {% for beneficio in plan.beneficios %}
+                <li class="flex items-start gap-2"><i data-lucide="check" class="w-4 h-4 mt-0.5 shrink-0 text-emerald-500"></i><span>{{ beneficio.texto }}{% if beneficio.proximamente %} <span class="text-[11px] font-semibold text-slate-400">(próximamente)</span>{% endif %}</span></li>
+              {% endfor %}
+            </ul>
+            <div class="mt-5">
+              {% if tarjeta.actual and not plan.gratuito %}
+                <a href="{% url 'web:panel_instituto_plan_confirmar' plan.codigo %}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-white border border-brand-200 text-brand-700 hover:bg-brand-50 text-sm font-semibold"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Renovar {{ dias }} días más</a>
+              {% elif tarjeta.actual %}
+                <span class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-slate-100 text-slate-500 text-sm font-semibold"><i data-lucide="check-circle-2" class="w-4 h-4"></i> Plan actual</span>
+              {% elif not convenio %}
+                <span class="w-full inline-flex items-center justify-center px-4 py-2.5 rounded-full bg-slate-100 text-slate-400 text-sm font-semibold" aria-disabled="true">Necesitás un convenio vigente</span>
+              {% else %}
+                <a href="{% url 'web:panel_instituto_plan_confirmar' plan.codigo %}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold {% if plan.gratuito %}bg-white border border-slate-200 text-slate-700 hover:border-brand-200 hover:text-brand-600{% else %}btn-gradient-primary text-white{% endif %}">
+                  {% if plan.gratuito %}Cambiar a este plan{% elif convenio.plan == plan.codigo %}Renovar este plan{% elif plan_actual.gratuito %}Suscribirme{% else %}Cambiar a este plan{% endif %}
+                </a>
+              {% endif %}
+            </div>
+          </article>
+          {% endwith %}
+        {% endfor %}
+      </div>
+      <p class="mt-3 text-xs text-slate-500">Precios finales en pesos argentinos. Cada pago habilita {{ dias }} días; no hay débito automático. El contenido patrocinado del Plan Destacado se identifica siempre como tal.</p>
+    </section>
+
+    {# Historial de pagos #}
+    <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 p-4 sm:p-6" aria-labelledby="titulo-pagos">
+      <h2 id="titulo-pagos" class="font-display font-bold text-lg text-slate-900">Historial de pagos</h2>
+      <p class="text-xs text-slate-500">Intentos de pago con Mercado Pago de tu instituto. Usá la referencia para cualquier consulta.</p>
+      {% if pagos %}
+        <ul class="mt-4 divide-y divide-slate-100 sm:hidden">
+          {% for pago in pagos %}
+            <li class="py-3 space-y-1.5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="font-semibold text-sm text-slate-900">Plan {{ pago.get_plan_display }}</p>
+                  <p class="text-xs text-slate-500">{{ pago.creado_en|date:"j/n/Y H:i" }}{% if pago.periodo_hasta %} · hasta el {{ pago.periodo_hasta|date:"j/n/Y" }}{% endif %}</p>
+                </div>
+                <div class="shrink-0 text-right">
+                  <p class="text-sm font-semibold tabular-nums text-slate-900">${{ pago.monto|floatformat:"-2g" }} {{ pago.moneda }}</p>
+                  {% include "web/parciales/estado_pago.html" %}
+                </div>
+              </div>
+              <p class="text-xs text-slate-500">{% if pago.payment_id %}Pago n.º {{ pago.payment_id }}{% else %}Sin pago{% endif %} · <span class="font-mono text-[11px] text-slate-400 break-all">{{ pago.external_reference }}</span></p>
+              {% if pago.estado == 'approved' %}
+                <a href="{% url 'web:panel_instituto_comprobante' pago.pk %}" class="inline-flex items-center gap-1 py-1 text-xs font-semibold text-brand-600 hover:text-brand-700"><i data-lucide="receipt" class="w-3.5 h-3.5"></i> Ver comprobante</a>
+              {% elif pago.estado == 'rejected' or pago.estado == 'cancelled' %}
+                <a href="{% url 'web:panel_instituto_plan_confirmar' pago.plan %}" class="inline-flex items-center gap-1 py-1 text-xs font-semibold text-brand-600 hover:text-brand-700"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reintentar</a>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <div class="mt-4 overflow-x-auto hidden sm:block">
+          <table class="w-full text-left text-sm">
+            <thead class="text-xs text-slate-400">
+              <tr>
+                <th scope="col" class="py-2 pr-4 font-semibold">Fecha</th>
+                <th scope="col" class="py-2 pr-4 font-semibold">Plan</th>
+                <th scope="col" class="py-2 pr-4 font-semibold text-right">Monto</th>
+                <th scope="col" class="py-2 pr-4 font-semibold">Estado</th>
+                <th scope="col" class="py-2 pr-4 font-semibold">Referencia de Mercado Pago</th>
+                <th scope="col" class="py-2 font-semibold"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              {% for pago in pagos %}
+                <tr>
+                  <td class="py-2.5 pr-4 whitespace-nowrap">{{ pago.creado_en|date:"j/n/Y H:i" }}</td>
+                  <td class="py-2.5 pr-4 whitespace-nowrap">{{ pago.get_plan_display }}{% if pago.periodo_hasta %}<span class="block text-[11px] text-slate-400">hasta el {{ pago.periodo_hasta|date:"j/n/Y" }}</span>{% endif %}</td>
+                  <td class="py-2.5 pr-4 whitespace-nowrap text-right tabular-nums">${{ pago.monto|floatformat:"-2g" }} {{ pago.moneda }}</td>
+                  <td class="py-2.5 pr-4 whitespace-nowrap">{% include "web/parciales/estado_pago.html" %}</td>
+                  <td class="py-2.5 pr-4 text-xs text-slate-500">
+                    {% if pago.payment_id %}Pago n.º {{ pago.payment_id }}{% else %}Sin pago{% endif %}
+                    <span class="block font-mono text-[11px] text-slate-400 break-all">{{ pago.external_reference }}</span>
+                  </td>
+                  <td class="py-2.5 whitespace-nowrap text-right">
+                    {% if pago.estado == 'approved' %}
+                      <a href="{% url 'web:panel_instituto_comprobante' pago.pk %}" class="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"><i data-lucide="receipt" class="w-3.5 h-3.5"></i> Ver comprobante</a>
+                    {% elif pago.estado == 'rejected' or pago.estado == 'cancelled' %}
+                      <a href="{% url 'web:panel_instituto_plan_confirmar' pago.plan %}" class="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reintentar</a>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="mt-4 text-sm text-slate-500">Todavía no hay pagos registrados.</p>
+      {% endif %}
+    </section>
+  </div>
+</main>
+{% endblock %}

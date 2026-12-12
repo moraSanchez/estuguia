@@ -48,7 +48,8 @@ class AccesoTests:
         respuesta = client.get(reverse(URL))
         assert respuesta.status_code == 200
         assert respuesta.context["reporte"].instituto == publicada.instituto
-        assert not respuesta.context["vista_previa"]
+        assert "vista_previa" not in respuesta.context
+        assert "Elegir otro instituto" not in respuesta.content.decode()
         html = respuesta.content.decode()
         assert "solo lectura" in html
         assert "chart.js@4.4.1" in html
@@ -56,20 +57,15 @@ class AccesoTests:
         # La pestaña del panel aparece en la barra.
         assert "Panel instituto" in html
 
-    def test_lector_no_ve_otro_instituto(self, client, lector, publicada,
-                                         otro_instituto):
+    def test_no_hay_rutas_por_instituto(self, client, lector, publicada,
+                                        otro_instituto):
+        # Ya no existe el panel elegido por id (vista previa del equipo).
         client.force_login(lector)
-        assert client.get(
-            reverse("web:panel_instituto_equipo", args=[otro_instituto.pk])
-        ).status_code == 404
-        assert client.get(
-            reverse("web:panel_instituto_exportar_equipo",
-                    args=[otro_instituto.pk])
-        ).status_code == 404
-        assert client.get(
-            reverse("web:panel_instituto_equipo",
-                    args=[publicada.instituto.pk])
-        ).status_code == 200
+        for pk in (otro_instituto.pk, publicada.instituto.pk):
+            for sufijo in ("", "exportar/", "consultas/"):
+                assert client.get(
+                    f"/panel/instituto/{pk}/{sufijo}"
+                ).status_code == 404
 
     def test_acceso_inactivo(self, client, lector):
         AccesoInstitucional.objects.update(activo=False)
@@ -98,21 +94,30 @@ class AccesoTests:
 
 
 class EquipoTests:
-    def test_elige_instituto(self, cliente_admin, publicada):
-        respuesta = cliente_admin.get(reverse(URL))
-        assert respuesta.status_code == 200
-        assert publicada.instituto in list(respuesta.context["institutos"])
+    """El equipo no entra al panel del instituto (sin vista previa)."""
 
-    def test_vista_previa(self, cliente_admin, publicada):
-        respuesta = cliente_admin.get(
-            reverse("web:panel_instituto_equipo",
-                    args=[publicada.instituto.pk]),
-            {"periodo": "90"},
-        )
-        assert respuesta.status_code == 200
-        assert respuesta.context["vista_previa"]
-        assert respuesta.context["reporte"].dias == 90
-        assert "Vista previa del equipo" in respuesta.content.decode()
+    @pytest.mark.parametrize("nombre", [
+        "web:panel_instituto", "web:panel_instituto_exportar",
+        "web:panel_instituto_consultas",
+    ])
+    def test_administradora_va_a_su_panel(
+        self, cliente_admin, publicada, nombre
+    ):
+        respuesta = cliente_admin.get(reverse(nombre))
+        assert respuesta.status_code == 302
+        assert respuesta.url == reverse("web:panel")
+
+    def test_no_ve_selector_ni_datos(self, cliente_admin, publicada):
+        respuesta = cliente_admin.get(reverse(URL), follow=True)
+        html = respuesta.content.decode()
+        assert "Elegir otro instituto" not in html
+        assert "Vista previa del equipo" not in html
+        assert "institutos" not in respuesta.context
+        assert "solo para las cuentas de los institutos" in html
+
+    def test_panel_del_equipo_sin_pestana_institutos(self, cliente_admin):
+        html = cliente_admin.get(reverse("web:panel")).content.decode()
+        assert f'href="{reverse(URL)}"' not in html
 
 
 class ExportarTests:
@@ -135,15 +140,10 @@ class ExportarTests:
         # Sin datos personales.
         assert lector.email not in texto
 
-    def test_csv_del_equipo(self, cliente_admin, publicada):
-        respuesta = cliente_admin.get(reverse(
-            "web:panel_instituto_exportar_equipo",
-            args=[publicada.instituto.pk],
-        ))
-        assert respuesta.status_code == 200
-        assert publicada.instituto.nombre in respuesta.content.decode(
-            "utf-8-sig"
-        )
+    def test_el_equipo_no_exporta(self, cliente_admin, publicada):
+        respuesta = cliente_admin.get(reverse("web:panel_instituto_exportar"))
+        assert respuesta.status_code == 302
+        assert "text/csv" not in respuesta.get("Content-Type", "")
 
 
 def test_perfil_respeta_el_umbral(client, lector, publicada,

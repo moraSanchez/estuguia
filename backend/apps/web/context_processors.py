@@ -18,10 +18,11 @@ PESTANAS = {
     "panel_moderacion": "panel",
     "panel_monitoreo": "panel",
     "panel_instituto": "panel",
-    "panel_instituto_equipo": "panel",
     "panel_instituto_consultas": "panel",
-    "panel_instituto_consultas_equipo": "panel",
     "panel_instituto_consulta": "panel",
+    "panel_instituto_planes": "panel",
+    "panel_instituto_plan_confirmar": "panel",
+    "panel_instituto_comprobante": "panel",
     "panel_carrera": "panel",
 }
 

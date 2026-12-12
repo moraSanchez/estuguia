@@ -1,9 +1,9 @@
 """Panel institucional de solo lectura (RF25, CU22, Sección 3.3).
 
-- Lector institucional (cuenta nominal con ``AccesoInstitucional``
-  activo): ve solo el panel de su instituto, en /panel/instituto/.
-- Equipo de ESTUGUIA: elige un instituto y ve el mismo panel en modo
-  vista previa, en /panel/instituto/<id>/.
+- Solo el lector institucional (cuenta nominal con ``AccesoInstitucional``
+  activo) entra, y ve únicamente el panel de su instituto, en
+  /panel/instituto/. El equipo de ESTUGUIA no tiene vista previa: las
+  solicitudes se auditan desde el admin.
 
 Todas las vistas son GET: el panel no modifica datos.
 """
@@ -12,14 +12,12 @@ from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
-from django.db.models import Count, Q
-from django.http import Http404, HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.text import slugify
 from django.views.decorators.http import require_safe
 
-from apps.catalogo.models import Carrera, Convenio, Instituto
 from apps.cuentas.models import Usuario
 from apps.estadisticas import reporte as reporte_institucional
 from apps.estadisticas.models import AccesoInstitucional
@@ -42,80 +40,52 @@ def instituto_del_lector(usuario):
 
 
 def acceso_panel_institucional(vista):
-    """Resuelve el instituto y controla el acceso de solo lectura.
+    """Solo cuentas de instituto con un acceso activo a su institución.
 
-    Llama a ``vista(request, instituto, vista_previa)``.
+    El equipo de ESTUGUIA no entra (audita desde el admin): se lo manda a
+    su panel. Llama a ``vista(request, instituto)``.
     """
 
     @wraps(vista)
-    def envoltura(request, pk=None):
-        if not request.user.is_authenticated:
-            return redirect_to_login(
-                request.get_full_path(), reverse("web:ingresar")
-            )
-        if es_equipo(request.user):
-            if pk is None:
-                return _elegir_instituto(request)
-            instituto = get_object_or_404(Instituto, pk=pk)
-            return vista(request, instituto, True)
-        instituto = instituto_del_lector(request.user)
-        if instituto is None:
-            messages.error(
-                request, "Esa sección es solo para institutos con convenio."
-            )
-            return redirect("web:inicio")
-        if pk is not None and pk != instituto.pk:
-            raise Http404("Solo podés ver el panel de tu instituto.")
-        return vista(request, instituto, False)
+    def envoltura(request):
+        respuesta = _sin_acceso_institucional(request)
+        if respuesta is not None:
+            return respuesta
+        return vista(request, instituto_del_lector(request.user))
 
     return require_safe(envoltura)
 
 
-def _elegir_instituto(request):
-    """Equipo: lista de institutos para la vista previa del panel."""
-    vigentes = Q(convenios__estado=Convenio.Estado.VIGENTE)
-    institutos = (
-        Instituto.objects.annotate(
-            publicadas=Count(
-                "carreras",
-                filter=Q(carreras__estado=Carrera.Estado.PUBLICADA),
-                distinct=True,
-            ),
-            convenios_vigentes=Count("convenios", filter=vigentes,
-                                     distinct=True),
-            lectores=Count(
-                "accesos_institucionales",
-                filter=Q(accesos_institucionales__activo=True),
-                distinct=True,
-            ),
+def _sin_acceso_institucional(request):
+    """Respuesta para quien no puede usar el panel del instituto, o None."""
+    if not request.user.is_authenticated:
+        return redirect_to_login(
+            request.get_full_path(), reverse("web:ingresar")
         )
-        .filter(publicadas__gt=0)
-        .order_by("-convenios_vigentes", "nombre")
+    if instituto_del_lector(request.user) is not None:
+        return None
+    if es_equipo(request.user):
+        messages.info(
+            request,
+            "El panel institucional es solo para las cuentas de los "
+            "institutos. Las solicitudes se auditan desde el admin.",
+        )
+        return redirect("web:panel")
+    messages.error(
+        request, "Esa sección es solo para institutos con convenio."
     )
-    texto = request.GET.get("q", "").strip()
-    if texto:
-        institutos = institutos.filter(nombre__icontains=texto)
-    return render(
-        request,
-        "web/panel_instituto_elegir.html",
-        {"institutos": institutos[:100], "q": texto},
-    )
+    return redirect("web:inicio")
 
 
 @acceso_panel_institucional
-def panel_instituto(request, instituto, vista_previa):
+def panel_instituto(request, instituto):
     periodo = reporte_institucional.periodo_valido(
         request.GET.get("periodo", "")
     )
     reporte = reporte_institucional.reporte_institucional(
         instituto, periodo
     )
-    if vista_previa:
-        exportar = reverse(
-            "web:panel_instituto_exportar_equipo", args=[instituto.pk]
-        )
-    else:
-        exportar = reverse("web:panel_instituto_exportar")
+    exportar = reverse("web:panel_instituto_exportar")
     return render(
         request,
         "web/panel_instituto.html",
@@ -128,7 +98,6 @@ def panel_instituto(request, instituto, vista_previa):
                 ("90", "Últimos 90 días"),
                 ("365", "Último año"),
             ],
-            "vista_previa": vista_previa,
             "url_exportar": f"{exportar}?periodo={periodo}",
             "min_institutos": reporte_institucional.MIN_INSTITUTOS_COMPARACION,
             "consultas_pendientes": (
@@ -139,7 +108,7 @@ def panel_instituto(request, instituto, vista_previa):
 
 
 @acceso_panel_institucional
-def exportar_csv(request, instituto, vista_previa):
+def exportar_csv(request, instituto):
     periodo = reporte_institucional.periodo_valido(
         request.GET.get("periodo", "")
     )

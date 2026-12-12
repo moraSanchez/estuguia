@@ -48,6 +48,7 @@ LOCAL_APPS = [
     "apps.interacciones",
     "apps.estadisticas",
     "apps.comunidad",
+    "apps.suscripciones",
     # Usuarios, API y web (mora)
     "apps.cuentas",
     "apps.api",
@@ -346,3 +347,30 @@ ESTADISTICAS_UMBRAL_MINIMO = env.int("ESTADISTICAS_UMBRAL_MINIMO", default=10)
 ESTADISTICAS_PROXIES_CONFIABLES = env.int(
     "ESTADISTICAS_PROXIES_CONFIABLES", default=0
 )
+
+# ---------------------------------------------------------------------
+# Suscripción institucional con Mercado Pago (Checkout Pro, Sección 2.5)
+# ---------------------------------------------------------------------
+# Credenciales de la aplicación (Mercado Pago Developers > Tus
+# integraciones > Credenciales). Sin access token, el panel muestra los
+# planes pero no deja pagar.
+MERCADOPAGO_ACCESS_TOKEN = env("MERCADOPAGO_ACCESS_TOKEN", default="")
+MERCADOPAGO_PUBLIC_KEY = env("MERCADOPAGO_PUBLIC_KEY", default="")
+# Clave secreta de las notificaciones (Webhooks). Si está, se rechazan las
+# notificaciones sin firma válida. Igual se consulta cada pago a la API.
+MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
+# URL pública del webhook. Si se omite, se arma con SITIO_URL solo cuando
+# es https (Mercado Pago no puede notificar a 127.0.0.1).
+MERCADOPAGO_NOTIFICATION_URL = env("MERCADOPAGO_NOTIFICATION_URL", default="")
+MERCADOPAGO_TIMEOUT_SEGUNDOS = env.int(
+    "MERCADOPAGO_TIMEOUT_SEGUNDOS", default=10
+)
+# Precio mensual en ARS de los planes pagos (Básico: $0).
+SUSCRIPCION_PRECIO_PRO_ARS = env.str(
+    "SUSCRIPCION_PRECIO_PRO_ARS", default="60000"
+)
+SUSCRIPCION_PRECIO_DESTACADO_ARS = env.str(
+    "SUSCRIPCION_PRECIO_DESTACADO_ARS", default="120000"
+)
+# Días que habilita cada pago aprobado.
+SUSCRIPCION_DIAS = env.int("SUSCRIPCION_DIAS", default=30)

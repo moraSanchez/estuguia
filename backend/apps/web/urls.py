@@ -10,6 +10,7 @@ from . import (
     views_google,
     views_institucional,
     views_monitoreo,
+    views_planes,
     views_test,
 )
 
@@ -110,16 +111,6 @@ urlpatterns = [
         views_institucional.exportar_csv,
         name="panel_instituto_exportar",
     ),
-    path(
-        "panel/instituto/<int:pk>/",
-        views_institucional.panel_instituto,
-        name="panel_instituto_equipo",
-    ),
-    path(
-        "panel/instituto/<int:pk>/exportar/",
-        views_institucional.exportar_csv,
-        name="panel_instituto_exportar_equipo",
-    ),
     # Bandeja de consultas de estudiantes del instituto.
     path(
         "panel/instituto/consultas/",
@@ -131,10 +122,41 @@ urlpatterns = [
         views_consultas.panel_consulta,
         name="panel_instituto_consulta",
     ),
+    # Plan y suscripción del instituto (Mercado Pago, Checkout Pro).
     path(
-        "panel/instituto/<int:pk>/consultas/",
-        views_consultas.panel_consultas,
-        name="panel_instituto_consultas_equipo",
+        "panel/instituto/planes/",
+        views_planes.planes_instituto,
+        name="panel_instituto_planes",
+    ),
+    path(
+        "panel/instituto/planes/retorno/<str:resultado>/",
+        views_planes.retorno_pago,
+        name="panel_instituto_planes_retorno",
+    ),
+    path(
+        "panel/instituto/planes/cancelar/",
+        views_planes.cancelar_plan,
+        name="panel_instituto_plan_cancelar",
+    ),
+    path(
+        "panel/instituto/planes/mantener/",
+        views_planes.mantener_plan,
+        name="panel_instituto_plan_mantener",
+    ),
+    path(
+        "panel/instituto/planes/pagos/<int:pk>/",
+        views_planes.comprobante_pago,
+        name="panel_instituto_comprobante",
+    ),
+    path(
+        "panel/instituto/planes/<slug:codigo>/",
+        views_planes.confirmar_plan,
+        name="panel_instituto_plan_confirmar",
+    ),
+    path(
+        "pagos/mercadopago/webhook/",
+        views_planes.webhook_mercadopago,
+        name="mercadopago_webhook",
     ),
     path(
         "panel/monitoreo/",

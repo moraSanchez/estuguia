@@ -1,7 +1,7 @@
 {% extends "web/base.html" %}
 {% load static %}
 
-{% block titulo %}{% if lead_actual %}{{ lead_actual.carrera.nombre }} · {% endif %}Mis consultas | EstuGuia{% endblock %}
+{% block titulo %}{% if lead_actual %}{{ lead_actual.carrera.nombre }} · {% endif %}Mis consultas | EstuGuía{% endblock %}
 
 {# En el celular, el hilo abierto ocupa toda la pantalla: sin pie ni pestañas. #}
 {% block pie %}{% if lead_actual %}<div class="hidden md:block">{{ block.super }}</div>{% else %}{{ block.super }}{% endif %}{% endblock %}

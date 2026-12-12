@@ -1,7 +1,7 @@
 {% extends "web/cuenta/base_tarjeta.html" %}
 {# Activación de la cuenta. «estado»: enviada | confirmar | invalido. #}
 
-{% block titulo %}{% if estado == "confirmar" %}Activar tu cuenta{% elif estado == "invalido" %}Enlace de activación{% else %}Revisá tu correo{% endif %} | EstuGuia{% endblock %}
+{% block titulo %}{% if estado == "confirmar" %}Activar tu cuenta{% elif estado == "invalido" %}Enlace de activación{% else %}Revisá tu correo{% endif %} | EstuGuía{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
 
 {% block ancho %}max-w-md{% endblock %}
