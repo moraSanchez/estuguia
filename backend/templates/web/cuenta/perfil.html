@@ -1,7 +1,7 @@
 {% extends "web/cuenta/base_tarjeta.html" %}
 {% load static %}
 
-{% block titulo %}Mi perfil | EstuGuia{% endblock %}
+{% block titulo %}Mi perfil | EstuGuía{% endblock %}
 
 {% block tarjeta_completa %}
 <div class="w-full max-w-3xl space-y-5">
@@ -28,7 +28,7 @@
         </div>
         <div class="flex-1 min-w-0">
           <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight truncate">¡Hola, {{ user.nombre_para_mostrar }}!</h1>
-          <p class="text-sm text-slate-500 truncate">{{ user.email }}{% if es_equipo %} · <span class="font-semibold text-indigoSoft-600">Equipo EstuGuia</span>{% endif %}</p>
+          <p class="text-sm text-slate-500 truncate">{{ user.email }}{% if es_equipo %} · <span class="font-semibold text-indigoSoft-600">Equipo EstuGuía</span>{% endif %}</p>
         </div>
       </div>
       <div class="px-6 sm:px-8 pb-6 flex flex-wrap items-center gap-3">

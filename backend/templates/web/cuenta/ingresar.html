@@ -1,13 +1,13 @@
 {% extends "web/cuenta/base_tarjeta.html" %}
 {% load static %}
 
-{% block titulo %}{% if modo == "registro" %}Crear cuenta{% else %}Iniciar sesión{% endif %} | EstuGuia{% endblock %}
+{% block titulo %}{% if modo == "registro" %}Crear cuenta{% else %}Iniciar sesión{% endif %} | EstuGuía{% endblock %}
 
 {% block ancho %}max-w-md{% endblock %}
 
 {% block tarjeta %}
   <div class="text-center mb-6">
-    <div class="inline-flex w-12 h-12 rounded-2xl bg-brand-600 text-white font-display font-extrabold items-center justify-center shadow-md shadow-brand-600/25 mb-4" aria-hidden="true">EG</div>
+    <img src="{% static 'web/img/marca/isotipo.svg' %}" alt="" width="48" height="48" class="inline-block w-12 h-12 mb-4" decoding="async">
     <h1 class="font-display font-extrabold text-2xl text-slate-900 tracking-tight">
       {% if modo == "registro" %}Creá tu cuenta{% else %}Iniciá sesión{% endif %}
     </h1>

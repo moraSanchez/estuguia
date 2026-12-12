@@ -19,14 +19,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'admin/css/estuguia_admin.css' %}?v=7">
+<link rel="stylesheet" href="{% static 'admin/css/estuguia_admin.css' %}?v=8">
+<link rel="icon" href="{% static 'web/img/marca/favicon.ico' %}" sizes="48x48">
+<link rel="icon" href="{% static 'web/img/marca/favicon.svg' %}" type="image/svg+xml">
 {% endblock %}
 
 {% block branding %}
 <div id="site-name">
-  <a href="{% url 'admin:index' %}" class="eg-marca" aria-label="ESTUGUIA, inicio del panel">
-    <span class="eg-logo" aria-hidden="true">EG</span>
-    <span class="eg-nombre">Estu<span>Guia</span></span>
+  <a href="{% url 'admin:index' %}" class="eg-marca" aria-label="EstuGuía, inicio del panel">
+    <img class="eg-logo" src="{% static 'web/img/marca/isotipo.svg' %}" alt="" width="40" height="40">
+    <span class="eg-nombre">Estu<span>Guía</span></span>
   </a>
   <span class="eg-etiqueta">Panel de administración</span>
 </div>
@@ -52,5 +54,5 @@
 {% block nav-global %}{% endblock %}
 
 {% block footer %}
-<div class="eg-pie">&copy; {% now "Y" %} EstuGuia · Panel de administración. Ningún dato se publica sin revisión del equipo.</div>
+<div class="eg-pie">&copy; {% now "Y" %} EstuGuía · Panel de administración. Ningún dato se publica sin revisión del equipo.</div>
 {% endblock %}

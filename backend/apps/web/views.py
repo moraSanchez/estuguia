@@ -493,7 +493,7 @@ def solo_equipo(vista):
                 request.get_full_path(), reverse("web:ingresar")
             )
         messages.error(
-            request, "Esa sección es solo para el equipo de EstuGuia."
+            request, "Esa sección es solo para el equipo de EstuGuía."
         )
         return redirect("web:inicio")
 

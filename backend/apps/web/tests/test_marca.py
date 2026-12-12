@@ -44,3 +44,28 @@ def test_logo_del_encabezado_es_el_isotipo(client):
     assert html.count("web/img/marca/isotipo.svg") == 2
     assert ">EG</div>" not in html
     assert (MARCA / "isotipo.svg").is_file()
+
+
+@pytest.mark.parametrize("ruta", ["web:ingresar", "web:registrarse"])
+def test_pantalla_de_ingreso_usa_el_isotipo(client, ruta):
+    html = client.get(reverse(ruta)).content.decode()
+    # Tarjeta de ingreso + encabezado y pie.
+    assert html.count("web/img/marca/isotipo.svg") == 3
+    assert ">EG<" not in html
+    assert "| EstuGuía</title>" in html
+
+
+def test_admin_usa_el_isotipo_y_los_iconos(cliente_admin):
+    html = cliente_admin.get(reverse("admin:index")).content.decode()
+    assert 'class="eg-logo" src="/static/web/img/marca/isotipo.svg"' in html
+    assert ">EG<" not in html
+    assert "Estu<span>Guía</span>" in html
+    assert "web/img/marca/favicon.svg" in html
+
+
+def test_texto_de_la_marca_con_tilde(client):
+    html = client.get(reverse("web:inicio")).content.decode()
+    assert "EstuGuía — Tu carrera terciaria ideal" in html
+    assert 'Estu<span class="text-brand-600">Guía</span>' in html
+    assert "EstuGuía. Hecho en Argentina." in html
+    assert "EstuGuia" not in html

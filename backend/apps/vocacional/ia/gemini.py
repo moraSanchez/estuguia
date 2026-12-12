@@ -27,7 +27,7 @@ TEMPERATURA = 0.2
 PLAZO_MINIMO_API = 10
 
 INSTRUCCIONES = """\
-Sos orientador/a vocacional de EstuGuia (carreras terciarias de CABA y GBA).
+Sos orientador/a vocacional de EstuGuía (carreras terciarias de CABA y GBA).
 Escribí en español rioplatense, con voseo, cálido y breve.
 Con el JSON recibido devolvé:
 - areas: TODAS las recibidas, en el mismo orden y con su id; por_que = 1

@@ -1,7 +1,7 @@
 {% extends "web/base.html" %}
 {% load static %}
 
-{% block titulo %}Consulta de {% if disponible %}{{ lead.usuario.nombre }}{% else %}ESTUGUIA{% endif %} | EstuGuia{% endblock %}
+{% block titulo %}Consulta de {% if disponible %}{{ lead.usuario.nombre }}{% else %}ESTUGUIA{% endif %} | EstuGuía{% endblock %}
 {% block head %}<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="same-origin">{% endblock %}
 {# El instituto no usa las pestañas del sitio: sin barra inferior en el celular. #}
 {% block menu_movil %}{% endblock %}

@@ -195,19 +195,12 @@ h1, h2, h3, h4, h5 {
     text-decoration: none;
 }
 
+/* Isotipo de la marca (static/web/img/marca/isotipo.svg). */
 .eg-logo {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
+    flex-shrink: 0;
     width: 2.5rem;
     height: 2.5rem;
-    border-radius: var(--eg-radio-xl);
-    background: var(--eg-brand-600);
-    box-shadow: 0 6px 14px -4px rgb(37 99 235 / 0.35);
-    color: #fff;
-    font-family: var(--eg-fuente-titulos);
-    font-size: 1rem;
-    font-weight: 800;
     transition: transform 0.2s ease;
 }
 
