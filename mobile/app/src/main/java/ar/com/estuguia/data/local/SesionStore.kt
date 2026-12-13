@@ -3,6 +3,7 @@ package ar.com.estuguia.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -25,6 +26,9 @@ private val Context.dataStoreSesion: DataStore<Preferences>
 /**
  * Guarda la sesión en DataStore. El archivo queda excluido del backup
  * (ver `res/xml/backup_rules.xml` y `data_extraction_rules.xml`).
+ *
+ * También recuerda si la persona eligió explorar sin cuenta (modo
+ * invitado), para no volver a mostrarle el login cada vez que abre la app.
  */
 class SesionStore(context: Context) {
 
@@ -34,14 +38,21 @@ class SesionStore(context: Context) {
         .map { it.aSesion() }
         .distinctUntilChanged()
 
+    /** `true` si eligió explorar sin cuenta y todavía no inició sesión. */
+    val modoInvitado: Flow<Boolean> = dataStore.data
+        .map { it[MODO_INVITADO] == true }
+        .distinctUntilChanged()
+
     suspend fun sesionActual(): Sesion? = sesion.first()
 
+    /** Guarda la sesión y deja el modo invitado. */
     suspend fun guardar(sesion: Sesion) {
         dataStore.edit {
             it[ACCESS] = sesion.access
             it[REFRESH] = sesion.refresh
             it[NOMBRE] = sesion.nombre
             it[EMAIL] = sesion.email
+            it.remove(MODO_INVITADO)
         }
     }
 
@@ -52,6 +63,11 @@ class SesionStore(context: Context) {
         }
     }
 
+    suspend fun activarModoInvitado() {
+        dataStore.edit { it[MODO_INVITADO] = true }
+    }
+
+    /** Borra todo, también el modo invitado: la app vuelve al login. */
     suspend fun borrar() {
         dataStore.edit { it.clear() }
     }
@@ -67,5 +83,6 @@ class SesionStore(context: Context) {
         val REFRESH = stringPreferencesKey("refresh")
         val NOMBRE = stringPreferencesKey("nombre")
         val EMAIL = stringPreferencesKey("email")
+        val MODO_INVITADO = booleanPreferencesKey("modo_invitado")
     }
 }

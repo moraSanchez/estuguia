@@ -1,5 +1,11 @@
 package ar.com.estuguia.data.api
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -14,4 +20,42 @@ fun Throwable.mensajeParaUsuario(): String = when (this) {
     is IOException ->
         "No se pudo conectar con el servidor. Revisá tu conexión."
     else -> "Ocurrió un error inesperado."
+}
+
+/**
+ * Errores de validación de un 400 de DRF, por campo. El cuerpo de error
+ * se puede leer una sola vez: llamar a esta función una vez por error.
+ */
+fun HttpException.erroresDeCampo(): Map<String, String> =
+    parsearErroresDeCampo(runCatching { response()?.errorBody()?.string() }.getOrNull())
+
+private val jsonErrores = Json { ignoreUnknownKeys = true }
+
+/**
+ * Convierte el cuerpo de un 400 de DRF en `campo → mensaje`. Acepta las dos
+ * formas que devuelve el backend:
+ * - `{"email": ["Ya existe…"], "password": ["Muy corta.", "Muy común."]}`
+ * - `{"detail": "…", "code": "…"}` (el `code` no es un mensaje y se omite).
+ *
+ * Si hay varios mensajes para un campo, se unen con un espacio. Un cuerpo
+ * vacío o que no es JSON devuelve un mapa vacío.
+ */
+fun parsearErroresDeCampo(cuerpo: String?): Map<String, String> {
+    if (cuerpo.isNullOrBlank()) return emptyMap()
+    val elemento = runCatching { jsonErrores.parseToJsonElement(cuerpo) }.getOrNull()
+    val raiz = elemento as? JsonObject ?: return emptyMap()
+    return raiz
+        .filterKeys { it != "code" }
+        .mapNotNull { (campo, valor) -> textoDeError(valor)?.let { campo to it } }
+        .toMap()
+}
+
+private fun textoDeError(valor: JsonElement): String? = when (valor) {
+    is JsonPrimitive -> valor.contentOrNull?.takeIf { it.isNotBlank() }
+    is JsonArray -> valor
+        .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
+        .ifBlank { null }
+    else -> null
 }

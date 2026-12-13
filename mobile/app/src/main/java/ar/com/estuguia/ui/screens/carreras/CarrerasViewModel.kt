@@ -8,7 +8,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import ar.com.estuguia.EstuGuiaApp
 import ar.com.estuguia.data.api.mensajeParaUsuario
 import ar.com.estuguia.data.model.CarreraLista
-import ar.com.estuguia.data.repository.AuthRepository
 import ar.com.estuguia.data.repository.CarrerasRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
@@ -32,13 +31,11 @@ data class CarrerasUiState(
     val cargandoMas: Boolean = false,
     val error: String? = null,
     val errorMas: String? = null,
-    val nombreUsuario: String = "",
 )
 
 @OptIn(FlowPreview::class)
 class CarrerasViewModel(
     private val carrerasRepository: CarrerasRepository,
-    private val authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(CarrerasUiState())
@@ -53,11 +50,6 @@ class CarrerasViewModel(
                 .distinctUntilChanged()
                 .debounce(DEMORA_BUSQUEDA_MS)
                 .collect { buscar(it) }
-        }
-        viewModelScope.launch {
-            authRepository.sesion.collect { sesion ->
-                _estado.update { it.copy(nombreUsuario = sesion?.nombre.orEmpty()) }
-            }
         }
     }
 
@@ -93,10 +85,6 @@ class CarrerasViewModel(
         }
     }
 
-    fun cerrarSesion() {
-        viewModelScope.launch { authRepository.logout() }
-    }
-
     private fun buscar(consulta: String) {
         busqueda?.cancel()
         _estado.update { it.copy(cargando = true, cargandoMas = false, error = null, errorMas = null) }
@@ -128,7 +116,7 @@ class CarrerasViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val contenedor = (this[APPLICATION_KEY] as EstuGuiaApp).contenedor
-                CarrerasViewModel(contenedor.carrerasRepository, contenedor.authRepository)
+                CarrerasViewModel(contenedor.carrerasRepository)
             }
         }
     }

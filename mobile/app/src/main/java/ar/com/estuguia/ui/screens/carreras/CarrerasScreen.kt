@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,11 +55,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ar.com.estuguia.data.model.AreaEstudio
 import ar.com.estuguia.data.model.CarreraLista
 import ar.com.estuguia.data.model.InstitutoResumen
+import ar.com.estuguia.ui.componentes.BarraSuperior
 import ar.com.estuguia.ui.componentes.BotonPrincipal
 import ar.com.estuguia.ui.componentes.BotonSecundario
 import ar.com.estuguia.ui.componentes.CajaAviso
 import ar.com.estuguia.ui.componentes.Etiqueta
-import ar.com.estuguia.ui.componentes.LogoEstuGuia
 import ar.com.estuguia.ui.componentes.TarjetaEstuGuia
 import ar.com.estuguia.ui.componentes.Tono
 import ar.com.estuguia.ui.componentes.fondoCielo
@@ -77,7 +75,6 @@ fun CarrerasScreen(viewModel: CarrerasViewModel = viewModel(factory = CarrerasVi
         onConsulta = viewModel::cambiarConsulta,
         onReintentar = viewModel::reintentar,
         onCargarMas = viewModel::cargarMas,
-        onCerrarSesion = viewModel::cerrarSesion,
     )
 }
 
@@ -88,7 +85,6 @@ private fun CarrerasContenido(
     onConsulta: (String) -> Unit,
     onReintentar: () -> Unit,
     onCargarMas: () -> Unit,
-    onCerrarSesion: () -> Unit,
 ) {
     val lista = rememberLazyListState()
     val cercaDelFinal by remember {
@@ -103,7 +99,7 @@ private fun CarrerasContenido(
     }
 
     Scaffold(
-        topBar = { BarraSuperior(onCerrarSesion) },
+        topBar = { BarraSuperior() },
         containerColor = EstuColores.FondoBuscar,
     ) { padding ->
         LazyColumn(
@@ -171,30 +167,6 @@ private fun CarrerasContenido(
                     }
                 }
             }
-        }
-    }
-}
-
-/** Barra superior blanca con el logo, como `parciales/nav.html`. */
-@Composable
-private fun BarraSuperior(onCerrarSesion: () -> Unit) {
-    Surface(color = Color.White.copy(alpha = 0.92f)) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                LogoEstuGuia()
-                TextButton(onClick = onCerrarSesion) {
-                    Text("Salir", style = MaterialTheme.typography.labelLarge, color = EstuColores.Slate600)
-                }
-            }
-            HorizontalDivider(color = EstuColores.Slate200.copy(alpha = 0.7f))
         }
     }
 }
@@ -439,12 +411,10 @@ private fun CarrerasPreview() {
                 carreras = listOf(ejemplo, ejemplo.copy(id = 2, pendienteDeActualizacion = false)),
                 total = 2,
                 cargando = false,
-                nombreUsuario = "Ana",
             ),
             onConsulta = {},
             onReintentar = {},
             onCargarMas = {},
-            onCerrarSesion = {},
         )
     }
 }

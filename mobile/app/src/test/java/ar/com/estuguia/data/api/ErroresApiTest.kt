@@ -1,0 +1,37 @@
+package ar.com.estuguia.data.api
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ErroresApiTest {
+
+    @Test
+    fun erroresPorCampoDeDrf() {
+        val cuerpo = """
+            {"email": ["Ya existe una cuenta con este correo."],
+             "password": ["Esta contraseña es muy común.", "Es totalmente numérica."]}
+        """.trimIndent()
+        assertEquals(
+            mapOf(
+                "email" to "Ya existe una cuenta con este correo.",
+                "password" to "Esta contraseña es muy común. Es totalmente numérica.",
+            ),
+            parsearErroresDeCampo(cuerpo),
+        )
+    }
+
+    @Test
+    fun detailSinCode() = assertEquals(
+        mapOf("detail" to "El token no es válido o ya venció."),
+        parsearErroresDeCampo("""{"detail": "El token no es válido o ya venció.", "code": "token_invalido"}"""),
+    )
+
+    @Test
+    fun cuerpoVacioOInvalido() {
+        assertTrue(parsearErroresDeCampo(null).isEmpty())
+        assertTrue(parsearErroresDeCampo("").isEmpty())
+        assertTrue(parsearErroresDeCampo("<html>Bad Request</html>").isEmpty())
+        assertTrue(parsearErroresDeCampo("""["no es un objeto"]""").isEmpty())
+    }
+}

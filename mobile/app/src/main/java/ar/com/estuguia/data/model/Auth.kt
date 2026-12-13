@@ -10,6 +10,19 @@ data class LoginRequest(
     val password: String,
 )
 
+/**
+ * Cuerpo de `POST auth/registro/` (schema `Registro`). El backend exige
+ * que las dos declaraciones lleguen en `true`.
+ */
+@Serializable
+data class RegistroRequest(
+    val email: String,
+    val nombre: String,
+    val password: String,
+    @SerialName("declara_mayor_18") val declaraMayor18: Boolean,
+    @SerialName("acepta_terminos") val aceptaTerminos: Boolean,
+)
+
 /** Respuesta de login, registro y Google (schema `Tokens`). */
 @Serializable
 data class Tokens(

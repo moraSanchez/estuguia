@@ -4,6 +4,7 @@ import ar.com.estuguia.data.model.CarreraLista
 import ar.com.estuguia.data.model.LoginRequest
 import ar.com.estuguia.data.model.LogoutRequest
 import ar.com.estuguia.data.model.Paginado
+import ar.com.estuguia.data.model.RegistroRequest
 import ar.com.estuguia.data.model.TokenRefreshRequest
 import ar.com.estuguia.data.model.TokenRefreshResponse
 import ar.com.estuguia.data.model.Tokens
@@ -22,6 +23,14 @@ interface EstuGuiaApi {
 
     @POST("auth/login/")
     suspend fun login(@Body cuerpo: LoginRequest): Tokens
+
+    /**
+     * Crea la cuenta (RF01) y responde 201 con los tokens. La cuenta queda
+     * activa enseguida. Si los datos no son válidos responde 400 con un
+     * mensaje por campo (ver [parsearErroresDeCampo]).
+     */
+    @POST("auth/registro/")
+    suspend fun registro(@Body cuerpo: RegistroRequest): Tokens
 
     /** Responde 205 sin cuerpo; invalida el refresh token. */
     @POST("auth/logout/")

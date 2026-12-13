@@ -1,15 +1,29 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
-// URL base de la API. Por defecto apunta al backend local visto desde el
-// emulador (10.0.2.2 = localhost de la PC). Se puede cambiar sin tocar el
-// código, por ejemplo para un dispositivo físico:
-//   ./gradlew assembleDebug -Pestuguia.apiBaseUrl=http://192.168.0.10:8000/api/v1/
-val apiBaseUrl: String = providers.gradleProperty("estuguia.apiBaseUrl")
-    .getOrElse("http://10.0.2.2:8000/api/v1/")
+// URL base de la API. Por defecto apunta al backend local a través de
+// `adb reverse tcp:8000 tcp:8000`, que sirve igual en un celular por USB y
+// en el emulador. Se puede cambiar sin tocar el código; gana la primera que
+// esté definida:
+//   1. Propiedad de Gradle: -Pestuguia.apiBaseUrl=http://10.0.2.2:8000/api/v1/
+//   2. `local.properties` (no se commitea): estuguia.apiBaseUrl=http://...
+//   3. El valor por defecto de acá abajo.
+// Tiene que incluir `/api/v1/`: las rutas de EstuGuiaApi son relativas a eso.
+val propiedadesLocales = Properties().apply {
+    val archivo = rootProject.file("local.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
+}
+val apiBaseUrl: String = (
+    providers.gradleProperty("estuguia.apiBaseUrl").orNull
+        ?: propiedadesLocales.getProperty("estuguia.apiBaseUrl")
+        ?: "http://127.0.0.1:8000/api/v1/"
+    ).trim()
+    .let { if (it.endsWith("/")) it else "$it/" } // Retrofit exige la barra final
 
 android {
     namespace = "ar.com.estuguia"
