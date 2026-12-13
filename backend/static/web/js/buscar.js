@@ -32,6 +32,17 @@
     if (e.key === "Escape") cerrarModal();
   });
 
+  // Al pasar a escritorio (rotar la tablet, agrandar la ventana) con el
+  // panel abierto, se libera el scroll de la página y se cierra el modal.
+  window.matchMedia("(min-width: 1024px)").addEventListener("change", (e) => {
+    if (!e.matches) return;
+    document.body.classList.remove("overflow-hidden");
+    if (sidebar) {
+      sidebar.classList.add("hidden");
+      sidebar.classList.remove("flex");
+    }
+  });
+
   if (!form) return;
 
   // En escritorio, cada filtro aplica la búsqueda al marcarlo; en celular
