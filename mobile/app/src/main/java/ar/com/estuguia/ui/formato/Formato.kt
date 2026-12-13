@@ -1,6 +1,7 @@
 package ar.com.estuguia.ui.formato
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
@@ -112,3 +113,22 @@ fun estadoPeriodo(inicio: String, fin: String, hoy: LocalDate = LocalDate.now(ZO
         else -> EstadoPeriodo.Cerrada
     }
 }
+
+/** Fecha y hora de la API en la zona del backend, o `null`. */
+fun fechaHoraLocal(iso: String?): LocalDateTime? {
+    if (iso.isNullOrBlank() || iso.length <= 10) return null
+    return try {
+        OffsetDateTime.parse(iso).atZoneSameInstant(ZONA_ARGENTINA).toLocalDateTime()
+    } catch (_: DateTimeParseException) {
+        null
+    }
+}
+
+/** `date:"j/n/Y H:i"`: `5/3/2027 09:05`. */
+fun fechaHora(iso: String?): String = fechaHoraLocal(iso)?.let {
+    "${it.dayOfMonth}/${it.monthValue}/${it.year} ${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}"
+}.orEmpty()
+
+/** `date:"j/n"`: `5/3`. */
+fun diaMesCorto(iso: String?): String =
+    fechaLocal(iso)?.let { "${it.dayOfMonth}/${it.monthValue}" }.orEmpty()

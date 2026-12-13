@@ -78,4 +78,18 @@ class FormatoTest {
         assertEquals("carreras", plural(0, "carrera"))
         assertEquals("institutos", plural(3, "instituto"))
     }
+
+    @Test
+    fun fechaHoraEnBuenosAires() {
+        assertEquals("5/3/2027 22:05", fechaHora("2027-03-06T01:05:00Z"))
+        assertEquals("1/12/2026 09:30", fechaHora("2026-12-01T09:30:12.5-03:00"))
+        assertEquals("", fechaHora(null))
+        assertEquals("", fechaHora("2026-12-01"))
+    }
+
+    @Test
+    fun diaYMesCorto() {
+        assertEquals("5/3", diaMesCorto("2027-03-06T01:05:00Z"))
+        assertEquals("1/12", diaMesCorto("2026-12-01"))
+    }
 }

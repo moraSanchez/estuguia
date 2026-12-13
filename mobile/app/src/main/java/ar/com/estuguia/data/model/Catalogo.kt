@@ -314,5 +314,11 @@ data class SolicitudCreada(
 
 /** Estados de `Lead.estado` que la app necesita distinguir. */
 object EstadoLead {
+    const val PENDIENTE = "pendiente"
+    const val ENVIADO = "enviado"
+    const val VISTO = "visto_por_instituto"
+    const val EN_CONVERSACION = "en_conversacion"
+    const val CERRADO = "cerrado"
     const val ERROR_ENVIO = "error_envio"
+    const val REVOCADO = "revocado"
 }

@@ -2,17 +2,24 @@ package ar.com.estuguia.data.api
 
 import ar.com.estuguia.data.model.CarreraFicha
 import ar.com.estuguia.data.model.CarreraLista
+import ar.com.estuguia.data.model.ConsultaCerrada
+import ar.com.estuguia.data.model.ConsultaDetalle
+import ar.com.estuguia.data.model.ConsultaLista
+import ar.com.estuguia.data.model.Favorito
 import ar.com.estuguia.data.model.FavoritoEstado
 import ar.com.estuguia.data.model.Inicio
 import ar.com.estuguia.data.model.InstitutoFicha
 import ar.com.estuguia.data.model.LoginRequest
 import ar.com.estuguia.data.model.LogoutRequest
+import ar.com.estuguia.data.model.MensajeNuevo
 import ar.com.estuguia.data.model.OpcionesBuscador
 import ar.com.estuguia.data.model.Paginado
 import ar.com.estuguia.data.model.PerfilResumen
 import ar.com.estuguia.data.model.RegistroRequest
+import ar.com.estuguia.data.model.Solicitud
 import ar.com.estuguia.data.model.SolicitudCreada
 import ar.com.estuguia.data.model.SolicitudInformacionRequest
+import ar.com.estuguia.data.model.SolicitudRevocada
 import ar.com.estuguia.data.model.Tendencias
 import ar.com.estuguia.data.model.TokenRefreshRequest
 import ar.com.estuguia.data.model.TokenRefreshResponse
@@ -112,6 +119,40 @@ interface EstuGuiaApi {
         @Path("id") id: Int,
         @Body cuerpo: SolicitudInformacionRequest,
     ): SolicitudCreada
+
+    // -----------------------------------------------------------------
+    // Mis favoritos y Mis consultas (requieren sesión)
+    // -----------------------------------------------------------------
+
+    /** Carreras guardadas, la más reciente primero. */
+    @GET("cuenta/favoritos/")
+    suspend fun misFavoritos(): List<Favorito>
+
+    /** Quita una carrera desde «Mis favoritos» (204; 404 si no estaba). */
+    @DELETE("cuenta/favoritos/{carreraId}/")
+    suspend fun quitarDeMisFavoritos(@Path("carreraId") carreraId: Int): Response<Unit>
+
+    /** Solicitudes de información, la más reciente primero. */
+    @GET("cuenta/solicitudes/")
+    suspend fun misSolicitudes(): List<Solicitud>
+
+    @POST("cuenta/solicitudes/{id}/revocar/")
+    suspend fun revocarSolicitud(@Path("id") id: Int): SolicitudRevocada
+
+    /** Conversaciones, la de actividad más reciente primero. */
+    @GET("cuenta/consultas/")
+    suspend fun misConsultas(): List<ConsultaLista>
+
+    /** El hilo; marca como leídas las respuestas del instituto. */
+    @GET("cuenta/consultas/{id}/")
+    suspend fun consulta(@Path("id") id: Int): ConsultaDetalle
+
+    /** 201 con el hilo actualizado; 400 `mensaje_no_permitido` con `detail`. */
+    @POST("cuenta/consultas/{id}/mensajes/")
+    suspend fun enviarMensaje(@Path("id") id: Int, @Body cuerpo: MensajeNuevo): ConsultaDetalle
+
+    @POST("cuenta/consultas/{id}/cerrar/")
+    suspend fun cerrarConsulta(@Path("id") id: Int): ConsultaCerrada
 }
 
 /**

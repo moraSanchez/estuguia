@@ -65,6 +65,8 @@ object EstuColores {
 
     // Más tonos de estado que usan las fichas y la popularidad.
     val Rose100 = Color(0xFFFFE4E6)
+    val Rose300 = Color(0xFFFDA4AF)
+    val Rose400 = Color(0xFFFB7185)
     val Amber100 = Color(0xFFFEF3C7)
     val Amber600 = Color(0xFFD97706)
 

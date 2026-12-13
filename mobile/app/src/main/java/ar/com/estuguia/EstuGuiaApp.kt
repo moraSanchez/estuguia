@@ -5,6 +5,7 @@ import ar.com.estuguia.data.api.ClienteApi
 import ar.com.estuguia.data.local.SesionStore
 import ar.com.estuguia.data.repository.AuthRepository
 import ar.com.estuguia.data.repository.CatalogoRepository
+import ar.com.estuguia.data.repository.CuentaRepository
 import ar.com.estuguia.data.repository.FichasRepository
 import ar.com.estuguia.data.repository.PerfilRepository
 
@@ -28,4 +29,5 @@ class Contenedor(app: Application) {
     val catalogoRepository = CatalogoRepository(api)
     val fichasRepository = FichasRepository(api)
     val perfilRepository = PerfilRepository(api)
+    val cuentaRepository = CuentaRepository(api, perfilRepository)
 }

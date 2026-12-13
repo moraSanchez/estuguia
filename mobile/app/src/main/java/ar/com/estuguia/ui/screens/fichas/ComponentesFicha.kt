@@ -253,7 +253,7 @@ private fun SolicitudHecha(lead: LeadResumen, navegacion: Navegacion) {
     Text(
         buildAnnotatedString {
             append("Ya pediste información el ${fechaCorta(lead.consentimientoEn)}. Seguí la conversación en ")
-            withLink(LinkAnnotation.Clickable("consultas", estiloEnlace) { navegacion.consultas() }) {
+            withLink(LinkAnnotation.Clickable("consultas", estiloEnlace) { navegacion.consulta(lead.id) }) {
                 append("Mis consultas")
             }
             append("; podés revocar el permiso desde ")

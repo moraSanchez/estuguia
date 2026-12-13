@@ -24,6 +24,12 @@ interface Navegacion {
     fun perfil()
     fun favoritos()
     fun consultas()
+
+    /** El hilo de una consulta (`mis-consultas/<id>/`). */
+    fun consulta(id: Int)
+
+    /** La flecha del hilo: vuelve al listado de «Mis consultas». */
+    fun volverAConsultas()
     fun ingresar()
     fun registrarse()
 

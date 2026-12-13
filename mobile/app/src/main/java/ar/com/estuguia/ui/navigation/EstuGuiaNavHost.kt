@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -41,6 +39,9 @@ import ar.com.estuguia.ui.componentes.Mensajero
 import ar.com.estuguia.ui.componentes.PantallaPestana
 import ar.com.estuguia.ui.componentes.SeccionEnPreparacion
 import ar.com.estuguia.ui.screens.buscar.BuscarScreen
+import ar.com.estuguia.ui.screens.consultas.ConsultasScreen
+import ar.com.estuguia.ui.screens.consultas.HiloScreen
+import ar.com.estuguia.ui.screens.favoritos.FavoritosScreen
 import ar.com.estuguia.ui.screens.fichas.FichaCarreraScreen
 import ar.com.estuguia.ui.screens.fichas.FichaInstitutoScreen
 import ar.com.estuguia.ui.screens.inicio.InicioScreen
@@ -85,6 +86,9 @@ object RutaFavoritos
 object RutaConsultas
 
 @Serializable
+data class RutaConsulta(val id: Int)
+
+@Serializable
 object RutaPerfil
 
 /**
@@ -124,6 +128,8 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
     val entrada by navController.currentBackStackEntryAsState()
     val destino = entrada?.destination
     val enAcceso = destino == null || destino.esAcceso()
+    // En el hilo, como la web en el celular: sin pestañas abajo.
+    val enHilo = destino?.esRuta(RutaConsulta::class) == true
 
     val navegacion = remember(navController, mensajero) {
         object : Navegacion {
@@ -146,6 +152,19 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
             override fun perfil() = navController.irASeccion(RutaPerfil)
             override fun favoritos() = navController.irASeccion(RutaFavoritos)
             override fun consultas() = navController.irASeccion(RutaConsultas)
+            override fun consulta(id: Int) = navController.navigate(RutaConsulta(id)) { launchSingleTop = true }
+            override fun volverAConsultas() {
+                val anterior = navController.previousBackStackEntry?.destination
+                if (anterior != null && anterior.esRuta(RutaConsultas::class)) {
+                    navController.popBackStack()
+                } else {
+                    // Se abrió desde la ficha o Mis favoritos: el listado reemplaza al hilo.
+                    navController.navigate(RutaConsultas) {
+                        navController.currentDestination?.id?.let { popUpTo(it) { inclusive = true } }
+                        launchSingleTop = true
+                    }
+                }
+            }
             override fun ingresar() = navController.irAAcceso(RutaLogin)
             override fun registrarse() = navController.irAAcceso(RutaRegistro)
             override fun pedirIngreso(mensaje: String) {
@@ -203,7 +222,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 }
             },
             bottomBar = {
-                if (!enAcceso) {
+                if (!enAcceso && !enHilo) {
                     BarraInferior(
                         elegida = destino?.pestana(),
                         onElegir = { navController.irAPestana(it) },
@@ -238,8 +257,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                         onCrearCuenta = navegacion::registrarse,
                     )
                 }
-                // Comunidad, Mis favoritos y Mis consultas llegan en los
-                // bloques siguientes; mientras tanto, una tarjeta simple.
+                // Comunidad llega en el Bloque 7; mientras tanto, una tarjeta simple.
                 composable<RutaComunidad> {
                     PantallaPestana {
                         SeccionEnPreparacion(
@@ -249,24 +267,9 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                         )
                     }
                 }
-                composable<RutaFavoritos> {
-                    PantallaPestana {
-                        SeccionEnPreparacion(
-                            icono = Icons.Outlined.FavoriteBorder,
-                            titulo = "Mis favoritos",
-                            texto = "Estamos preparando tus favoritos para la app.",
-                        )
-                    }
-                }
-                composable<RutaConsultas> {
-                    PantallaPestana {
-                        SeccionEnPreparacion(
-                            icono = Icons.Outlined.ChatBubbleOutline,
-                            titulo = "Mis consultas",
-                            texto = "Estamos preparando tus consultas para la app.",
-                        )
-                    }
-                }
+                composable<RutaFavoritos> { FavoritosScreen() }
+                composable<RutaConsultas> { ConsultasScreen() }
+                composable<RutaConsulta> { HiloScreen() }
                 composable<RutaPerfil> {
                     PerfilScreen(onIniciarSesion = navegacion::ingresar, onCrearCuenta = navegacion::registrarse)
                 }
@@ -307,7 +310,7 @@ private fun NavDestination.pestana(): Pestana? = when {
 }
 
 private fun NavDestination.seccionCuenta(): SeccionCuenta? = when {
-    esRuta(RutaConsultas::class) -> SeccionCuenta.Consultas
+    esRuta(RutaConsultas::class) || esRuta(RutaConsulta::class) -> SeccionCuenta.Consultas
     esRuta(RutaFavoritos::class) -> SeccionCuenta.Favoritos
     esRuta(RutaPerfil::class) -> SeccionCuenta.Perfil
     else -> null

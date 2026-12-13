@@ -713,6 +713,192 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tendencias'
           description: ''
+  /api/v1/cuenta/consultas/:
+    get:
+      operationId: cuenta_consultas_list
+      description: La de actividad más reciente primero.
+      summary: Mis consultas (conversaciones con institutos)
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConsultaLista'
+          description: ''
+  /api/v1/cuenta/consultas/{id}/:
+    get:
+      operationId: cuenta_consultas_retrieve
+      description: Marca como leídas las respuestas del instituto, igual que al abrirla
+        en la web.
+      summary: Ver una conversación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaDetalle'
+          description: ''
+  /api/v1/cuenta/consultas/{id}/cerrar/:
+    post:
+      operationId: cuenta_consultas_cerrar_create
+      description: Ni la persona ni el instituto pueden escribir más. `cerrada` es
+        false si ya no estaba abierta.
+      summary: Cerrar una conversación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaCerrada'
+          description: ''
+  /api/v1/cuenta/consultas/{id}/mensajes/:
+    post:
+      operationId: cuenta_consultas_mensajes_create
+      description: 'Responde la conversación actualizada. Si no se puede (vacío, muy
+        largo, consulta cerrada o revocada), responde 400 con `code: mensaje_no_permitido`.'
+      summary: Escribirle al instituto
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MensajeNuevo'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MensajeNuevo'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MensajeNuevo'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaDetalle'
+          description: ''
+        '400':
+          description: Mensaje no permitido.
+  /api/v1/cuenta/favoritos/:
+    get:
+      operationId: cuenta_favoritos_list
+      description: La más reciente primero.
+      summary: Mis carreras guardadas
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Favorito'
+          description: ''
+  /api/v1/cuenta/favoritos/{carrera_id}/:
+    delete:
+      operationId: cuenta_favoritos_destroy
+      description: 404 si la carrera no estaba guardada.
+      summary: Quitar una carrera de mis favoritos
+      parameters:
+      - in: path
+        name: carrera_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/cuenta/solicitudes/:
+    get:
+      operationId: cuenta_solicitudes_list
+      description: La más reciente primero.
+      summary: Mis solicitudes de información
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Solicitud'
+          description: ''
+  /api/v1/cuenta/solicitudes/{id}/revocar/:
+    post:
+      operationId: cuenta_solicitudes_revocar_create
+      description: Deja de compartir los datos con el instituto y, si ya se los habíamos
+        enviado, le avisa. `revocado` es false si ya estaba revocado.
+      summary: Revocar el permiso de una solicitud
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolicitudRevocada'
+          description: ''
   /api/v1/perfil/:
     get:
       operationId: perfil_retrieve
@@ -1001,6 +1187,32 @@ components:
       - id
       - instituto
       - nombre
+    CarreraDeCuenta:
+      type: object
+      description: Carrera de un favorito o de una solicitud.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          readOnly: true
+        instituto:
+          $ref: '#/components/schemas/Referencia'
+        area:
+          allOf:
+          - $ref: '#/components/schemas/Referencia'
+          nullable: true
+        publicada:
+          type: boolean
+          readOnly: true
+          description: 'False si se dio de baja: la ficha ya no se puede abrir.'
+      required:
+      - area
+      - id
+      - instituto
+      - nombre
+      - publicada
     CarreraEnInstituto:
       type: object
       properties:
@@ -1186,6 +1398,116 @@ components:
       - nombre
       - pendiente_de_actualizacion
       - ubicacion
+    ConsultaCerrada:
+      type: object
+      properties:
+        cerrada:
+          type: boolean
+          description: False si la consulta ya estaba cerrada.
+        consulta:
+          $ref: '#/components/schemas/ConsultaDetalle'
+      required:
+      - cerrada
+      - consulta
+    ConsultaDetalle:
+      type: object
+      description: El hilo de una consulta con sus mensajes.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        carrera:
+          $ref: '#/components/schemas/CarreraDeCuenta'
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoEnum'
+          readOnly: true
+        estado_nombre:
+          type: string
+          readOnly: true
+        consentimiento_en:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Consentimiento otorgado el
+        revocado_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Consentimiento revocado el
+        visto_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Abierto por el instituto el
+        cerrado_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Cerrado el
+        hilo_abierto:
+          type: boolean
+          readOnly: true
+          description: Se pueden escribir mensajes nuevos.
+        mensajes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mensaje'
+          readOnly: true
+      required:
+      - carrera
+      - cerrado_en
+      - consentimiento_en
+      - estado
+      - estado_nombre
+      - hilo_abierto
+      - id
+      - mensajes
+      - revocado_en
+      - visto_en
+    ConsultaLista:
+      type: object
+      description: Una conversación del listado de «Mis consultas».
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        carrera:
+          $ref: '#/components/schemas/CarreraDeCuenta'
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoEnum'
+          readOnly: true
+        estado_nombre:
+          type: string
+          readOnly: true
+        consentimiento_en:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Consentimiento otorgado el
+        sin_leer:
+          type: integer
+          readOnly: true
+        cantidad_mensajes:
+          type: integer
+          readOnly: true
+        ultima_actividad:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cantidad_mensajes
+      - carrera
+      - consentimiento_en
+      - estado
+      - estado_nombre
+      - id
+      - sin_leer
+      - ultima_actividad
     EstadoEnum:
       enum:
       - pendiente
@@ -1204,6 +1526,22 @@ components:
         * `cerrado` - Cerrado
         * `error_envio` - Error de envío
         * `revocado` - Consentimiento revocado
+    Favorito:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        fecha:
+          type: string
+          format: date-time
+          readOnly: true
+        carrera:
+          $ref: '#/components/schemas/CarreraDeCuenta'
+      required:
+      - carrera
+      - fecha
+      - id
     FavoritoEstado:
       type: object
       properties:
@@ -1575,6 +1913,44 @@ components:
           description: Refresh token a invalidar.
       required:
       - refresh
+    Mensaje:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        propio:
+          type: boolean
+          readOnly: true
+          description: True si lo escribió la persona (va a la derecha).
+        cuerpo:
+          type: string
+          readOnly: true
+          title: Mensaje
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Enviado el
+        leido_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Leído el
+      required:
+      - creado_en
+      - cuerpo
+      - id
+      - leido_en
+      - propio
+    MensajeNuevo:
+      type: object
+      properties:
+        cuerpo:
+          type: string
+      required:
+      - cuerpo
     ModalidadEnum:
       enum:
       - presencial
@@ -1860,6 +2236,16 @@ components:
           format: email
       required:
       - email
+    Referencia:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
     Registro:
       type: object
       properties:
@@ -1936,6 +2322,40 @@ components:
       - direccion
       - id
       - localidad
+    Solicitud:
+      type: object
+      description: Una solicitud de información de «Mis favoritos».
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        carrera:
+          $ref: '#/components/schemas/CarreraDeCuenta'
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoEnum'
+          readOnly: true
+        estado_nombre:
+          type: string
+          readOnly: true
+        consentimiento_en:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Consentimiento otorgado el
+        revocado_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Consentimiento revocado el
+      required:
+      - carrera
+      - consentimiento_en
+      - estado
+      - estado_nombre
+      - id
+      - revocado_en
     SolicitudCreada:
       type: object
       properties:
@@ -1960,6 +2380,17 @@ components:
           maxLength: 2000
       required:
       - consentimiento
+    SolicitudRevocada:
+      type: object
+      properties:
+        revocado:
+          type: boolean
+          description: False si el permiso ya estaba revocado.
+        solicitud:
+          $ref: '#/components/schemas/Solicitud'
+      required:
+      - revocado
+      - solicitud
     Tendencias:
       type: object
       description: Respuesta de ``GET catalogo/tendencias/``.
