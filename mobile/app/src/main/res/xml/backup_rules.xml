@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup en Android 11 o anterior. Los tokens JWT no se respaldan. -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/sesion.preferences_pb" />
+</full-backup-content>

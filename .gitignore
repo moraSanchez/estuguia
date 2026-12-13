@@ -104,6 +104,8 @@ backend/apps/monitoreo/_snapshots/
 # Android (Kotlin + Jetpack Compose + Gradle)
 # ---------------------------------------------------------------------
 .gradle/
+# Sesiones y caché del daemon de Kotlin 2.x
+.kotlin/
 **/build/
 !**/src/**/build/
 local.properties
@@ -116,6 +118,8 @@ captures/
 *.dex
 *.class
 output-metadata.json
+# Volcados de memoria del Profiler de Android Studio
+*.hprof
 lint/intermediates/
 lint/generated/
 lint/outputs/
