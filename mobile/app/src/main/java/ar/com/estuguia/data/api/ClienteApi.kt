@@ -1,5 +1,6 @@
 package ar.com.estuguia.data.api
 
+import android.os.Build
 import ar.com.estuguia.BuildConfig
 import ar.com.estuguia.data.local.SesionStore
 import ar.com.estuguia.data.model.TokenRefreshRequest
@@ -35,9 +36,20 @@ object ClienteApi {
         return retrofit(cliente).create(EstuGuiaApi::class.java)
     }
 
+    /**
+     * Identifica a la app ante el backend. El "okhttp/x" por defecto
+     * figura en la lista de bots de las estadísticas (`PATRON_BOT`), así
+     * que las búsquedas y vistas desde la app no se contarían.
+     */
+    val userAgent: String =
+        "EstuGuiaAndroid/${BuildConfig.VERSION_NAME} (Linux; Android ${Build.VERSION.RELEASE})"
+
     private fun clienteBase(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
+        }
         .apply {
             if (BuildConfig.DEBUG) {
                 addInterceptor(

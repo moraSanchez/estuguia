@@ -6,6 +6,19 @@ from .models import AreaEstudio, Carrera, Instituto
 PUBLICADA = Carrera.Estado.PUBLICADA
 BORRADOR = Carrera.Estado.BORRADOR
 
+# Búsquedas sugeridas del inicio ("burbujas" del hero): texto que se
+# busca, etiqueta que se muestra y tono del "#". Son las mismas que
+# ``BURBUJAS`` de ``apps/web/views.py``; la API (app Android) las lee de
+# acá.
+BURBUJAS_INICIO = [
+    ("Análisis de Sistemas", "AnálisisDeSistemas", "brand"),
+    ("Enfermería", "Enfermería", "emerald"),
+    ("Diseño", "DiseñoGráfico", "indigo"),
+    ("Profesorado", "Profesorados", "amber"),
+    ("Administración", "Administración", "brand"),
+    ("Gastronomía", "Gastronomía", "rose"),
+]
+
 # Carrera a la que le falta algún dato obligatorio para publicarse
 # (decisión 03).
 INCOMPLETA = (
@@ -33,6 +46,14 @@ def areas_con_publicadas():
         .filter(cantidad__gt=0)
         .order_by("-cantidad", "nombre")
     )
+
+
+def burbujas_inicio():
+    """Búsquedas sugeridas del inicio como diccionarios."""
+    return [
+        {"texto": texto, "etiqueta": etiqueta, "tono": tono}
+        for texto, etiqueta, tono in BURBUJAS_INICIO
+    ]
 
 
 def areas_estudio():

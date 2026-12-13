@@ -4,7 +4,9 @@ import android.app.Application
 import ar.com.estuguia.data.api.ClienteApi
 import ar.com.estuguia.data.local.SesionStore
 import ar.com.estuguia.data.repository.AuthRepository
-import ar.com.estuguia.data.repository.CarrerasRepository
+import ar.com.estuguia.data.repository.CatalogoRepository
+import ar.com.estuguia.data.repository.FichasRepository
+import ar.com.estuguia.data.repository.PerfilRepository
 
 /** Application: arma las dependencias una sola vez (inyección manual). */
 class EstuGuiaApp : Application() {
@@ -23,5 +25,7 @@ class Contenedor(app: Application) {
     private val api = ClienteApi.crear(sesionStore)
 
     val authRepository = AuthRepository(api, sesionStore)
-    val carrerasRepository = CarrerasRepository(api)
+    val catalogoRepository = CatalogoRepository(api)
+    val fichasRepository = FichasRepository(api)
+    val perfilRepository = PerfilRepository(api)
 }

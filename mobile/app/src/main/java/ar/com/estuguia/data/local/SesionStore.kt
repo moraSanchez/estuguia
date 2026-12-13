@@ -67,9 +67,16 @@ class SesionStore(context: Context) {
         dataStore.edit { it[MODO_INVITADO] = true }
     }
 
-    /** Borra todo, también el modo invitado: la app vuelve al login. */
-    suspend fun borrar() {
-        dataStore.edit { it.clear() }
+    /**
+     * Borra todo, también el modo invitado: la app vuelve al login. Con
+     * [quedarComoInvitada] sigue explorando sin cuenta, como la web después
+     * de "Salir"; se hace en un solo cambio para no pasar por el login.
+     */
+    suspend fun borrar(quedarComoInvitada: Boolean = false) {
+        dataStore.edit {
+            it.clear()
+            if (quedarComoInvitada) it[MODO_INVITADO] = true
+        }
     }
 
     private fun Preferences.aSesion(): Sesion? {

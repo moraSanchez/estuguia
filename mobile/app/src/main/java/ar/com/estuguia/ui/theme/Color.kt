@@ -59,6 +59,30 @@ object EstuColores {
     val Emerald600 = Color(0xFF059669)
     val Emerald700 = Color(0xFF047857)
     val Emerald800 = Color(0xFF065F46)
+    val Emerald100 = Color(0xFFD1FAE5)
+    val Emerald500 = Color(0xFF10B981)
+    val Emerald900 = Color(0xFF064E3B)
+
+    // Más tonos de estado que usan las fichas y la popularidad.
+    val Rose100 = Color(0xFFFFE4E6)
+    val Amber100 = Color(0xFFFEF3C7)
+    val Amber600 = Color(0xFFD97706)
+
+    // Neutros gray de Tailwind: las fichas web (`ficha_carrera.html`,
+    // `ficha_instituto.html`) usan gray y blue (= brand) en vez de slate.
+    val Gray50 = Color(0xFFF9FAFB)
+    val Gray100 = Color(0xFFF3F4F6)
+    val Gray200 = Color(0xFFE5E7EB)
+    val Gray300 = Color(0xFFD1D5DB)
+    val Gray400 = Color(0xFF9CA3AF)
+    val Gray500 = Color(0xFF6B7280)
+    val Gray600 = Color(0xFF4B5563)
+    val Gray700 = Color(0xFF374151)
+    val Gray800 = Color(0xFF1F2937)
+    val Gray900 = Color(0xFF111827)
+
+    /** Fondo de las secciones del inicio: indigoSoft-50 al 70 % sobre blanco. */
+    val FondoIndigoSuave = Color(0xFFF3F6FF)
 
     /** Fondo del buscador: indigoSoft-50 al 70 % sobre blanco. */
     val FondoBuscar = Color(0xFFF3F6FF)

@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         val contenedor = (application as EstuGuiaApp).contenedor
         setContent {
             EstuGuiaTheme {
-                EstuGuiaNavHost(authRepository = contenedor.authRepository)
+                EstuGuiaNavHost(contenedor = contenedor)
             }
         }
     }

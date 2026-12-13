@@ -1,18 +1,29 @@
 package ar.com.estuguia.data.api
 
+import ar.com.estuguia.data.model.CarreraFicha
 import ar.com.estuguia.data.model.CarreraLista
+import ar.com.estuguia.data.model.FavoritoEstado
+import ar.com.estuguia.data.model.Inicio
+import ar.com.estuguia.data.model.InstitutoFicha
 import ar.com.estuguia.data.model.LoginRequest
 import ar.com.estuguia.data.model.LogoutRequest
+import ar.com.estuguia.data.model.OpcionesBuscador
 import ar.com.estuguia.data.model.Paginado
+import ar.com.estuguia.data.model.PerfilResumen
 import ar.com.estuguia.data.model.RegistroRequest
+import ar.com.estuguia.data.model.SolicitudCreada
+import ar.com.estuguia.data.model.SolicitudInformacionRequest
+import ar.com.estuguia.data.model.Tendencias
 import ar.com.estuguia.data.model.TokenRefreshRequest
 import ar.com.estuguia.data.model.TokenRefreshResponse
 import ar.com.estuguia.data.model.Tokens
 import retrofit2.Call
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -20,6 +31,8 @@ import retrofit2.http.Query
  * Las rutas son relativas a `BuildConfig.API_BASE_URL`.
  */
 interface EstuGuiaApi {
+
+    // --- Autenticación ------------------------------------------------
 
     @POST("auth/login/")
     suspend fun login(@Body cuerpo: LoginRequest): Tokens
@@ -36,13 +49,69 @@ interface EstuGuiaApi {
     @POST("auth/logout/")
     suspend fun logout(@Body cuerpo: LogoutRequest): Response<Unit>
 
-    /** Búsqueda y filtros de carreras (RF04). Los parámetros null se omiten. */
+    // --- Perfil -------------------------------------------------------
+
+    /** Datos de la barra superior (nombre, iniciales, consultas sin leer). */
+    @GET("perfil/")
+    suspend fun perfil(): PerfilResumen
+
+    // --- Catálogo -----------------------------------------------------
+
+    /** Portada: total, burbujas, áreas, destacadas y popularidad. */
+    @GET("catalogo/inicio/")
+    suspend fun inicio(): Inicio
+
+    /** Grupos de casillas, áreas con cantidad y órdenes del buscador. */
+    @GET("catalogo/filtros/")
+    suspend fun filtros(): OpcionesBuscador
+
+    /** Carreras en tendencia en la zona (RF13). */
+    @GET("catalogo/tendencias/")
+    suspend fun tendencias(@Query("provincia") provincias: List<String> = emptyList()): Tendencias
+
+    /**
+     * Búsqueda y filtros de carreras (RF04), 12 por página como la web.
+     * Las listas vacías y los null se omiten. Mandar `page_size` (las
+     * sugerencias del inicio) hace que no cuente como búsqueda.
+     */
     @GET("catalogo/carreras/")
     suspend fun carreras(
         @Query("q") q: String? = null,
+        @Query("provincia") provincias: List<String> = emptyList(),
+        @Query("modalidad") modalidades: List<String> = emptyList(),
+        @Query("duracion") duraciones: List<String> = emptyList(),
+        @Query("turno") turnos: List<String> = emptyList(),
+        @Query("gestion") gestiones: List<String> = emptyList(),
+        @Query("area") area: Int? = null,
+        @Query("orden") orden: String? = null,
         @Query("page") pagina: Int = 1,
         @Query("page_size") tamanioPagina: Int? = null,
     ): Paginado<CarreraLista>
+
+    /** Ficha de carrera (RF05) con favorito, solicitud e interés. */
+    @GET("catalogo/carreras/{id}/")
+    suspend fun carrera(@Path("id") id: Int): CarreraFicha
+
+    @GET("catalogo/institutos/{id}/")
+    suspend fun instituto(@Path("id") id: Int): InstitutoFicha
+
+    /** Guarda la carrera en favoritos (RF09). Requiere sesión. */
+    @POST("catalogo/carreras/{id}/favorito/")
+    suspend fun guardarFavorito(@Path("id") id: Int): FavoritoEstado
+
+    /** Quita la carrera de favoritos. Requiere sesión. */
+    @DELETE("catalogo/carreras/{id}/favorito/")
+    suspend fun quitarFavorito(@Path("id") id: Int): FavoritoEstado
+
+    /**
+     * Pide información al instituto (RF10). 201 si la creó, 200 si ya había
+     * una vigente; 400 `solicitud_no_permitida` con el motivo en `detail`.
+     */
+    @POST("catalogo/carreras/{id}/solicitar-informacion/")
+    suspend fun solicitarInformacion(
+        @Path("id") id: Int,
+        @Body cuerpo: SolicitudInformacionRequest,
+    ): SolicitudCreada
 }
 
 /**

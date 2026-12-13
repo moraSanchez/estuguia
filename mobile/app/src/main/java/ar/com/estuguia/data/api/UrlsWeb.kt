@@ -18,4 +18,15 @@ object UrlsWeb {
 
     fun terminos(apiBaseUrl: String = BuildConfig.API_BASE_URL): String =
         raizWeb(apiBaseUrl) + "terminos/"
+
+    fun privacidad(apiBaseUrl: String = BuildConfig.API_BASE_URL): String =
+        raizWeb(apiBaseUrl) + "privacidad/"
+
+    /** Ficha de carrera en la web, para "Compartir". */
+    fun fichaCarrera(id: Int, apiBaseUrl: String = BuildConfig.API_BASE_URL): String =
+        raizWeb(apiBaseUrl) + "carreras/$id/"
+
+    /** Ficha de instituto en la web, para "Compartir". */
+    fun fichaInstituto(id: Int, apiBaseUrl: String = BuildConfig.API_BASE_URL): String =
+        raizWeb(apiBaseUrl) + "institutos/$id/"
 }

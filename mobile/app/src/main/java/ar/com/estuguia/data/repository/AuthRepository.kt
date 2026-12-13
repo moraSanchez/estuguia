@@ -74,9 +74,10 @@ class AuthRepository(
 
     /**
      * Invalida el refresh token en el servidor (si se puede) y borra la
-     * sesión local siempre, aunque no haya conexión.
+     * sesión local siempre, aunque no haya conexión. Como "Salir" en la
+     * web, queda explorando sin cuenta (por defecto).
      */
-    suspend fun logout() {
+    suspend fun logout(quedarComoInvitada: Boolean = true) {
         val sesion = sesionStore.sesionActual()
         if (sesion != null) {
             try {
@@ -86,7 +87,7 @@ class AuthRepository(
                 if (error is CancellationException) throw error
             }
         }
-        sesionStore.borrar()
+        sesionStore.borrar(quedarComoInvitada)
     }
 
     private suspend fun guardarSesion(tokens: Tokens) {

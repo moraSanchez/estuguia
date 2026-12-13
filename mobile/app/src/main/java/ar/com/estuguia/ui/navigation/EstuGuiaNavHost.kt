@@ -6,9 +6,16 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -16,26 +23,36 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import ar.com.estuguia.Contenedor
 import ar.com.estuguia.data.repository.Acceso
-import ar.com.estuguia.data.repository.AuthRepository
-import ar.com.estuguia.ui.screens.carreras.CarrerasScreen
-import ar.com.estuguia.ui.screens.favoritos.FavoritosScreen
+import ar.com.estuguia.ui.componentes.AvisoMensaje
+import ar.com.estuguia.ui.componentes.LocalMensajero
+import ar.com.estuguia.ui.componentes.Mensajero
+import ar.com.estuguia.ui.componentes.PantallaPestana
+import ar.com.estuguia.ui.componentes.SeccionEnPreparacion
+import ar.com.estuguia.ui.screens.buscar.BuscarScreen
+import ar.com.estuguia.ui.screens.fichas.FichaCarreraScreen
+import ar.com.estuguia.ui.screens.fichas.FichaInstitutoScreen
+import ar.com.estuguia.ui.screens.inicio.InicioScreen
 import ar.com.estuguia.ui.screens.login.LoginScreen
 import ar.com.estuguia.ui.screens.perfil.PerfilScreen
 import ar.com.estuguia.ui.screens.registro.RegistroScreen
 import ar.com.estuguia.ui.screens.test.TestScreen
+import kotlin.reflect.KClass
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
-/** Rutas tipadas de Navigation Compose. */
+/** Rutas tipadas de Navigation Compose, una por página de la web. */
 @Serializable
 object RutaLogin
 
@@ -43,27 +60,44 @@ object RutaLogin
 object RutaRegistro
 
 @Serializable
-object RutaBuscar
+object RutaInicio
+
+/** `buscar/?q=…&area=…`. */
+@Serializable
+data class RutaBuscar(val texto: String? = null, val area: Int? = null)
+
+@Serializable
+data class RutaFichaCarrera(val id: Int)
+
+@Serializable
+data class RutaFichaInstituto(val id: Int)
 
 @Serializable
 object RutaTest
 
 @Serializable
+object RutaComunidad
+
+@Serializable
 object RutaFavoritos
+
+@Serializable
+object RutaConsultas
 
 @Serializable
 object RutaPerfil
 
 /**
  * El [Acceso] guardado en DataStore decide la navegación:
- * - **SinElegir**: login o registro, sin barra inferior.
- * - **Invitada**: catálogo y barra inferior; las pestañas que piden cuenta
- *   invitan a iniciar sesión o registrarse (sin cerrar el modo invitado).
- * - **Logueada**: catálogo y barra inferior. Si se cierra la sesión o vence
- *   el refresh token, vuelve al login.
+ * - **SinElegir**: login o registro, sin barras.
+ * - **Invitada** y **Logueada**: las páginas del sitio con la barra
+ *   superior (`nav.html`) y la inferior (`menu_movil.html`). Si vence la
+ *   sesión, vuelve al login; "Salir" deja explorando sin cuenta.
  */
 @Composable
-fun EstuGuiaNavHost(authRepository: AuthRepository) {
+fun EstuGuiaNavHost(contenedor: Contenedor) {
+    val authRepository = contenedor.authRepository
+    val perfilRepository = contenedor.perfilRepository
     val accesoLeido by authRepository.acceso.collectAsStateWithLifecycle(initialValue = null)
 
     val acceso = accesoLeido
@@ -75,84 +109,180 @@ fun EstuGuiaNavHost(authRepository: AuthRepository) {
 
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
-    // Las pantallas leen el acceso desde un State estable, para que el
-    // grafo de navegación no se rearme cada vez que cambia.
+    val avisos = remember { SnackbarHostState() }
+    val mensajero = remember(avisos, scope) { Mensajero(avisos, scope) }
     val accesoActual = rememberUpdatedState(acceso)
     // Solo cuenta el primer valor: cambiar el destino inicial después
     // reiniciaría la pila de navegación.
     val empiezaEnLogin = rememberSaveable { acceso == Acceso.SinElegir }
 
-    val entrada by navController.currentBackStackEntryAsState()
-    val pestanaActual = Pestana.entries.firstOrNull { entrada?.destination?.esRuta(it.ruta) == true }
+    val sesion by authRepository.sesion.collectAsStateWithLifecycle(initialValue = null)
+    val perfil by perfilRepository.resumen.collectAsStateWithLifecycle()
+    val contactoEmail by contenedor.catalogoRepository.contactoEmail.collectAsStateWithLifecycle()
+    val contactoActual = rememberUpdatedState(contactoEmail)
 
-    // Recordados para que el grafo del NavHost no cambie entre recomposiciones.
-    val irALogin: () -> Unit = remember(navController) { { navController.irAAcceso(RutaLogin) } }
-    val irARegistro: () -> Unit = remember(navController) { { navController.irAAcceso(RutaRegistro) } }
+    val entrada by navController.currentBackStackEntryAsState()
+    val destino = entrada?.destination
+    val enAcceso = destino == null || destino.esAcceso()
+
+    val navegacion = remember(navController, mensajero) {
+        object : Navegacion {
+            override val logueada: Boolean get() = accesoActual.value == Acceso.Logueada
+            override val contactoEmail: String get() = contactoActual.value
+
+            override fun inicio() = navController.irAPestana(Pestana.Inicio)
+            override fun buscar(texto: String?, area: Int?) {
+                if (texto == null && area == null) {
+                    navController.irAPestana(Pestana.Buscar)
+                } else {
+                    // Una búsqueda nueva reemplaza lo que había sobre el inicio.
+                    navController.navigate(RutaBuscar(texto, area)) { popUpTo<RutaInicio>() }
+                }
+            }
+            override fun fichaCarrera(id: Int) = navController.navigate(RutaFichaCarrera(id))
+            override fun fichaInstituto(id: Int) = navController.navigate(RutaFichaInstituto(id))
+            override fun test() = navController.irAPestana(Pestana.Test)
+            override fun comunidad() = navController.irAPestana(Pestana.Comunidad)
+            override fun perfil() = navController.irASeccion(RutaPerfil)
+            override fun favoritos() = navController.irASeccion(RutaFavoritos)
+            override fun consultas() = navController.irASeccion(RutaConsultas)
+            override fun ingresar() = navController.irAAcceso(RutaLogin)
+            override fun registrarse() = navController.irAAcceso(RutaRegistro)
+            override fun pedirIngreso(mensaje: String) {
+                mensajero.mostrar(mensaje)
+                navController.irAAcceso(RutaLogin)
+            }
+        }
+    }
+
     val explorarSinCuenta: () -> Unit = remember(navController, scope, authRepository) {
         {
             scope.launch {
                 authRepository.entrarComoInvitada()
+                // Si se abrió el login desde una página, vuelve a ella.
+                if (!navController.volverDesdeAcceso()) navController.irAlInicio()
+            }
+        }
+    }
+    val salir: () -> Unit = remember(navController, scope, authRepository, perfilRepository, mensajero) {
+        {
+            scope.launch {
+                authRepository.logout(quedarComoInvitada = true)
+                perfilRepository.olvidar()
                 navController.irAlInicio()
+                mensajero.mostrar("Cerraste sesión.")
             }
         }
     }
 
-    Scaffold(
-        bottomBar = {
-            if (pestanaActual != null) {
-                BarraInferior(
-                    elegida = pestanaActual,
-                    onElegir = { navController.irAPestana(it) },
-                )
-            }
-        },
-        // Cada pantalla maneja las barras del sistema; acá solo se reserva
-        // el alto de la barra inferior.
-        contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = if (empiezaEnLogin) RutaLogin else RutaBuscar,
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-        ) {
-            composable<RutaLogin> {
-                LoginScreen(onIrARegistro = irARegistro, onExplorarSinCuenta = explorarSinCuenta)
-            }
-            composable<RutaRegistro> {
-                RegistroScreen(onIrALogin = irALogin, onExplorarSinCuenta = explorarSinCuenta)
-            }
-            composable<RutaBuscar> { CarrerasScreen() }
-            composable<RutaTest> {
-                TestScreen(
-                    invitada = accesoActual.value == Acceso.Invitada,
-                    onIniciarSesion = irALogin,
-                    onCrearCuenta = irARegistro,
-                )
-            }
-            composable<RutaFavoritos> {
-                FavoritosScreen(
-                    invitada = accesoActual.value == Acceso.Invitada,
-                    onIniciarSesion = irALogin,
-                    onCrearCuenta = irARegistro,
-                )
-            }
-            composable<RutaPerfil> {
-                PerfilScreen(onIniciarSesion = irALogin, onCrearCuenta = irARegistro)
+    // Datos de la barra superior: al entrar y cada vez que vuelve a la app.
+    LaunchedEffect(acceso) {
+        if (acceso == Acceso.Logueada) perfilRepository.actualizar() else perfilRepository.olvidar()
+    }
+    LifecycleResumeEffect(acceso) {
+        val trabajo = if (acceso == Acceso.Logueada) scope.launch { perfilRepository.actualizar() } else null
+        onPauseOrDispose { trabajo?.cancel() }
+    }
+
+    CompositionLocalProvider(LocalNavegacion provides navegacion, LocalMensajero provides mensajero) {
+        Scaffold(
+            topBar = {
+                if (!enAcceso) {
+                    BarraSuperior(
+                        logueada = acceso == Acceso.Logueada,
+                        perfil = perfil,
+                        nombreGuardado = sesion?.nombre,
+                        seccion = destino?.seccionCuenta(),
+                        onLogo = navegacion::inicio,
+                        onIngresar = navegacion::ingresar,
+                        onConsultas = navegacion::consultas,
+                        onFavoritos = navegacion::favoritos,
+                        onPerfil = navegacion::perfil,
+                        onSalir = salir,
+                    )
+                }
+            },
+            bottomBar = {
+                if (!enAcceso) {
+                    BarraInferior(
+                        elegida = destino?.pestana(),
+                        onElegir = { navController.irAPestana(it) },
+                    )
+                }
+            },
+            snackbarHost = { SnackbarHost(avisos) { AvisoMensaje(it) } },
+            // Login y registro manejan las barras del sistema; en el resto
+            // las barras de la app ya reservan su alto.
+            contentWindowInsets = WindowInsets(0),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { padding ->
+            NavHost(
+                navController = navController,
+                startDestination = if (empiezaEnLogin) RutaLogin else RutaInicio,
+                modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            ) {
+                composable<RutaLogin> {
+                    LoginScreen(onIrARegistro = navegacion::registrarse, onExplorarSinCuenta = explorarSinCuenta)
+                }
+                composable<RutaRegistro> {
+                    RegistroScreen(onIrALogin = navegacion::ingresar, onExplorarSinCuenta = explorarSinCuenta)
+                }
+                composable<RutaInicio> { InicioScreen() }
+                composable<RutaBuscar> { BuscarScreen() }
+                composable<RutaFichaCarrera> { FichaCarreraScreen() }
+                composable<RutaFichaInstituto> { FichaInstitutoScreen() }
+                composable<RutaTest> {
+                    TestScreen(
+                        invitada = accesoActual.value != Acceso.Logueada,
+                        onIniciarSesion = navegacion::ingresar,
+                        onCrearCuenta = navegacion::registrarse,
+                    )
+                }
+                // Comunidad, Mis favoritos y Mis consultas llegan en los
+                // bloques siguientes; mientras tanto, una tarjeta simple.
+                composable<RutaComunidad> {
+                    PantallaPestana {
+                        SeccionEnPreparacion(
+                            icono = Icons.Outlined.Forum,
+                            titulo = "Comunidad",
+                            texto = "Estamos preparando la comunidad para la app.",
+                        )
+                    }
+                }
+                composable<RutaFavoritos> {
+                    PantallaPestana {
+                        SeccionEnPreparacion(
+                            icono = Icons.Outlined.FavoriteBorder,
+                            titulo = "Mis favoritos",
+                            texto = "Estamos preparando tus favoritos para la app.",
+                        )
+                    }
+                }
+                composable<RutaConsultas> {
+                    PantallaPestana {
+                        SeccionEnPreparacion(
+                            icono = Icons.Outlined.ChatBubbleOutline,
+                            titulo = "Mis consultas",
+                            texto = "Estamos preparando tus consultas para la app.",
+                        )
+                    }
+                }
+                composable<RutaPerfil> {
+                    PerfilScreen(onIniciarSesion = navegacion::ingresar, onCrearCuenta = navegacion::registrarse)
+                }
             }
         }
     }
 
-    // Reacciona a los cambios de acceso: login o registro exitoso, cierre de
-    // sesión o refresh token vencido.
+    // Reacciona a los cambios de acceso: login o registro exitoso, o
+    // refresh token vencido.
     LaunchedEffect(acceso) {
         val actual = navController.currentDestination ?: return@LaunchedEffect
-        val enAcceso = actual.esRuta(RutaLogin) || actual.esRuta(RutaRegistro)
-        // La invitada puede abrir el login desde una pestaña y volver, así
-        // que en ese caso no se fuerza ningún destino.
-        if (acceso == Acceso.Logueada && enAcceso) {
-            navController.irAlInicio()
-        } else if (acceso == Acceso.SinElegir && !enAcceso) {
+        if (acceso == Acceso.Logueada && actual.esAcceso()) {
+            // Como `?next=` de la web: vuelve a la página desde la que se
+            // pidió ingresar (por ejemplo, la ficha); si no hay, al inicio.
+            if (!navController.volverDesdeAcceso()) navController.irAlInicio()
+        } else if (acceso == Acceso.SinElegir && !actual.esAcceso()) {
             navController.navigate(RutaLogin) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
@@ -161,36 +291,76 @@ fun EstuGuiaNavHost(authRepository: AuthRepository) {
     }
 }
 
-private fun NavDestination.esRuta(ruta: Any): Boolean = hasRoute(ruta::class)
+private fun NavDestination.esRuta(ruta: KClass<*>): Boolean = hasRoute(ruta)
 
-/** Buscar como única pantalla de la pila (después de entrar). */
+private fun NavDestination.esAcceso(): Boolean =
+    esRuta(RutaLogin::class) || esRuta(RutaRegistro::class)
+
+/** Pestaña marcada, como `PESTANAS` de `web/context_processors.py`. */
+private fun NavDestination.pestana(): Pestana? = when {
+    esRuta(RutaInicio::class) -> Pestana.Inicio
+    esRuta(RutaBuscar::class) || esRuta(RutaFichaCarrera::class) ||
+        esRuta(RutaFichaInstituto::class) -> Pestana.Buscar
+    esRuta(RutaTest::class) -> Pestana.Test
+    esRuta(RutaComunidad::class) -> Pestana.Comunidad
+    else -> null
+}
+
+private fun NavDestination.seccionCuenta(): SeccionCuenta? = when {
+    esRuta(RutaConsultas::class) -> SeccionCuenta.Consultas
+    esRuta(RutaFavoritos::class) -> SeccionCuenta.Favoritos
+    esRuta(RutaPerfil::class) -> SeccionCuenta.Perfil
+    else -> null
+}
+
+/** Inicio como única pantalla de la pila (después de entrar o salir). */
 private fun NavHostController.irAlInicio() {
-    navigate(RutaBuscar) {
+    navigate(RutaInicio) {
         popUpTo(graph.id) { inclusive = true }
         launchSingleTop = true
     }
 }
 
 /**
- * Login y registro funcionan como pestañas: se reemplazan entre sí, así
- * "Atrás" no alterna entre las dos. Si se llegó desde una pestaña de la
- * barra (modo invitado), "Atrás" vuelve a esa pestaña.
+ * Saca login y registro de la pila si debajo hay otra página. Devuelve
+ * `false` si no había adónde volver.
+ */
+private fun NavHostController.volverDesdeAcceso(): Boolean {
+    val anterior = currentBackStack.value
+        .map { it.destination }
+        .lastOrNull { it !is NavGraph && !it.esAcceso() }
+        ?: return false
+    return popBackStack(anterior.id, inclusive = false)
+}
+
+/**
+ * Login y registro se reemplazan entre sí, así "Atrás" no alterna entre
+ * los dos; "Atrás" vuelve a la página desde la que se abrieron.
  */
 private fun NavHostController.irAAcceso(ruta: Any) {
-    val reemplazar = currentDestination
-        ?.takeIf { it.esRuta(RutaLogin) || it.esRuta(RutaRegistro) }
-        ?.id
+    val reemplazar = currentDestination?.takeIf { it.esAcceso() }?.id
     navigate(ruta) {
         if (reemplazar != null) popUpTo(reemplazar) { inclusive = true }
         launchSingleTop = true
     }
 }
 
-/** Navegación estándar de barra inferior: guarda el estado de cada pestaña. */
+/** Navegación de barra inferior: guarda el estado de cada pestaña. */
 private fun NavHostController.irAPestana(pestana: Pestana) {
-    navigate(pestana.ruta) {
-        popUpTo<RutaBuscar> { saveState = true }
+    val ruta: Any = when (pestana) {
+        Pestana.Inicio -> RutaInicio
+        Pestana.Buscar -> RutaBuscar()
+        Pestana.Test -> RutaTest
+        Pestana.Comunidad -> RutaComunidad
+    }
+    navigate(ruta) {
+        popUpTo<RutaInicio> { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/** Mis consultas, Mis favoritos y Perfil: se abren sobre la pestaña actual. */
+private fun NavHostController.irASeccion(ruta: Any) {
+    navigate(ruta) { launchSingleTop = true }
 }

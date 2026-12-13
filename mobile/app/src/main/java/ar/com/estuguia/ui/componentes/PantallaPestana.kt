@@ -1,68 +1,37 @@
 package ar.com.estuguia.ui.componentes
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ar.com.estuguia.ui.theme.EstuColores
 
-/** Barra superior blanca con el logo, como `parciales/nav.html`. */
-@Composable
-fun BarraSuperior(acciones: @Composable RowScope.() -> Unit = {}) {
-    Surface(color = Color.White.copy(alpha = 0.92f)) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                LogoEstuGuia()
-                Row(verticalAlignment = Alignment.CenterVertically, content = acciones)
-            }
-            HorizontalDivider(color = EstuColores.Slate200.copy(alpha = 0.7f))
-        }
-    }
-}
-
 /**
- * Pantalla de una pestaña de la barra inferior: barra superior y contenido
- * con scroll sobre el fondo de la web. El margen inferior de la barra de
- * navegación lo aplica el `Scaffold` principal.
+ * Pantalla simple con scroll sobre el fondo de la web. Las barras superior
+ * e inferior las pone el `Scaffold` principal.
  */
 @Composable
 fun PantallaPestana(contenido: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(EstuColores.FondoBuscar)) {
-        BarraSuperior()
         Column(
             modifier = Modifier
                 .fillMaxSize()

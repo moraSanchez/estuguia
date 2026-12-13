@@ -10,6 +10,28 @@ from django.db.models import Q
 
 from apps.catalogo.models import Instituto, OfertaSede, Sede
 
+# Opciones del buscador, iguales a las de la web (``apps/web/views.py``):
+# la app Android las pide a ``GET catalogo/filtros/``.
+OPCIONES_ZONA = [
+    ("CABA", "CABA"),
+    ("Buenos Aires", "GBA / Prov. Buenos Aires"),
+]
+# El padrón oficial guarda CABA con su nombre completo: la zona "CABA"
+# busca las dos formas.
+PROVINCIAS_POR_ZONA = {
+    "CABA": ["CABA", "Ciudad Autónoma de Buenos Aires"],
+    "Buenos Aires": ["Buenos Aires"],
+}
+OPCIONES_TURNO = [("mañana", "Mañana"), ("tarde", "Tarde"), ("noche", "Noche")]
+OPCIONES_ORDEN = [
+    ("nombre", "Carrera (A – Z)"),
+    ("-nombre", "Carrera (Z – A)"),
+    ("instituto", "Instituto (A – Z)"),
+    ("-instituto", "Instituto (Z – A)"),
+    ("duracion", "Duración (más corta)"),
+    ("-duracion", "Duración (más larga)"),
+]
+
 ORDEN_CARRERAS = {
     "nombre": ["nombre", "id"],
     "-nombre": ["-nombre", "-id"],
@@ -26,6 +48,31 @@ RANGOS_DURACION = {
     "2_a_3": ("Más de 2 y hasta 3 años", 2, 3),
     "mas_de_3": ("Más de 3 años", 3, None),
 }
+
+
+def grupos_de_filtros():
+    """Grupos de casillas del buscador: (parámetro, título, opciones)."""
+    return [
+        ("provincia", "Zona", OPCIONES_ZONA),
+        ("modalidad", "Modalidad", OfertaSede.Modalidad.choices),
+        (
+            "duracion",
+            "Duración de la carrera",
+            [(clave, datos[0]) for clave, datos in RANGOS_DURACION.items()],
+        ),
+        ("turno", "Turno", OPCIONES_TURNO),
+        ("gestion", "Tipo de gestión", Instituto.Gestion.choices),
+    ]
+
+
+def _provincias(elegidas):
+    """Expande cada zona del buscador a las provincias del padrón."""
+    provincias = []
+    for zona in elegidas:
+        for provincia in PROVINCIAS_POR_ZONA.get(zona, [zona]):
+            if provincia not in provincias:
+                provincias.append(provincia)
+    return provincias
 
 
 def _palabras(texto):
@@ -144,7 +191,7 @@ def filtrar_carreras(queryset, filtros):
         oferta &= Q(sede__localidad__partido__iexact=filtros["partido"])
     if filtros.get("provincia"):
         provincias = Q()
-        for provincia in filtros["provincia"]:
+        for provincia in _provincias(filtros["provincia"]):
             provincias |= Q(sede__localidad__provincia__iexact=provincia)
         oferta &= provincias
     if oferta:

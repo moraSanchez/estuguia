@@ -28,4 +28,12 @@ class UrlsWebTest {
         "https://estuguia.example.org/",
         UrlsWeb.raizWeb("https://estuguia.example.org"),
     )
+
+    @Test
+    fun fichasParaCompartir() {
+        val base = "http://127.0.0.1:8000/api/v1/"
+        assertEquals("http://127.0.0.1:8000/carreras/12/", UrlsWeb.fichaCarrera(12, base))
+        assertEquals("http://127.0.0.1:8000/institutos/3/", UrlsWeb.fichaInstituto(3, base))
+        assertEquals("http://127.0.0.1:8000/privacidad/", UrlsWeb.privacidad(base))
+    }
 }

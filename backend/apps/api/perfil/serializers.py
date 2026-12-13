@@ -11,6 +11,7 @@ from apps.api.catalogo.serializers import (
 )
 from apps.catalogo.models import AreaEstudio, Localidad
 from apps.cuentas.models import Usuario
+from apps.interacciones import services as interacciones_services
 
 MAX_AREAS_INTERES = 10
 
@@ -38,6 +39,13 @@ class PerfilSerializer(serializers.ModelSerializer):
 
     tiene_google = serializers.SerializerMethodField()
     tiene_contrasena = serializers.SerializerMethodField()
+    # Barra superior de la app, igual que ``parciales/nav.html``.
+    nombre_para_mostrar = serializers.CharField(read_only=True)
+    iniciales = serializers.CharField(read_only=True)
+    tiene_avatar = serializers.BooleanField(read_only=True)
+    consultas_sin_leer = serializers.SerializerMethodField(
+        help_text="Respuestas de institutos sin leer («Mis consultas»)."
+    )
 
     class Meta:
         model = Usuario
@@ -55,6 +63,10 @@ class PerfilSerializer(serializers.ModelSerializer):
             "fecha_alta",
             "tiene_google",
             "tiene_contrasena",
+            "nombre_para_mostrar",
+            "iniciales",
+            "tiene_avatar",
+            "consultas_sin_leer",
         ]
         read_only_fields = [
             "id",
@@ -70,6 +82,9 @@ class PerfilSerializer(serializers.ModelSerializer):
 
     def get_tiene_contrasena(self, usuario) -> bool:
         return usuario.has_usable_password()
+
+    def get_consultas_sin_leer(self, usuario) -> int:
+        return interacciones_services.consultas_sin_leer(usuario)
 
     def validate_nombre(self, valor):
         valor = valor.strip()
