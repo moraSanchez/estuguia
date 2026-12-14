@@ -713,6 +713,182 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tendencias'
           description: ''
+  /api/v1/comunidad/opciones/:
+    get:
+      operationId: comunidad_opciones_retrieve
+      description: Chips, órdenes, opciones del formulario, institutos para reseñar
+        y temas populares.
+      summary: Opciones de la comunidad
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcionesComunidad'
+          description: ''
+  /api/v1/comunidad/publicaciones/:
+    get:
+      operationId: comunidad_publicaciones_retrieve
+      description: 10 por página. Para quien tiene sesión, también sus publicaciones
+        y respuestas en moderación.
+      summary: Publicaciones de la comunidad
+      parameters:
+      - in: query
+        name: categoria
+        schema:
+          type: string
+        description: Una categoría de consulta o `resenas`.
+      - in: query
+        name: orden
+        schema:
+          type: string
+          enum:
+          - recientes
+          - votadas
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Texto a buscar.
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaPublicaciones'
+          description: ''
+    post:
+      operationId: comunidad_publicaciones_create
+      description: Queda en moderación. 400 con un mensaje por campo (`titulo`, `texto`,
+        `categoria`, `instituto`, `puntaje`, `relacion`, `normas`).
+      summary: Crear consulta o reseña
+      tags:
+      - Comunidad
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaPublicacion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NuevaPublicacion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NuevaPublicacion'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AporteEnviado'
+          description: ''
+  /api/v1/comunidad/publicaciones/{id}/denuncia/:
+    post:
+      operationId: comunidad_publicaciones_denuncia_create
+      description: Una por persona. Con 3 denuncias sin revisar, la publicación se
+        oculta hasta que la revise el equipo.
+      summary: Denunciar una publicación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Denuncia'
+          description: ''
+        '404':
+          description: La publicación no está publicada.
+  /api/v1/comunidad/publicaciones/{id}/respuestas/:
+    post:
+      operationId: comunidad_publicaciones_respuestas_create
+      description: Queda en moderación. 400 `{texto}` o `{relacion}`.
+      summary: Responder una publicación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaRespuesta'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NuevaRespuesta'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NuevaRespuesta'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AporteEnviado'
+          description: ''
+        '404':
+          description: La publicación no está publicada.
+  /api/v1/comunidad/publicaciones/{id}/voto/:
+    post:
+      operationId: comunidad_publicaciones_voto_create
+      summary: Votar como útil (o quitar el voto)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Voto'
+          description: ''
+        '404':
+          description: La publicación no está publicada.
   /api/v1/cuenta/consultas/:
     get:
       operationId: cuenta_consultas_list
@@ -1419,6 +1595,17 @@ paths:
           description: No response body
 components:
   schemas:
+    AporteEnviado:
+      type: object
+      description: 'Respuesta de publicar o responder: el aviso y la publicación.'
+      properties:
+        mensaje:
+          type: string
+        publicacion:
+          $ref: '#/components/schemas/Publicacion'
+      required:
+      - mensaje
+      - publicacion
     AreaAfin:
       type: object
       properties:
@@ -1933,6 +2120,16 @@ components:
       - turnos
       - version
       - whatsapp_orientacion
+    Denuncia:
+      type: object
+      properties:
+        nueva:
+          type: boolean
+        mensaje:
+          type: string
+      required:
+      - mensaje
+      - nueva
     Dimension:
       type: object
       properties:
@@ -2434,6 +2631,47 @@ components:
         * `presencial` - Presencial
         * `semipresencial` - Semipresencial
         * `a_distancia` - A distancia
+    NuevaPublicacion:
+      type: object
+      description: Lo que manda el formulario «Crear consulta» / «Escribir reseña».
+      properties:
+        tipo:
+          type: string
+        categoria:
+          type: string
+          default: ''
+        instituto_id:
+          type: integer
+          nullable: true
+        puntaje:
+          type: integer
+          nullable: true
+        titulo:
+          type: string
+          maxLength: 120
+        texto:
+          type: string
+        relacion:
+          type: string
+        normas:
+          type: boolean
+          description: 'Acepta las normas de la comunidad: tiene que ser true.'
+      required:
+      - normas
+      - relacion
+      - texto
+      - tipo
+      - titulo
+    NuevaRespuesta:
+      type: object
+      properties:
+        texto:
+          type: string
+        relacion:
+          type: string
+      required:
+      - relacion
+      - texto
     OfertaSede:
       type: object
       properties:
@@ -2486,6 +2724,51 @@ components:
       required:
       - etiqueta
       - valor
+    OpcionesComunidad:
+      type: object
+      properties:
+        categorias:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+          description: 'Chips de la lista: «Todas» y «Reseñas» incl.'
+        categorias_consulta:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+          description: Las del formulario (solo consultas).
+        ordenes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        tipos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        relaciones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        institutos:
+          type: array
+          items:
+            $ref: '#/components/schemas/_InstitutoResena'
+          description: Los que se pueden reseñar.
+        temas_populares:
+          type: array
+          items:
+            type: string
+        minimo_caracteres:
+          type: integer
+      required:
+      - categorias
+      - categorias_consulta
+      - institutos
+      - minimo_caracteres
+      - ordenes
+      - relaciones
+      - temas_populares
+      - tipos
     OpcionesPerfil:
       type: object
       description: Lo que necesita el formulario del perfil de la app.
@@ -2514,6 +2797,29 @@ components:
       - localidades
       - max_areas_interes
       - rangos_etarios
+    PaginaPublicaciones:
+      type: object
+      description: Una página de 10 publicaciones (formato de `PageNumberPagination`).
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Publicacion'
+      required:
+      - count
+      - next
+      - previous
+      - results
     PaginatedCarreraListaList:
       type: object
       required:
@@ -2817,6 +3123,74 @@ components:
       required:
       - indice
       - texto
+    Publicacion:
+      type: object
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+          description: '`consulta` o `resena`.'
+        categoria:
+          type: string
+          description: Vacía en las reseñas.
+        categoria_nombre:
+          type: string
+        relacion:
+          type: string
+        relacion_nombre:
+          type: string
+        autor:
+          type: string
+          readOnly: true
+          description: Alias público («Lucía M.»), nunca el nombre completo.
+        titulo:
+          type: string
+        texto:
+          type: string
+        instituto:
+          allOf:
+          - $ref: '#/components/schemas/_InstitutoResena'
+          nullable: true
+        puntaje:
+          type: integer
+          nullable: true
+        estado:
+          type: string
+          description: '`publicada` o, solo para su autor, `pendiente`.'
+        creada_en:
+          type: string
+          format: date-time
+        cantidad_votos:
+          type: integer
+        votada:
+          type: boolean
+          readOnly: true
+        es_propia:
+          type: boolean
+          readOnly: true
+        respuestas:
+          type: array
+          items:
+            $ref: '#/components/schemas/RespuestaComunidad'
+      required:
+      - autor
+      - cantidad_votos
+      - categoria
+      - categoria_nombre
+      - creada_en
+      - es_propia
+      - estado
+      - id
+      - instituto
+      - puntaje
+      - relacion
+      - relacion_nombre
+      - respuestas
+      - texto
+      - tipo
+      - titulo
+      - votada
     RangoEtarioEnum:
       enum:
       - 18-20
@@ -2890,6 +3264,35 @@ components:
       - email
       - nombre
       - password
+    RespuestaComunidad:
+      type: object
+      properties:
+        id:
+          type: integer
+        autor:
+          type: string
+          readOnly: true
+          description: Alias público («Lucía M.»), nunca el nombre completo.
+        relacion:
+          type: string
+        relacion_nombre:
+          type: string
+        texto:
+          type: string
+        estado:
+          type: string
+          description: '`pendiente` solo le aparece a su autor.'
+        creada_en:
+          type: string
+          format: date-time
+      required:
+      - autor
+      - creada_en
+      - estado
+      - id
+      - relacion
+      - relacion_nombre
+      - texto
     RespuestasTest:
       type: object
       properties:
@@ -3278,6 +3681,16 @@ components:
       - id
       - nombre
       - rol
+    Voto:
+      type: object
+      properties:
+        votada:
+          type: boolean
+        cantidad_votos:
+          type: integer
+      required:
+      - cantidad_votos
+      - votada
     Zona:
       type: object
       properties:
@@ -3300,6 +3713,16 @@ components:
       - instituto
       - nombre
     _Instituto:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
+    _InstitutoResena:
       type: object
       properties:
         id:

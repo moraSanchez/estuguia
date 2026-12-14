@@ -1,11 +1,13 @@
 package ar.com.estuguia.data.api
 
+import ar.com.estuguia.data.model.AporteEnviado
 import ar.com.estuguia.data.model.CarreraFicha
 import ar.com.estuguia.data.model.CarreraLista
 import ar.com.estuguia.data.model.ConsultaCerrada
 import ar.com.estuguia.data.model.ConsultaDetalle
 import ar.com.estuguia.data.model.ConsultaLista
 import ar.com.estuguia.data.model.Cuestionario
+import ar.com.estuguia.data.model.DenunciaComunidad
 import ar.com.estuguia.data.model.EliminarCuentaRequest
 import ar.com.estuguia.data.model.Favorito
 import ar.com.estuguia.data.model.FavoritoEstado
@@ -15,10 +17,14 @@ import ar.com.estuguia.data.model.InstitutoFicha
 import ar.com.estuguia.data.model.LoginRequest
 import ar.com.estuguia.data.model.LogoutRequest
 import ar.com.estuguia.data.model.MensajeNuevo
+import ar.com.estuguia.data.model.NuevaPublicacion
+import ar.com.estuguia.data.model.NuevaRespuesta
 import ar.com.estuguia.data.model.OpcionesBuscador
+import ar.com.estuguia.data.model.OpcionesComunidad
 import ar.com.estuguia.data.model.OpcionesPerfil
 import ar.com.estuguia.data.model.Paginado
 import ar.com.estuguia.data.model.PerfilResumen
+import ar.com.estuguia.data.model.Publicacion
 import ar.com.estuguia.data.model.Regeneracion
 import ar.com.estuguia.data.model.RegistroRequest
 import ar.com.estuguia.data.model.RespuestasTest
@@ -32,6 +38,7 @@ import ar.com.estuguia.data.model.Tendencias
 import ar.com.estuguia.data.model.TokenRefreshRequest
 import ar.com.estuguia.data.model.TokenRefreshResponse
 import ar.com.estuguia.data.model.Tokens
+import ar.com.estuguia.data.model.VotoComunidad
 import kotlinx.serialization.json.JsonObject
 import okhttp3.MultipartBody
 import okhttp3.ResponseBody
@@ -71,6 +78,35 @@ interface EstuGuiaApi {
     /** Responde 205 sin cuerpo; invalida el refresh token. */
     @POST("auth/logout/")
     suspend fun logout(@Body cuerpo: LogoutRequest): Response<Unit>
+
+    // --- Comunidad ----------------------------------------------------
+
+    /** 10 por página; para quien tiene sesión, también lo suyo en moderación. */
+    @GET("comunidad/publicaciones/")
+    suspend fun publicaciones(
+        @Query("q") texto: String?,
+        @Query("categoria") categoria: String?,
+        @Query("orden") orden: String?,
+        @Query("page") pagina: Int,
+    ): Paginado<Publicacion>
+
+    @GET("comunidad/opciones/")
+    suspend fun opcionesComunidad(): OpcionesComunidad
+
+    /** 201; 400 con un mensaje por campo. */
+    @POST("comunidad/publicaciones/")
+    suspend fun publicar(@Body publicacion: NuevaPublicacion): AporteEnviado
+
+    /** Alterna el voto. 404 si no está publicada. */
+    @POST("comunidad/publicaciones/{id}/voto/")
+    suspend fun votar(@Path("id") id: Int): VotoComunidad
+
+    /** 201; 400 `{texto}` o `{relacion}`; 404 si no está publicada. */
+    @POST("comunidad/publicaciones/{id}/respuestas/")
+    suspend fun responder(@Path("id") id: Int, @Body respuesta: NuevaRespuesta): AporteEnviado
+
+    @POST("comunidad/publicaciones/{id}/denuncia/")
+    suspend fun denunciar(@Path("id") id: Int): DenunciaComunidad
 
     // --- Perfil -------------------------------------------------------
 

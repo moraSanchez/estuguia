@@ -1,5 +1,6 @@
 package ar.com.estuguia.ui.formato
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -143,3 +144,37 @@ fun fechaHoraDosDigitos(iso: String?): String = fechaHoraLocal(iso)?.let {
 /** `date:"j/n"`: `5/3`. */
 fun diaMesCorto(iso: String?): String =
     fechaLocal(iso)?.let { "${it.dayOfMonth}/${it.monthValue}" }.orEmpty()
+
+/**
+ * `timesince` de Django en castellano, con dos unidades contiguas como
+ * máximo: «3 días, 2 horas», «1 semana», «0 minutos».
+ */
+fun tiempoDesde(iso: String?, ahora: Instant = Instant.now()): String {
+    if (iso.isNullOrBlank()) return ""
+    val desde = try {
+        OffsetDateTime.parse(iso).toInstant()
+    } catch (_: DateTimeParseException) {
+        return ""
+    }
+    var segundos = (ahora.epochSecond - desde.epochSecond).coerceAtLeast(0)
+    val unidades = listOf(
+        Triple(60L * 60 * 24 * 365, "año", "años"),
+        Triple(60L * 60 * 24 * 30, "mes", "meses"),
+        Triple(60L * 60 * 24 * 7, "semana", "semanas"),
+        Triple(60L * 60 * 24, "día", "días"),
+        Triple(60L * 60, "hora", "horas"),
+        Triple(60L, "minuto", "minutos"),
+    )
+    val cantidades = unidades.map { (largo, _, _) ->
+        (segundos / largo).also { segundos -= it * largo }
+    }
+    val primera = cantidades.indexOfFirst { it > 0 }
+    if (primera < 0) return "0 minutos"
+    fun texto(indice: Int): String {
+        val (_, singular, plural) = unidades[indice]
+        val n = cantidades[indice]
+        return "$n ${if (n == 1L) singular else plural}"
+    }
+    val segunda = primera + 1
+    return if (segunda < unidades.size && cantidades[segunda] > 0) "${texto(primera)}, ${texto(segunda)}" else texto(primera)
+}

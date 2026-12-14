@@ -105,4 +105,17 @@ class FormatoTest {
         assertEquals("01/12/2026", fechaDosDigitos("2026-12-01"))
         assertEquals("", fechaDosDigitos(null))
     }
+
+    @Test
+    fun tiempoDesdeComoDjango() {
+        val ahora = java.time.Instant.parse("2026-12-10T12:00:00Z")
+        assertEquals("0 minutos", tiempoDesde("2026-12-10T11:59:30Z", ahora))
+        assertEquals("5 minutos", tiempoDesde("2026-12-10T11:55:00Z", ahora))
+        assertEquals("1 hora, 30 minutos", tiempoDesde("2026-12-10T10:30:00Z", ahora))
+        assertEquals("3 días, 2 horas", tiempoDesde("2026-12-07T10:00:00Z", ahora))
+        // Solo unidades contiguas: 1 semana y 0 días, aunque haya horas.
+        assertEquals("1 semana", tiempoDesde("2026-12-03T09:00:00Z", ahora))
+        assertEquals("1 mes, 1 semana", tiempoDesde("2026-11-03T12:00:00Z", ahora))
+        assertEquals("", tiempoDesde(null, ahora))
+    }
 }

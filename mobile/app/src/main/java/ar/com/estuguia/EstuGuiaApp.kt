@@ -6,6 +6,7 @@ import ar.com.estuguia.data.local.Archivos
 import ar.com.estuguia.data.local.SesionStore
 import ar.com.estuguia.data.local.TestStore
 import ar.com.estuguia.data.repository.AuthRepository
+import ar.com.estuguia.data.repository.ComunidadRepository
 import ar.com.estuguia.data.repository.CatalogoRepository
 import ar.com.estuguia.data.repository.CuentaRepository
 import ar.com.estuguia.data.repository.FichasRepository
@@ -35,4 +36,5 @@ class Contenedor(app: Application) {
     val cuentaRepository = CuentaRepository(api, perfilRepository)
     val testRepository = TestRepository(api, sesionStore, TestStore(app))
     val archivos = Archivos(app)
+    val comunidadRepository = ComunidadRepository(api)
 }

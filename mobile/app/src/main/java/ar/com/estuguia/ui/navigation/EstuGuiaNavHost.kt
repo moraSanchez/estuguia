@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -36,9 +34,8 @@ import ar.com.estuguia.data.repository.Acceso
 import ar.com.estuguia.ui.componentes.AvisoMensaje
 import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.Mensajero
-import ar.com.estuguia.ui.componentes.PantallaPestana
-import ar.com.estuguia.ui.componentes.SeccionEnPreparacion
 import ar.com.estuguia.ui.screens.buscar.BuscarScreen
+import ar.com.estuguia.ui.screens.comunidad.ComunidadScreen
 import ar.com.estuguia.ui.screens.consultas.ConsultasScreen
 import ar.com.estuguia.ui.screens.consultas.HiloScreen
 import ar.com.estuguia.ui.screens.favoritos.FavoritosScreen
@@ -274,16 +271,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 composable<RutaFichaInstituto> { FichaInstitutoScreen() }
                 composable<RutaTest> { TestScreen() }
                 composable<RutaResultadoTest> { ResultadoTestScreen() }
-                // Comunidad llega en el Bloque 7; mientras tanto, una tarjeta simple.
-                composable<RutaComunidad> {
-                    PantallaPestana {
-                        SeccionEnPreparacion(
-                            icono = Icons.Outlined.Forum,
-                            titulo = "Comunidad",
-                            texto = "Estamos preparando la comunidad para la app.",
-                        )
-                    }
-                }
+                composable<RutaComunidad> { ComunidadScreen() }
                 composable<RutaFavoritos> { FavoritosScreen() }
                 composable<RutaConsultas> { ConsultasScreen() }
                 composable<RutaConsulta> { HiloScreen() }
