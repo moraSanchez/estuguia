@@ -8,10 +8,13 @@ import ar.com.estuguia.data.model.ConsultaDetalle
 import ar.com.estuguia.data.model.ConsultaLista
 import ar.com.estuguia.data.model.Cuestionario
 import ar.com.estuguia.data.model.DenunciaComunidad
+import ar.com.estuguia.data.model.Detalle
 import ar.com.estuguia.data.model.EliminarCuentaRequest
+import ar.com.estuguia.data.model.EmailRequest
 import ar.com.estuguia.data.model.Favorito
 import ar.com.estuguia.data.model.FavoritoEstado
 import ar.com.estuguia.data.model.FichaInvitada
+import ar.com.estuguia.data.model.GoogleRequest
 import ar.com.estuguia.data.model.Inicio
 import ar.com.estuguia.data.model.InstitutoFicha
 import ar.com.estuguia.data.model.LoginRequest
@@ -25,7 +28,9 @@ import ar.com.estuguia.data.model.OpcionesPerfil
 import ar.com.estuguia.data.model.Paginado
 import ar.com.estuguia.data.model.PerfilResumen
 import ar.com.estuguia.data.model.Publicacion
+import ar.com.estuguia.data.model.Reenvio
 import ar.com.estuguia.data.model.Regeneracion
+import ar.com.estuguia.data.model.RegistroPendiente
 import ar.com.estuguia.data.model.RegistroRequest
 import ar.com.estuguia.data.model.RespuestasTest
 import ar.com.estuguia.data.model.ResultadoHistorial
@@ -68,12 +73,28 @@ interface EstuGuiaApi {
     suspend fun login(@Body cuerpo: LoginRequest): Tokens
 
     /**
-     * Crea la cuenta (RF01) y responde 201 con los tokens. La cuenta queda
-     * activa enseguida. Si los datos no son válidos responde 400 con un
-     * mensaje por campo (ver [parsearErroresDeCampo]).
+     * Crea la cuenta (RF01). Como la web, queda pendiente hasta abrir el
+     * enlace del correo: 201 sin tokens. 400 con un mensaje por campo (ver
+     * [parsearErroresDeCampo]); `code: cuenta_pendiente` si ya empezó.
      */
     @POST("auth/registro/")
-    suspend fun registro(@Body cuerpo: RegistroRequest): Tokens
+    suspend fun registro(@Body cuerpo: RegistroRequest): RegistroPendiente
+
+    /** Mismo mensaje exista o no la cuenta; `limitado` si fue hace muy poco. */
+    @POST("auth/activacion/reenviar/")
+    suspend fun reenviarActivacion(@Body cuerpo: EmailRequest): Reenvio
+
+    /** Siempre 200 (no revela qué correos están registrados). */
+    @POST("auth/contrasena/recuperar/")
+    suspend fun recuperarContrasena(@Body cuerpo: EmailRequest): Detalle
+
+    /**
+     * 200 (ya tenía cuenta) o 201 (cuenta nueva) con los tokens. 400 `faltan_declaraciones` si la cuenta es
+     * nueva y faltan las declaraciones; 403 cuenta inactiva; 409 correo
+     * vinculado a otra cuenta de Google.
+     */
+    @POST("auth/google/")
+    suspend fun google(@Body cuerpo: GoogleRequest): Response<Tokens>
 
     /** Responde 205 sin cuerpo; invalida el refresh token. */
     @POST("auth/logout/")

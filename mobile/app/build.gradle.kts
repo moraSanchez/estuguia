@@ -25,6 +25,18 @@ val apiBaseUrl: String = (
     ).trim()
     .let { if (it.endsWith("/")) it else "$it/" } // Retrofit exige la barra final
 
+// Client ID *web* de Google OAuth (el mismo `GOOGLE_OAUTH_CLIENT_ID` del
+// backend), para «Continuar con Google» con Credential Manager. Como en la
+// web, si no está definido el botón no aparece:
+//   -Pestuguia.googleClientId=...  o  `local.properties`: estuguia.googleClientId=...
+// En Google Cloud también hace falta un cliente de tipo Android con el
+// paquete `ar.com.estuguia` y la huella SHA-1 de la clave que firma la app.
+val googleClientId: String = (
+    providers.gradleProperty("estuguia.googleClientId").orNull
+        ?: propiedadesLocales.getProperty("estuguia.googleClientId")
+        ?: ""
+    ).trim()
+
 android {
     namespace = "ar.com.estuguia"
     compileSdk {
@@ -41,6 +53,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
     }
 
     buildTypes {
@@ -83,6 +96,10 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
     implementation(libs.kotlinx.serialization.json)
+
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)

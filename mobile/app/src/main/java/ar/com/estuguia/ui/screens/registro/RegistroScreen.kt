@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,9 +47,15 @@ import ar.com.estuguia.ui.componentes.BotonPrincipal
 import ar.com.estuguia.ui.componentes.CajaAviso
 import ar.com.estuguia.ui.componentes.CampoTexto
 import ar.com.estuguia.ui.componentes.Casilla
+import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.PantallaAcceso
 import ar.com.estuguia.ui.componentes.PestanaAcceso
+import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.componentes.Tono
+import ar.com.estuguia.ui.screens.acceso.AvisoActivacion
+import ar.com.estuguia.ui.screens.acceso.CajaCuentaPendiente
+import ar.com.estuguia.ui.screens.acceso.SeccionGoogle
+import ar.com.estuguia.ui.screens.acceso.TextoConEnlace
 import ar.com.estuguia.ui.theme.EstuColores
 import ar.com.estuguia.ui.theme.EstuGuiaTheme
 
@@ -55,16 +63,34 @@ import ar.com.estuguia.ui.theme.EstuGuiaTheme
 fun RegistroScreen(
     onIrALogin: () -> Unit,
     onExplorarSinCuenta: () -> Unit,
+    /** Cuenta creada o reenvío pedido: «Revisá tu correo» con ese correo. */
+    onRevisarCorreo: (AvisoActivacion) -> Unit,
+    onUnPasoMas: () -> Unit,
     viewModel: RegistroViewModel = viewModel(factory = RegistroViewModel.Factory),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val mensajero = LocalMensajero.current
+    LaunchedEffect(viewModel) {
+        viewModel.eventos.collect { evento ->
+            when (evento) {
+                is EventoRegistro.CuentaCreada -> onRevisarCorreo(evento.aviso)
+                is EventoRegistro.Reenviado -> {
+                    val tipo = if (evento.reenvio.limitado) TipoMensaje.Aviso else TipoMensaje.Exito
+                    mensajero.mostrar(evento.reenvio.detail, tipo)
+                    onRevisarCorreo(AvisoActivacion(evento.email, esperaSegundos = evento.reenvio.esperaSegundos))
+                }
+            }
+        }
+    }
     RegistroContenido(
         estado = estado,
         onTexto = viewModel::cambiarTexto,
         onCasilla = viewModel::cambiarCasilla,
         onCrearCuenta = viewModel::crearCuenta,
+        onReenviar = viewModel::reenviarActivacion,
         onIrALogin = onIrALogin,
         onExplorarSinCuenta = onExplorarSinCuenta,
+        google = { habilitado -> SeccionGoogle(enRegistro = true, habilitado = habilitado, onUnPasoMas = onUnPasoMas) },
     )
 }
 
@@ -75,8 +101,10 @@ private fun RegistroContenido(
     onTexto: (CampoRegistro, String) -> Unit,
     onCasilla: (CampoRegistro, Boolean) -> Unit,
     onCrearCuenta: () -> Unit,
+    onReenviar: () -> Unit,
     onIrALogin: () -> Unit,
     onExplorarSinCuenta: () -> Unit,
+    google: @Composable (habilitado: Boolean) -> Unit = {},
 ) {
     val foco = LocalFocusManager.current
     var verPassword by rememberSaveable { mutableStateOf(false) }
@@ -89,13 +117,23 @@ private fun RegistroContenido(
 
     PantallaAcceso(
         titulo = "Creá tu cuenta",
-        subtitulo = "Hacé el test vocacional, guardá tus carreras favoritas y pedí información a los institutos.",
+        subtitulo = "Hacé el test vocacional y participá en la comunidad.",
         pestana = PestanaAcceso.Registrarse,
         onIniciarSesion = onIrALogin,
         onRegistrarse = {},
         onExplorarSinCuenta = onExplorarSinCuenta,
         habilitado = habilitado,
     ) {
+        if (estado.emailPendiente != null) {
+            CajaCuentaPendiente(
+                email = estado.emailPendiente,
+                enRegistro = true,
+                reenviando = estado.reenviando,
+                onReenviar = onReenviar,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+        }
         if (estado.errorGeneral != null) {
             CajaAviso(
                 estado.errorGeneral,
@@ -209,6 +247,25 @@ private fun RegistroContenido(
             cargando = estado.cargando,
             modifier = Modifier.fillMaxWidth(),
         )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Te vamos a mandar un correo para confirmar tu dirección antes de activar la cuenta.",
+            style = MaterialTheme.typography.labelSmall,
+            color = EstuColores.Slate500,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        google(habilitado)
+
+        Spacer(Modifier.height(24.dp))
+        TextoConEnlace(
+            texto = "¿Ya tenés cuenta?",
+            enlace = "Iniciá sesión",
+            onEnlace = onIrALogin,
+            habilitado = habilitado,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -217,7 +274,7 @@ private fun RegistroContenido(
  * web. Se abre en el navegador; si no hay ninguno instalado, no pasa nada.
  */
 @Composable
-private fun textoTerminos(): AnnotatedString {
+internal fun textoTerminos(): AnnotatedString {
     val uriHandler = LocalUriHandler.current
     return remember(uriHandler) {
         val url = UrlsWeb.terminos()
@@ -257,6 +314,7 @@ private fun RegistroPreview() {
             onTexto = { _, _ -> },
             onCasilla = { _, _ -> },
             onCrearCuenta = {},
+            onReenviar = {},
             onIrALogin = {},
             onExplorarSinCuenta = {},
         )

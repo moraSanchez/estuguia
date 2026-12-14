@@ -22,6 +22,7 @@ URL = {
         "logout",
         "contrasena_recuperar",
         "contrasena_restablecer",
+        "activacion_reenviar",
     ]
 }
 
@@ -37,16 +38,35 @@ REGISTRO_VALIDO = {
 # ---------------------------------------------------------------------
 # Registro
 # ---------------------------------------------------------------------
-def test_registro_crea_usuario_y_devuelve_tokens(api):
+def test_registro_deja_la_cuenta_pendiente_y_manda_el_correo(api):
     respuesta = api.post(URL["registro"], REGISTRO_VALIDO, format="json")
 
     assert respuesta.status_code == 201
-    assert {"access", "refresh", "usuario"} <= respuesta.data.keys()
+    # Como la web: sin tokens hasta activar la cuenta desde el correo.
+    assert respuesta.data == {
+        "pendiente": True,
+        "email": "nueva@example.com",
+        "espera_segundos": 60,
+        "validez_horas": 24,
+    }
     usuario = Usuario.objects.get(email="nueva@example.com")
     assert usuario.declara_mayor_18
     assert usuario.acepto_terminos
-    assert respuesta.data["usuario"]["email"] == "nueva@example.com"
-    assert "password" not in respuesta.data["usuario"]
+    assert usuario.verificacion_pendiente and not usuario.is_active
+    assert len(mail.outbox) == 1
+    assert "/cuenta/activar/" in mail.outbox[0].body
+
+
+def test_registro_con_correo_pendiente(api):
+    api.post(URL["registro"], REGISTRO_VALIDO, format="json")
+    respuesta = api.post(URL["registro"], REGISTRO_VALIDO, format="json")
+
+    assert respuesta.status_code == 400
+    assert respuesta.data["code"] == "cuenta_pendiente"
+    assert respuesta.data["email"] == [
+        "Ya empezaste el registro con este correo. Revisá tu bandeja de "
+        "entrada o pedí un nuevo enlace de activación."
+    ]
 
 
 @pytest.mark.parametrize("campo", ["declara_mayor_18", "acepta_terminos"])
@@ -66,7 +86,10 @@ def test_registro_rechaza_correo_repetido_sin_importar_mayusculas(
     respuesta = api.post(URL["registro"], datos, format="json")
 
     assert respuesta.status_code == 400
-    assert "email" in respuesta.data
+    assert respuesta.data["email"] == [
+        "Este email ya está registrado. Iniciá sesión."
+    ]
+    assert "code" not in respuesta.data
 
 
 def test_registro_valida_contrasena(api):
@@ -95,6 +118,35 @@ def test_login_con_contrasena_incorrecta(api, estudiante):
     respuesta = api.post(
         URL["login"],
         {"email": estudiante.email, "password": "otra"},
+        format="json",
+    )
+    assert respuesta.status_code == 401
+    assert respuesta.data == {
+        "detail": "El email o la contraseña no son válidos. Por favor, "
+        "revisá los datos.",
+        "code": "credenciales_invalidas",
+    }
+
+
+def test_login_de_cuenta_pendiente(api):
+    api.post(URL["registro"], REGISTRO_VALIDO, format="json")
+    datos = {"email": "NUEVA@example.com",
+             "password": REGISTRO_VALIDO["password"]}
+    respuesta = api.post(URL["login"], datos, format="json")
+
+    assert respuesta.status_code == 403
+    assert respuesta.data["code"] == "cuenta_pendiente"
+    assert respuesta.data["email"] == "nueva@example.com"
+    assert respuesta.data["detail"].startswith(
+        "Todavía no activaste tu cuenta.")
+
+
+def test_login_de_cuenta_pendiente_con_otra_contrasena(api):
+    # No revela que la cuenta existe a quien no sabe la contraseña.
+    api.post(URL["registro"], REGISTRO_VALIDO, format="json")
+    respuesta = api.post(
+        URL["login"],
+        {"email": "nueva@example.com", "password": "otra"},
         format="json",
     )
     assert respuesta.status_code == 401
@@ -293,7 +345,7 @@ def test_recuperar_y_restablecer_contrasena(api, estudiante):
 def test_recuperar_no_revela_si_el_correo_existe(api):
     respuesta = _pedir_enlace(api, "nadie@example.com")
     assert len(mail.outbox) == 0
-    assert "Si el correo está registrado" in respuesta.data["detail"]
+    assert "Si el email está registrado" in respuesta.data["detail"]
 
 
 def test_recuperar_no_envia_a_cuentas_solo_google(api):
@@ -312,3 +364,52 @@ def test_restablecer_con_token_invalido(api, estudiante):
     )
     assert respuesta.status_code == 400
     assert "token" in respuesta.data
+
+
+# ---------------------------------------------------------------------
+# Reenvío de la activación
+# ---------------------------------------------------------------------
+def test_reenviar_activacion(api, settings):
+    settings.ACTIVACION_REENVIO_SEGUNDOS = 0
+    api.post(URL["registro"], REGISTRO_VALIDO, format="json")
+    mail.outbox.clear()
+    from django.core.cache import cache
+    cache.clear()  # la espera del registro
+
+    respuesta = api.post(URL["activacion_reenviar"],
+                         {"email": "nueva@example.com"}, format="json")
+
+    assert respuesta.status_code == 200
+    assert respuesta.data["limitado"] is False
+    assert respuesta.data["detail"] == (
+        "Si hay una cuenta pendiente con ese correo, te mandamos un "
+        "enlace nuevo."
+    )
+    assert len(mail.outbox) == 1
+
+
+def test_reenviar_activacion_muy_seguido(api):
+    api.post(URL["registro"], REGISTRO_VALIDO, format="json")
+    respuesta = api.post(URL["activacion_reenviar"],
+                         {"email": "nueva@example.com"}, format="json")
+
+    assert respuesta.data["limitado"] is True
+    assert respuesta.data["detail"].startswith(
+        "Ya te mandamos un enlace hace muy poco.")
+    assert respuesta.data["espera_segundos"] == 60
+    assert len(mail.outbox) == 1
+
+
+def test_reenviar_no_revela_si_el_correo_existe(api):
+    respuesta = api.post(URL["activacion_reenviar"],
+                         {"email": "nadie@example.com"}, format="json")
+    assert respuesta.status_code == 200
+    assert respuesta.data["detail"].startswith("Si hay una cuenta")
+    assert not mail.outbox
+
+
+def test_reenviar_con_correo_invalido(api):
+    respuesta = api.post(URL["activacion_reenviar"], {"email": "nada"},
+                         format="json")
+    assert respuesta.status_code == 400
+    assert respuesta.data["email"] == ["Ingresá un correo electrónico válido."]

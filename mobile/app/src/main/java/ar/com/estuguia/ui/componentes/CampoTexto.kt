@@ -1,6 +1,8 @@
 package ar.com.estuguia.ui.componentes
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,6 +13,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -59,13 +62,22 @@ fun CampoTexto(
     transformacion: VisualTransformation = VisualTransformation.None,
     opcionesTeclado: KeyboardOptions = KeyboardOptions.Default,
     accionesTeclado: KeyboardActions = KeyboardActions.Default,
+    /** A la derecha de la etiqueta (ej.: «¿Olvidaste tu contraseña?»). */
+    accionEtiqueta: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier) {
-        Text(
-            etiqueta.uppercase(),
-            style = EstiloEtiquetaCampo,
-            color = EstuColores.Slate500,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                etiqueta.uppercase(),
+                style = EstiloEtiquetaCampo,
+                color = EstuColores.Slate500,
+            )
+            accionEtiqueta?.invoke()
+        }
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(
             value = valor,

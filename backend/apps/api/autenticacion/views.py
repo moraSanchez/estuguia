@@ -6,6 +6,7 @@ manda en ``Authorization: Bearer <access>``.
 """
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -14,13 +15,21 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from django.conf import settings
+
 from apps.cuentas import google, servicios
 
 from .serializers import (
+    CODIGO_PENDIENTE,
+    LOGIN_INVALIDO,
+    LOGIN_PENDIENTE,
     GoogleSerializer,
     LoginSerializer,
     LogoutSerializer,
     RecuperarContrasenaSerializer,
+    ReenviarActivacionSerializer,
+    ReenvioSerializer,
+    RegistroPendienteSerializer,
     RegistroSerializer,
     RestablecerContrasenaSerializer,
     TokensSerializer,
@@ -48,26 +57,106 @@ def _error(error, codigo_http=status.HTTP_400_BAD_REQUEST):
 @extend_schema(
     tags=ETIQUETA,
     summary="Registrarse con correo y contraseña",
+    description=(
+        "Como la web, la cuenta queda pendiente: se manda un enlace de "
+        "activación por correo (se abre en el navegador) y después se "
+        "inicia sesión. Si el correo ya tiene un registro pendiente, 400 "
+        "con `code: cuenta_pendiente`."
+    ),
     request=RegistroSerializer,
-    responses={201: TokensSerializer},
+    responses={201: RegistroPendienteSerializer},
 )
 class RegistroView(_AutenticacionView):
     def post(self, request):
         serializer = RegistroSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        if not serializer.is_valid():
+            errores = dict(serializer.errors)
+            codigos = [e.code for e in serializer.errors.get("email", [])]
+            if CODIGO_PENDIENTE in codigos:
+                errores["code"] = CODIGO_PENDIENTE
+            return Response(errores, status=status.HTTP_400_BAD_REQUEST)
         usuario = serializer.save()
-        return Response(tokens_para(usuario), status=status.HTTP_201_CREATED)
+        return Response(
+            RegistroPendienteSerializer({
+                "pendiente": True,
+                "email": usuario.email,
+                "espera_segundos": settings.ACTIVACION_REENVIO_SEGUNDOS,
+                "validez_horas": settings.ACTIVACION_VALIDEZ_HORAS,
+            }).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+@extend_schema(
+    tags=ETIQUETA,
+    summary="Reenviar el correo de activación",
+    description=(
+        "Mismo mensaje exista o no la cuenta (no revela correos). Con "
+        "espera mínima entre pedidos y tope por hora."
+    ),
+    request=ReenviarActivacionSerializer,
+    responses={200: ReenvioSerializer},
+)
+class ReenviarActivacionView(_AutenticacionView):
+    def post(self, request):
+        serializer = ReenviarActivacionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        _, limitado = servicios.reenviar_activacion(
+            serializer.validated_data["email"]
+        )
+        detalle = (
+            "Ya te mandamos un enlace hace muy poco. Esperá un minuto y "
+            "revisá también la carpeta de spam."
+            if limitado else
+            "Si hay una cuenta pendiente con ese correo, te mandamos un "
+            "enlace nuevo."
+        )
+        return Response(ReenvioSerializer({
+            "limitado": limitado,
+            "detail": detalle,
+            "espera_segundos": settings.ACTIVACION_REENVIO_SEGUNDOS,
+        }).data)
 
 
 @extend_schema(
     tags=ETIQUETA,
     summary="Iniciar sesión con correo y contraseña",
-    responses={200: TokensSerializer},
+    description=(
+        "401 `{detail, code: \"credenciales_invalidas\"}` con el mensaje "
+        "de la web. Si la cuenta espera la activación por correo (y la "
+        "contraseña es correcta), 403 `{detail, code: "
+        "\"cuenta_pendiente\", email}`."
+    ),
+    responses={
+        200: TokensSerializer,
+        401: OpenApiResponse(description="Correo o contraseña inválidos."),
+        403: OpenApiResponse(description="Cuenta sin activar."),
+    },
 )
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "autenticacion"
+
+    def post(self, request, *args, **kwargs):
+        try:
+            return super().post(request, *args, **kwargs)
+        except AuthenticationFailed:
+            email = str(request.data.get("email", "")).strip()
+            password = str(request.data.get("password", ""))
+            if servicios.cuenta_pendiente(email, password):
+                return Response(
+                    {
+                        "detail": LOGIN_PENDIENTE,
+                        "code": CODIGO_PENDIENTE,
+                        "email": email.lower(),
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            return Response(
+                {"detail": LOGIN_INVALIDO, "code": "credenciales_invalidas"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
 
 
 @extend_schema(
@@ -164,7 +253,7 @@ class RecuperarContrasenaView(_AutenticacionView):
         )
         return Response(
             {
-                "detail": "Si el correo está registrado, te enviamos un "
+                "detail": "Si el email está registrado, te enviamos un "
                 "enlace para restablecer la contraseña."
             }
         )

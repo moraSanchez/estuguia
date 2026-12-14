@@ -4,6 +4,35 @@ info:
   version: 1.0.0
   description: API REST de ESTUGUIA consumida por la app Android.
 paths:
+  /api/v1/auth/activacion/reenviar/:
+    post:
+      operationId: auth_activacion_reenviar_create
+      description: Mismo mensaje exista o no la cuenta (no revela correos). Con espera
+        mínima entre pedidos y tope por hora.
+      summary: Reenviar el correo de activación
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReenviarActivacion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReenviarActivacion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReenviarActivacion'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reenvio'
+          description: ''
   /api/v1/auth/contrasena/recuperar/:
     post:
       operationId: auth_contrasena_recuperar_create
@@ -99,9 +128,9 @@ paths:
   /api/v1/auth/login/:
     post:
       operationId: auth_login_create
-      description: |-
-        Takes a set of user credentials and returns an access and refresh JSON web
-        token pair to prove the authentication of those credentials.
+      description: '401 `{detail, code: "credenciales_invalidas"}` con el mensaje
+        de la web. Si la cuenta espera la activación por correo (y la contraseña es
+        correcta), 403 `{detail, code: "cuenta_pendiente", email}`.'
       summary: Iniciar sesión con correo y contraseña
       tags:
       - Autenticación
@@ -124,6 +153,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tokens'
           description: ''
+        '401':
+          description: Correo o contraseña inválidos.
+        '403':
+          description: Cuenta sin activar.
   /api/v1/auth/logout/:
     post:
       operationId: auth_logout_create
@@ -153,7 +186,9 @@ paths:
   /api/v1/auth/registro/:
     post:
       operationId: auth_registro_create
-      description: 'Base: endpoints públicos con límite de intentos (RNF03).'
+      description: 'Como la web, la cuenta queda pendiente: se manda un enlace de
+        activación por correo (se abre en el navegador) y después se inicia sesión.
+        Si el correo ya tiene un registro pendiente, 400 con `code: cuenta_pendiente`.'
       summary: Registrarse con correo y contraseña
       tags:
       - Autenticación
@@ -176,7 +211,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Tokens'
+                $ref: '#/components/schemas/RegistroPendiente'
           description: ''
   /api/v1/auth/token/refrescar/:
     post:
@@ -3213,6 +3248,29 @@ components:
           format: email
       required:
       - email
+    ReenviarActivacion:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    Reenvio:
+      type: object
+      description: Respuesta del reenvío (mismos textos que la web).
+      properties:
+        limitado:
+          type: boolean
+          description: '`true` si se pidió hace muy poco (no se mandó).'
+        detail:
+          type: string
+        espera_segundos:
+          type: integer
+      required:
+      - detail
+      - espera_segundos
+      - limitado
     Referencia:
       type: object
       properties:
@@ -3264,6 +3322,26 @@ components:
       - email
       - nombre
       - password
+    RegistroPendiente:
+      type: object
+      description: 'Respuesta del registro: la cuenta espera la activación por correo.'
+      properties:
+        pendiente:
+          type: boolean
+        email:
+          type: string
+          format: email
+        espera_segundos:
+          type: integer
+          description: Espera mínima antes de pedir otro correo.
+        validez_horas:
+          type: integer
+          description: Horas que vale el enlace de activación.
+      required:
+      - email
+      - espera_segundos
+      - pendiente
+      - validez_horas
     RespuestaComunidad:
       type: object
       properties:

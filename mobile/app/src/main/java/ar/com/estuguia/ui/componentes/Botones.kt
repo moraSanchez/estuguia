@@ -103,9 +103,11 @@ fun BotonSecundario(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icono: ImageVector? = null,
+    habilitado: Boolean = true,
 ) {
     OutlinedButton(
         onClick = onClick,
+        enabled = habilitado,
         shape = CircleShape,
         border = BorderStroke(1.dp, EstuColores.Slate200),
         colors = ButtonDefaults.outlinedButtonColors(

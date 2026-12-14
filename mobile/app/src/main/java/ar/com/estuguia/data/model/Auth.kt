@@ -63,3 +63,36 @@ data class TokenRefreshResponse(
 data class LogoutRequest(
     val refresh: String,
 )
+
+/** Respuesta de `POST auth/registro/` (schema `RegistroPendiente`). */
+@Serializable
+data class RegistroPendiente(
+    val pendiente: Boolean = true,
+    val email: String,
+    @SerialName("espera_segundos") val esperaSegundos: Int = 60,
+    @SerialName("validez_horas") val validezHoras: Int = 24,
+)
+
+/** Cuerpo de `POST auth/activacion/reenviar/` y de `auth/contrasena/recuperar/`. */
+@Serializable
+data class EmailRequest(val email: String)
+
+/** Respuesta de `POST auth/activacion/reenviar/` (schema `Reenvio`). */
+@Serializable
+data class Reenvio(
+    val limitado: Boolean,
+    val detail: String,
+    @SerialName("espera_segundos") val esperaSegundos: Int = 60,
+)
+
+/** Respuesta con un solo mensaje (`{detail}`). */
+@Serializable
+data class Detalle(val detail: String)
+
+/** Cuerpo de `POST auth/google/` (schema `Google`). */
+@Serializable
+data class GoogleRequest(
+    @SerialName("id_token") val idToken: String,
+    @SerialName("declara_mayor_18") val declaraMayor18: Boolean = false,
+    @SerialName("acepta_terminos") val aceptaTerminos: Boolean = false,
+)

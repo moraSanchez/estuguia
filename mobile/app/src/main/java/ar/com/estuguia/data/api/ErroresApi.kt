@@ -66,3 +66,13 @@ fun parsearCodigoDeError(cuerpo: String?): String? {
     val raiz = runCatching { jsonErrores.parseToJsonElement(cuerpo) }.getOrNull() as? JsonObject
     return (raiz?.get("code") as? JsonPrimitive)?.contentOrNull
 }
+
+/** El `detail` de un error `{detail, code}` del backend, o null. */
+fun parsearDetalleDeError(cuerpo: String?): String? = parsearTextoDeError(cuerpo, "detail")
+
+/** El texto de una clave de un error del backend (ej.: `email`), o null. */
+fun parsearTextoDeError(cuerpo: String?, clave: String): String? {
+    if (cuerpo.isNullOrBlank()) return null
+    val raiz = runCatching { jsonErrores.parseToJsonElement(cuerpo) }.getOrNull() as? JsonObject
+    return raiz?.get(clave)?.let(::textoDeError)
+}

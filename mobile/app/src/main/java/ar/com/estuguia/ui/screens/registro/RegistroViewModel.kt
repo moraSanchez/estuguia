@@ -6,16 +6,28 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ar.com.estuguia.EstuGuiaApp
-import ar.com.estuguia.data.api.erroresDeCampo
 import ar.com.estuguia.data.api.mensajeParaUsuario
+import ar.com.estuguia.data.api.parsearErroresDeCampo
+import ar.com.estuguia.data.model.Reenvio
 import ar.com.estuguia.data.repository.AuthRepository
+import ar.com.estuguia.ui.screens.acceso.AvisoActivacion
+import ar.com.estuguia.ui.screens.acceso.esRegistroPendiente
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+
+sealed interface EventoRegistro {
+    data class CuentaCreada(val aviso: AvisoActivacion) : EventoRegistro
+
+    data class Reenviado(val email: String, val reenvio: Reenvio) : EventoRegistro
+}
 
 data class RegistroUiState(
     val datos: DatosRegistro = DatosRegistro(),
@@ -23,6 +35,9 @@ data class RegistroUiState(
     val errores: Map<CampoRegistro, String> = emptyMap(),
     /** Error que no corresponde a un campo (red, servidor, límite). */
     val errorGeneral: String? = null,
+    /** Correo con un registro que espera la activación (caja ámbar). */
+    val emailPendiente: String? = null,
+    val reenviando: Boolean = false,
 ) {
     val puedeEnviar: Boolean
         get() = !cargando &&
@@ -37,6 +52,10 @@ class RegistroViewModel(private val authRepository: AuthRepository) : ViewModel(
     private val _estado = MutableStateFlow(RegistroUiState())
     val estado: StateFlow<RegistroUiState> = _estado.asStateFlow()
 
+    /** Cuenta creada o reenvío pedido: la pantalla va a «Revisá tu correo». */
+    private val _eventos = Channel<EventoRegistro>(Channel.BUFFERED)
+    val eventos: Flow<EventoRegistro> = _eventos.receiveAsFlow()
+
     fun cambiarTexto(campo: CampoRegistro, valor: String) = _estado.update {
         val datos = when (campo) {
             CampoRegistro.Nombre -> it.datos.copy(nombre = valor)
@@ -45,7 +64,8 @@ class RegistroViewModel(private val authRepository: AuthRepository) : ViewModel(
             CampoRegistro.Password -> it.datos.copy(password = valor)
             CampoRegistro.Mayor18, CampoRegistro.Terminos -> it.datos
         }
-        it.copy(datos = datos, errores = it.errores - campo, errorGeneral = null)
+        val pendiente = it.emailPendiente.takeUnless { campo == CampoRegistro.Email }
+        it.copy(datos = datos, errores = it.errores - campo, errorGeneral = null, emailPendiente = pendiente)
     }
 
     fun cambiarCasilla(campo: CampoRegistro, valor: Boolean) = _estado.update {
@@ -57,7 +77,10 @@ class RegistroViewModel(private val authRepository: AuthRepository) : ViewModel(
         it.copy(datos = datos, errores = it.errores - campo, errorGeneral = null)
     }
 
-    /** Si sale bien, la sesión se guarda y la navegación cambia sola. */
+    /**
+     * Como la web, la cuenta queda pendiente hasta abrir el enlace del
+     * correo: si sale bien, la pantalla pasa a «Revisá tu correo».
+     */
     fun crearCuenta() {
         val actual = _estado.value
         if (!actual.puedeEnviar) return
@@ -66,41 +89,80 @@ class RegistroViewModel(private val authRepository: AuthRepository) : ViewModel(
             _estado.update { it.copy(errores = errores, errorGeneral = null) }
             return
         }
-        _estado.update { it.copy(cargando = true, errores = emptyMap(), errorGeneral = null) }
+        _estado.update { it.copy(cargando = true, errores = emptyMap(), errorGeneral = null, emailPendiente = null) }
         viewModelScope.launch {
             val datos = actual.datos
             try {
-                authRepository.registrar(
+                val pendiente = authRepository.registrar(
                     nombre = datos.nombreCompleto,
                     email = datos.email,
                     password = datos.password,
                     declaraMayor18 = datos.declaraMayor18,
                     aceptaTerminos = datos.aceptaTerminos,
                 )
-                _estado.update { it.copy(cargando = false) }
+                _estado.value = RegistroUiState()
+                _eventos.send(
+                    EventoRegistro.CuentaCreada(
+                        AvisoActivacion(pendiente.email, pendiente.esperaSegundos, pendiente.validezHoras),
+                    ),
+                )
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                val (campos, general) = error.erroresRegistro()
+                val leido = error.erroresRegistro()
                 _estado.update {
-                    it.copy(cargando = false, errores = campos, errorGeneral = general)
+                    it.copy(
+                        cargando = false,
+                        errores = leido.campos,
+                        errorGeneral = leido.general,
+                        emailPendiente = datos.email.trim().lowercase().takeIf { leido.pendiente },
+                    )
                 }
             }
         }
     }
 
+    /** «Reenviar el correo de activación» de la caja ámbar. */
+    fun reenviarActivacion() {
+        val email = _estado.value.emailPendiente ?: return
+        if (_estado.value.reenviando) return
+        _estado.update { it.copy(reenviando = true) }
+        viewModelScope.launch {
+            try {
+                val reenvio = authRepository.reenviarActivacion(email)
+                _estado.update { it.copy(reenviando = false) }
+                _eventos.send(EventoRegistro.Reenviado(email, reenvio))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _estado.update { it.copy(reenviando = false, errorGeneral = error.mensajeParaUsuario()) }
+            }
+        }
+    }
+
+    private class ErroresLeidos(
+        val campos: Map<CampoRegistro, String>,
+        val general: String?,
+        val pendiente: Boolean = false,
+    )
+
     /** Reparte los errores del backend entre los campos y un aviso general. */
-    private fun Exception.erroresRegistro(): Pair<Map<CampoRegistro, String>, String?> {
+    private fun Exception.erroresRegistro(): ErroresLeidos {
         val http = this as? HttpException
-        if (http == null || http.code() != 400) return emptyMap<CampoRegistro, String>() to mensajeParaUsuario()
-        val crudos = http.erroresDeCampo()
+        if (http == null || http.code() != 400) return ErroresLeidos(emptyMap(), mensajeParaUsuario())
+        val cuerpo = try {
+            http.response()?.errorBody()?.string()
+        } catch (_: Exception) {
+            null
+        }
+        val crudos = parsearErroresDeCampo(cuerpo)
         val campos = crudos.mapNotNull { (clave, mensaje) ->
             CampoRegistro.desdeClave(clave)?.let { it to mensaje }
         }.toMap()
         val otros = crudos.filterKeys { CampoRegistro.desdeClave(it) == null }.values
         val general = otros.joinToString(" ").ifBlank { null }
             ?: if (campos.isEmpty()) "Revisá los datos ingresados." else null
-        return campos to general
+        return ErroresLeidos(campos, general, pendiente = esRegistroPendiente(cuerpo))
     }
 
     companion object {

@@ -29,11 +29,19 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import ar.com.estuguia.Contenedor
 import ar.com.estuguia.data.repository.Acceso
 import ar.com.estuguia.ui.componentes.AvisoMensaje
 import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.Mensajero
+import ar.com.estuguia.ui.screens.acceso.AvisoActivacion
+import ar.com.estuguia.ui.screens.acceso.ESPERA_REENVIO_SEGUNDOS
+import ar.com.estuguia.ui.screens.acceso.MENSAJE_CUENTA_GOOGLE_CREADA
+import ar.com.estuguia.ui.screens.acceso.RecuperarContrasenaScreen
+import ar.com.estuguia.ui.screens.acceso.RevisarCorreoScreen
+import ar.com.estuguia.ui.screens.acceso.UnPasoMasScreen
+import ar.com.estuguia.ui.screens.acceso.VALIDEZ_ENLACE_HORAS
 import ar.com.estuguia.ui.screens.buscar.BuscarScreen
 import ar.com.estuguia.ui.screens.comunidad.ComunidadScreen
 import ar.com.estuguia.ui.screens.consultas.ConsultasScreen
@@ -57,6 +65,22 @@ object RutaLogin
 
 @Serializable
 object RutaRegistro
+
+/** `registrarse/revisa-tu-correo/`: después de registrarse o pedir otro enlace. */
+@Serializable
+data class RutaRevisarCorreo(
+    val email: String,
+    val esperaSegundos: Int = ESPERA_REENVIO_SEGUNDOS,
+    val validezHoras: Int = VALIDEZ_ENLACE_HORAS,
+)
+
+/** `cuenta/recuperar/`. */
+@Serializable
+object RutaRecuperarContrasena
+
+/** `registrarse/google/`: cuenta nueva con Google, faltan las declaraciones. */
+@Serializable
+object RutaUnPasoMas
 
 @Serializable
 object RutaInicio
@@ -201,6 +225,18 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
             }
         }
     }
+    // Login y registro se reemplazan por «Revisá tu correo» (como el
+    // redirect de la web); «Iniciá sesión» desde ahí vuelve a reemplazarla.
+    val revisarCorreo: (AvisoActivacion) -> Unit = remember(navController) {
+        { aviso -> navController.irAAcceso(RutaRevisarCorreo(aviso.email, aviso.esperaSegundos, aviso.validezHoras)) }
+    }
+    val unPasoMas: () -> Unit = remember(navController) {
+        { navController.navigate(RutaUnPasoMas) { launchSingleTop = true } }
+    }
+    // «← Volver a iniciar sesión» y «Cancelar»: al login que quedó debajo.
+    val volverAlLogin: () -> Unit = remember(navController) {
+        { if (!navController.popBackStack()) navController.irAAcceso(RutaLogin) }
+    }
     val salir: () -> Unit = remember(navController, scope, authRepository, perfilRepository, mensajero) {
         {
             scope.launch {
@@ -260,10 +296,34 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             ) {
                 composable<RutaLogin> {
-                    LoginScreen(onIrARegistro = navegacion::registrarse, onExplorarSinCuenta = explorarSinCuenta)
+                    LoginScreen(
+                        onIrARegistro = navegacion::registrarse,
+                        onExplorarSinCuenta = explorarSinCuenta,
+                        onRecuperarContrasena = { navController.navigate(RutaRecuperarContrasena) { launchSingleTop = true } },
+                        onRevisarCorreo = revisarCorreo,
+                        onUnPasoMas = unPasoMas,
+                    )
                 }
                 composable<RutaRegistro> {
-                    RegistroScreen(onIrALogin = navegacion::ingresar, onExplorarSinCuenta = explorarSinCuenta)
+                    RegistroScreen(
+                        onIrALogin = navegacion::ingresar,
+                        onExplorarSinCuenta = explorarSinCuenta,
+                        onRevisarCorreo = revisarCorreo,
+                        onUnPasoMas = unPasoMas,
+                    )
+                }
+                composable<RutaRevisarCorreo> { entrada ->
+                    val ruta = entrada.toRoute<RutaRevisarCorreo>()
+                    RevisarCorreoScreen(
+                        aviso = AvisoActivacion(ruta.email, ruta.esperaSegundos, ruta.validezHoras),
+                        onIniciarSesion = navegacion::ingresar,
+                    )
+                }
+                composable<RutaRecuperarContrasena> {
+                    RecuperarContrasenaScreen(onVolver = volverAlLogin)
+                }
+                composable<RutaUnPasoMas> {
+                    UnPasoMasScreen(onCancelar = volverAlLogin)
                 }
                 composable<RutaInicio> { InicioScreen() }
                 composable<RutaBuscar> { BuscarScreen() }
@@ -287,6 +347,15 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
     LaunchedEffect(acceso) {
         val actual = navController.currentDestination ?: return@LaunchedEffect
         if (acceso == Acceso.Logueada && actual.esAcceso()) {
+            if (authRepository.consumirCuentaRecienCreada()) {
+                // Cuenta nueva con Google: como la web, al perfil.
+                navController.navigate(RutaPerfil) {
+                    popUpTo(navController.graph.id) { inclusive = true }
+                    launchSingleTop = true
+                }
+                mensajero.mostrar(MENSAJE_CUENTA_GOOGLE_CREADA)
+                return@LaunchedEffect
+            }
             // Como `?next=` de la web: vuelve a la página desde la que se
             // pidió ingresar (por ejemplo, la ficha); si no hay, al inicio.
             if (!navController.volverDesdeAcceso()) navController.irAlInicio()
@@ -302,7 +371,8 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
 private fun NavDestination.esRuta(ruta: KClass<*>): Boolean = hasRoute(ruta)
 
 private fun NavDestination.esAcceso(): Boolean =
-    esRuta(RutaLogin::class) || esRuta(RutaRegistro::class)
+    esRuta(RutaLogin::class) || esRuta(RutaRegistro::class) || esRuta(RutaRevisarCorreo::class) ||
+        esRuta(RutaRecuperarContrasena::class) || esRuta(RutaUnPasoMas::class)
 
 /** Pestaña marcada, como `PESTANAS` de `web/context_processors.py`. */
 private fun NavDestination.pestana(): Pestana? = when {

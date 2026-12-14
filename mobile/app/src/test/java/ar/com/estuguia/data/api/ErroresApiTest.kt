@@ -45,4 +45,15 @@ class ErroresApiTest {
         assertEquals(null, parsearCodigoDeError("<html></html>"))
         assertEquals(null, parsearCodigoDeError(null))
     }
+
+    @Test
+    fun detalleYTextoDeUnaClave() {
+        val cuerpo = """{"detail": "Todavía no activaste tu cuenta.", "code": "cuenta_pendiente", "email": "ana@ejemplo.com"}"""
+        assertEquals("Todavía no activaste tu cuenta.", parsearDetalleDeError(cuerpo))
+        assertEquals("ana@ejemplo.com", parsearTextoDeError(cuerpo, "email"))
+        assertEquals("Uno. Dos.", parsearTextoDeError("""{"email": ["Uno.", "Dos."]}""", "email"))
+        assertEquals(null, parsearDetalleDeError("""{"email": ["x"]}"""))
+        assertEquals(null, parsearDetalleDeError("no es json"))
+        assertEquals(null, parsearDetalleDeError(null))
+    }
 }

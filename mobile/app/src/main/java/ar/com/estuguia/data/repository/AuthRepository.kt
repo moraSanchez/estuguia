@@ -1,16 +1,24 @@
 package ar.com.estuguia.data.repository
 
 import ar.com.estuguia.data.api.EstuGuiaApi
+import ar.com.estuguia.data.api.parsearCodigoDeError
+import ar.com.estuguia.data.api.parsearDetalleDeError
 import ar.com.estuguia.data.local.Sesion
 import ar.com.estuguia.data.local.SesionStore
+import ar.com.estuguia.data.model.Detalle
+import ar.com.estuguia.data.model.EmailRequest
+import ar.com.estuguia.data.model.GoogleRequest
 import ar.com.estuguia.data.model.LoginRequest
 import ar.com.estuguia.data.model.LogoutRequest
+import ar.com.estuguia.data.model.Reenvio
+import ar.com.estuguia.data.model.RegistroPendiente
 import ar.com.estuguia.data.model.RegistroRequest
 import ar.com.estuguia.data.model.Tokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import java.io.IOException
 
 /** Cómo está usando la app la persona. Decide la navegación. */
 enum class Acceso {
@@ -22,6 +30,20 @@ enum class Acceso {
 
     /** Tiene sesión iniciada. */
     Logueada,
+}
+
+/** Cuenta de Google nueva que espera las declaraciones («Un paso más»). */
+data class GooglePendiente(val idToken: String, val email: String)
+
+/** Resultado de `POST auth/google/`. */
+sealed interface IngresoConGoogle {
+    /** Sesión iniciada; la navegación cambia sola. */
+    data object Listo : IngresoConGoogle
+
+    /** Cuenta nueva: hay que pedir las declaraciones ([AuthRepository.googlePendiente]). */
+    data object FaltanDeclaraciones : IngresoConGoogle
+
+    data class Error(val mensaje: String) : IngresoConGoogle
 }
 
 class AuthRepository(
@@ -39,14 +61,79 @@ class AuthRepository(
         }
     }.distinctUntilChanged()
 
-    /** Inicia sesión y guarda los tokens. Lanza excepción si falla. */
-    suspend fun login(email: String, password: String) {
-        guardarSesion(api.login(LoginRequest(email.trim(), password)))
+    /**
+     * Inicia sesión y guarda los tokens: en el teléfono con [recordar]
+     * («Mantener sesión iniciada»), o solo en memoria. Lanza excepción si
+     * falla (403 `cuenta_pendiente` si todavía no activó el correo).
+     */
+    suspend fun login(email: String, password: String, recordar: Boolean = true) {
+        guardarSesion(api.login(LoginRequest(email.trim(), password)), recordar)
     }
 
+    /** La cuenta de Google que espera «Un paso más», si hay. */
+    @Volatile
+    var googlePendiente: GooglePendiente? = null
+        private set
+
+    @Volatile
+    private var cuentaRecienCreada = false
+
     /**
-     * Crea la cuenta y deja la sesión iniciada. Lanza `HttpException` 400
-     * con los errores por campo si el backend rechaza los datos.
+     * `true` una sola vez después de crear la cuenta con Google: como la web,
+     * se muestra «¡Cuenta creada! Completá tu perfil.» y se va al perfil.
+     */
+    fun consumirCuentaRecienCreada(): Boolean = cuentaRecienCreada.also { cuentaRecienCreada = false }
+
+    /**
+     * Ingresa (o crea la cuenta) con el ID token de Google; la sesión queda
+     * guardada en el teléfono. Si la cuenta es nueva y faltan las
+     * declaraciones, la deja en [googlePendiente]. Lanza `IOException` si
+     * no hay conexión.
+     */
+    suspend fun ingresarConGoogle(
+        idToken: String,
+        email: String,
+        declaraMayor18: Boolean = false,
+        aceptaTerminos: Boolean = false,
+    ): IngresoConGoogle {
+        val respuesta = api.google(GoogleRequest(idToken, declaraMayor18, aceptaTerminos))
+        val tokens = respuesta.body()
+        if (respuesta.isSuccessful && tokens != null) {
+            googlePendiente = null
+            cuentaRecienCreada = respuesta.code() == 201
+            guardarSesion(tokens, recordar = true)
+            return IngresoConGoogle.Listo
+        }
+        val cuerpo = try {
+            respuesta.errorBody()?.string()
+        } catch (error: IOException) {
+            null
+        }
+        if (respuesta.code() == 400 && parsearCodigoDeError(cuerpo) == "faltan_declaraciones") {
+            googlePendiente = GooglePendiente(idToken, email)
+            return IngresoConGoogle.FaltanDeclaraciones
+        }
+        val mensaje = when (respuesta.code()) {
+            429 -> "Demasiados intentos. Esperá un minuto y volvé a probar."
+            in 500..599 -> "El servidor tuvo un problema. Probá de nuevo más tarde."
+            else -> parsearDetalleDeError(cuerpo) ?: "No se pudo ingresar con Google. Probá de nuevo."
+        }
+        return IngresoConGoogle.Error(mensaje)
+    }
+
+    /** Volvió atrás desde «Un paso más» sin crear la cuenta. */
+    fun olvidarGooglePendiente() {
+        googlePendiente = null
+    }
+
+    suspend fun reenviarActivacion(email: String): Reenvio = api.reenviarActivacion(EmailRequest(email.trim()))
+
+    suspend fun recuperarContrasena(email: String): Detalle = api.recuperarContrasena(EmailRequest(email.trim()))
+
+    /**
+     * Crea la cuenta, que queda pendiente hasta abrir el enlace del correo
+     * (no inicia sesión). Lanza `HttpException` 400 con los errores por
+     * campo si el backend rechaza los datos.
      */
     suspend fun registrar(
         nombre: String,
@@ -54,8 +141,8 @@ class AuthRepository(
         password: String,
         declaraMayor18: Boolean,
         aceptaTerminos: Boolean,
-    ) {
-        val tokens = api.registro(
+    ): RegistroPendiente =
+        api.registro(
             RegistroRequest(
                 email = email.trim(),
                 nombre = nombre.trim(),
@@ -64,8 +151,6 @@ class AuthRepository(
                 aceptaTerminos = aceptaTerminos,
             ),
         )
-        guardarSesion(tokens)
-    }
 
     /** Recuerda que eligió explorar sin cuenta. */
     suspend fun entrarComoInvitada() {
@@ -98,7 +183,7 @@ class AuthRepository(
         sesionStore.borrar(quedarComoInvitada = true)
     }
 
-    private suspend fun guardarSesion(tokens: Tokens) {
+    private suspend fun guardarSesion(tokens: Tokens, recordar: Boolean) {
         sesionStore.guardar(
             Sesion(
                 access = tokens.access,
@@ -106,6 +191,7 @@ class AuthRepository(
                 nombre = tokens.usuario.nombre,
                 email = tokens.usuario.email,
             ),
+            recordar = recordar,
         )
     }
 }

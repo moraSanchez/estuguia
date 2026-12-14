@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -29,14 +31,20 @@ private val Context.dataStoreSesion: DataStore<Preferences>
  *
  * También recuerda si la persona eligió explorar sin cuenta (modo
  * invitado), para no volver a mostrarle el login cada vez que abre la app.
+ *
+ * Sin «Mantener sesión iniciada» la sesión queda solo en memoria: dura
+ * hasta que se cierra la app, como la cookie de sesión de la web.
  */
 class SesionStore(context: Context) {
 
     private val dataStore = context.applicationContext.dataStoreSesion
 
-    val sesion: Flow<Sesion?> = dataStore.data
-        .map { it.aSesion() }
-        .distinctUntilChanged()
+    /** La sesión que no se guarda en el teléfono. */
+    private val enMemoria = MutableStateFlow<Sesion?>(null)
+
+    val sesion: Flow<Sesion?> = combine(dataStore.data.map { it.aSesion() }, enMemoria) { guardada, memoria ->
+        memoria ?: guardada
+    }.distinctUntilChanged()
 
     /** `true` si eligió explorar sin cuenta y todavía no inició sesión. */
     val modoInvitado: Flow<Boolean> = dataStore.data
@@ -45,18 +53,35 @@ class SesionStore(context: Context) {
 
     suspend fun sesionActual(): Sesion? = sesion.first()
 
-    /** Guarda la sesión y deja el modo invitado. */
-    suspend fun guardar(sesion: Sesion) {
+    /**
+     * Guarda la sesión y deja el modo invitado. Con [recordar] en `false`
+     * la sesión queda solo en memoria (y se borra la guardada, si había).
+     */
+    suspend fun guardar(sesion: Sesion, recordar: Boolean = true) {
+        if (!recordar) enMemoria.value = sesion
         dataStore.edit {
-            it[ACCESS] = sesion.access
-            it[REFRESH] = sesion.refresh
-            it[NOMBRE] = sesion.nombre
-            it[EMAIL] = sesion.email
+            if (recordar) {
+                it[ACCESS] = sesion.access
+                it[REFRESH] = sesion.refresh
+                it[NOMBRE] = sesion.nombre
+                it[EMAIL] = sesion.email
+            } else {
+                it.remove(ACCESS)
+                it.remove(REFRESH)
+                it.remove(NOMBRE)
+                it.remove(EMAIL)
+            }
             it.remove(MODO_INVITADO)
         }
+        if (recordar) enMemoria.value = null
     }
 
     suspend fun actualizarTokens(access: String, refresh: String) {
+        val memoria = enMemoria.value
+        if (memoria != null) {
+            enMemoria.value = memoria.copy(access = access, refresh = refresh)
+            return
+        }
         dataStore.edit {
             it[ACCESS] = access
             it[REFRESH] = refresh
@@ -73,6 +98,7 @@ class SesionStore(context: Context) {
      * de "Salir"; se hace en un solo cambio para no pasar por el login.
      */
     suspend fun borrar(quedarComoInvitada: Boolean = false) {
+        enMemoria.value = null
         dataStore.edit {
             it.clear()
             if (quedarComoInvitada) it[MODO_INVITADO] = true
