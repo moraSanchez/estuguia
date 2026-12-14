@@ -65,12 +65,21 @@ fun agruparPorInstituto(carreras: List<CarreraLista>): List<GrupoInstituto> =
 fun cantidadPaginas(total: Int, porPagina: Int = CatalogoRepository.POR_PAGINA): Int =
     maxOf(1, (total + porPagina - 1) / porPagina)
 
+/** La búsqueda que trae la ruta (las preferencias del test son casillas). */
+fun busquedaInicial(ruta: RutaBuscar): Busqueda {
+    val seleccion = buildMap {
+        ruta.turno?.takeIf { it.isNotBlank() }?.let { put(Busqueda.TURNO, setOf(it)) }
+        ruta.modalidad?.takeIf { it.isNotBlank() }?.let { put(Busqueda.MODALIDAD, setOf(it)) }
+    }
+    return Busqueda(texto = ruta.texto.orEmpty(), seleccion = seleccion, area = ruta.area)
+}
+
 class BuscarViewModel(
     private val catalogo: CatalogoRepository,
     ruta: RutaBuscar,
 ) : ViewModel() {
 
-    private val inicial = Busqueda(texto = ruta.texto.orEmpty(), area = ruta.area)
+    private val inicial = busquedaInicial(ruta)
 
     private val _estado = MutableStateFlow(
         BuscarUiState(busqueda = inicial, borrador = inicial, texto = inicial.texto),

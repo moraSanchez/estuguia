@@ -59,3 +59,10 @@ private fun textoDeError(valor: JsonElement): String? = when (valor) {
         .ifBlank { null }
     else -> null
 }
+
+/** El `code` de un error `{detail, code}` del backend, o null. */
+fun parsearCodigoDeError(cuerpo: String?): String? {
+    if (cuerpo.isNullOrBlank()) return null
+    val raiz = runCatching { jsonErrores.parseToJsonElement(cuerpo) }.getOrNull() as? JsonObject
+    return (raiz?.get("code") as? JsonPrimitive)?.contentOrNull
+}

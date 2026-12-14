@@ -91,6 +91,11 @@ fun fechaLocal(iso: String?): LocalDate? {
 fun fechaCorta(iso: String?): String =
     fechaLocal(iso)?.let { "${it.dayOfMonth}/${it.monthValue}/${it.year}" }.orEmpty()
 
+/** `date:"d/m/Y"`: `2027-03-05` → `05/03/2027`. */
+fun fechaDosDigitos(iso: String?): String = fechaLocal(iso)?.let {
+    "${it.dayOfMonth.toString().padStart(2, '0')}/${it.monthValue.toString().padStart(2, '0')}/${it.year}"
+}.orEmpty()
+
 /** `date:"j \d\e F"`: `3 de marzo`. */
 fun diaYMes(fecha: LocalDate): String = "${fecha.dayOfMonth} de ${MESES[fecha.monthValue - 1]}"
 

@@ -24,11 +24,18 @@ import ar.com.estuguia.data.model.Tendencias
 import ar.com.estuguia.data.model.TokenRefreshRequest
 import ar.com.estuguia.data.model.TokenRefreshResponse
 import ar.com.estuguia.data.model.Tokens
+import ar.com.estuguia.data.model.Cuestionario
+import ar.com.estuguia.data.model.FichaInvitada
+import ar.com.estuguia.data.model.Regeneracion
+import ar.com.estuguia.data.model.RespuestasTest
+import ar.com.estuguia.data.model.ResultadoHistorial
+import ar.com.estuguia.data.model.ResultadoTest
 import retrofit2.Call
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -153,6 +160,43 @@ interface EstuGuiaApi {
 
     @POST("cuenta/consultas/{id}/cerrar/")
     suspend fun cerrarConsulta(@Path("id") id: Int): ConsultaCerrada
+
+    // --- Test vocacional ----------------------------------------------
+    // Sin sesión, `X-Dispositivo` (UUID anónimo del teléfono) cuenta el
+    // cupo diario de IA; con sesión va `null` y Retrofit no lo manda.
+
+    @GET("test/cuestionario/")
+    suspend fun cuestionario(@Header(ENCABEZADO_DISPOSITIVO) dispositivo: String?): Cuestionario
+
+    /**
+     * Calcula el puntaje (reglas fijas) y la devolución. 201; 400
+     * `{detail, code}` si cambió la versión o faltan respuestas. Puede
+     * tardar mientras responde la IA (ver el tiempo de espera en [ClienteApi]).
+     */
+    @POST("test/resultado/")
+    suspend fun responderTest(
+        @Header(ENCABEZADO_DISPOSITIVO) dispositivo: String?,
+        @Body cuerpo: RespuestasTest,
+    ): ResultadoTest
+
+    @POST("test/resultado/regenerar/")
+    suspend fun regenerarInvitada(
+        @Header(ENCABEZADO_DISPOSITIVO) dispositivo: String?,
+        @Body cuerpo: FichaInvitada,
+    ): Regeneracion
+
+    @GET("test/resultados/")
+    suspend fun historialTest(): List<ResultadoHistorial>
+
+    @GET("test/resultados/{id}/")
+    suspend fun resultadoTest(@Path("id") id: Int): ResultadoTest
+
+    @POST("test/resultados/{id}/regenerar/")
+    suspend fun regenerarResultado(@Path("id") id: Int): Regeneracion
+
+    /** 204; 404 si no es propio. */
+    @DELETE("test/resultados/{id}/")
+    suspend fun borrarResultado(@Path("id") id: Int): Response<Unit>
 }
 
 /**
@@ -164,3 +208,5 @@ interface AuthRefreshApi {
     @POST("auth/token/refrescar/")
     fun refrescar(@Body cuerpo: TokenRefreshRequest): Call<TokenRefreshResponse>
 }
+
+const val ENCABEZADO_DISPOSITIVO = "X-Dispositivo"

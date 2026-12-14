@@ -48,6 +48,7 @@ import ar.com.estuguia.ui.screens.inicio.InicioScreen
 import ar.com.estuguia.ui.screens.login.LoginScreen
 import ar.com.estuguia.ui.screens.perfil.PerfilScreen
 import ar.com.estuguia.ui.screens.registro.RegistroScreen
+import ar.com.estuguia.ui.screens.test.ResultadoTestScreen
 import ar.com.estuguia.ui.screens.test.TestScreen
 import kotlin.reflect.KClass
 import kotlinx.coroutines.launch
@@ -63,9 +64,14 @@ object RutaRegistro
 @Serializable
 object RutaInicio
 
-/** `buscar/?q=…&area=…`. */
+/** `buscar/?q=…&area=…&turno=…&modalidad=…`. */
 @Serializable
-data class RutaBuscar(val texto: String? = null, val area: Int? = null)
+data class RutaBuscar(
+    val texto: String? = null,
+    val area: Int? = null,
+    val turno: String? = null,
+    val modalidad: String? = null,
+)
 
 @Serializable
 data class RutaFichaCarrera(val id: Int)
@@ -75,6 +81,10 @@ data class RutaFichaInstituto(val id: Int)
 
 @Serializable
 object RutaTest
+
+/** `test-vocacional/resultados/<id>/`, o el último sin cuenta si `id` es null. */
+@Serializable
+data class RutaResultadoTest(val id: Int? = null)
 
 @Serializable
 object RutaComunidad
@@ -137,17 +147,27 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
             override val contactoEmail: String get() = contactoActual.value
 
             override fun inicio() = navController.irAPestana(Pestana.Inicio)
-            override fun buscar(texto: String?, area: Int?) {
-                if (texto == null && area == null) {
+            override fun buscar(texto: String?, area: Int?, turno: String?, modalidad: String?) {
+                if (texto == null && area == null && turno == null && modalidad == null) {
                     navController.irAPestana(Pestana.Buscar)
                 } else {
                     // Una búsqueda nueva reemplaza lo que había sobre el inicio.
-                    navController.navigate(RutaBuscar(texto, area)) { popUpTo<RutaInicio>() }
+                    navController.navigate(RutaBuscar(texto, area, turno, modalidad)) { popUpTo<RutaInicio>() }
                 }
             }
             override fun fichaCarrera(id: Int) = navController.navigate(RutaFichaCarrera(id))
             override fun fichaInstituto(id: Int) = navController.navigate(RutaFichaInstituto(id))
             override fun test() = navController.irAPestana(Pestana.Test)
+            override fun resultadoTest(id: Int?) = navController.navigate(RutaResultadoTest(id)) {
+                // Como el Post/Redirect/Get de la web: "atrás" vuelve al test, no a la carga.
+                popUpTo<RutaTest>()
+                launchSingleTop = true
+            }
+            override fun repetirTest() {
+                if (!navController.popBackStack<RutaTest>(inclusive = false)) {
+                    navController.navigate(RutaTest) { launchSingleTop = true }
+                }
+            }
             override fun comunidad() = navController.irAPestana(Pestana.Comunidad)
             override fun perfil() = navController.irASeccion(RutaPerfil)
             override fun favoritos() = navController.irASeccion(RutaFavoritos)
@@ -250,13 +270,8 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 composable<RutaBuscar> { BuscarScreen() }
                 composable<RutaFichaCarrera> { FichaCarreraScreen() }
                 composable<RutaFichaInstituto> { FichaInstitutoScreen() }
-                composable<RutaTest> {
-                    TestScreen(
-                        invitada = accesoActual.value != Acceso.Logueada,
-                        onIniciarSesion = navegacion::ingresar,
-                        onCrearCuenta = navegacion::registrarse,
-                    )
-                }
+                composable<RutaTest> { TestScreen() }
+                composable<RutaResultadoTest> { ResultadoTestScreen() }
                 // Comunidad llega en el Bloque 7; mientras tanto, una tarjeta simple.
                 composable<RutaComunidad> {
                     PantallaPestana {
@@ -304,7 +319,7 @@ private fun NavDestination.pestana(): Pestana? = when {
     esRuta(RutaInicio::class) -> Pestana.Inicio
     esRuta(RutaBuscar::class) || esRuta(RutaFichaCarrera::class) ||
         esRuta(RutaFichaInstituto::class) -> Pestana.Buscar
-    esRuta(RutaTest::class) -> Pestana.Test
+    esRuta(RutaTest::class) || esRuta(RutaResultadoTest::class) -> Pestana.Test
     esRuta(RutaComunidad::class) -> Pestana.Comunidad
     else -> null
 }

@@ -34,4 +34,15 @@ class ErroresApiTest {
         assertTrue(parsearErroresDeCampo("<html>Bad Request</html>").isEmpty())
         assertTrue(parsearErroresDeCampo("""["no es un objeto"]""").isEmpty())
     }
+
+    @Test
+    fun codigoDelError() {
+        assertEquals(
+            "faltan_respuestas",
+            parsearCodigoDeError("""{"detail": "Faltan respuestas: completá todo el test.", "code": "faltan_respuestas"}"""),
+        )
+        assertEquals(null, parsearCodigoDeError("""{"detail": "Sin código."}"""))
+        assertEquals(null, parsearCodigoDeError("<html></html>"))
+        assertEquals(null, parsearCodigoDeError(null))
+    }
 }

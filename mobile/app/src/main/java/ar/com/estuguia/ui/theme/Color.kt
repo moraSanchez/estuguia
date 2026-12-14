@@ -69,6 +69,7 @@ object EstuColores {
     val Rose400 = Color(0xFFFB7185)
     val Amber100 = Color(0xFFFEF3C7)
     val Amber600 = Color(0xFFD97706)
+    val Amber500 = Color(0xFFF59E0B)
 
     // Neutros gray de Tailwind: las fichas web (`ficha_carrera.html`,
     // `ficha_instituto.html`) usan gray y blue (= brand) en vez de slate.

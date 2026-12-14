@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Backup en Android 11 o anterior. Los tokens JWT no se respaldan. -->
+<!-- Backup en Android 11 o anterior. Los tokens JWT y el test (identificador del dispositivo y último resultado) no se respaldan. -->
 <full-backup-content>
     <exclude domain="file" path="datastore/sesion.preferences_pb" />
+    <exclude domain="file" path="datastore/test.preferences_pb" />
 </full-backup-content>

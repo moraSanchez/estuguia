@@ -92,4 +92,11 @@ class FormatoTest {
         assertEquals("5/3", diaMesCorto("2027-03-06T01:05:00Z"))
         assertEquals("1/12", diaMesCorto("2026-12-01"))
     }
+
+    @Test
+    fun fechaConDosDigitos() {
+        assertEquals("05/03/2027", fechaDosDigitos("2027-03-06T01:05:00Z"))
+        assertEquals("01/12/2026", fechaDosDigitos("2026-12-01"))
+        assertEquals("", fechaDosDigitos(null))
+    }
 }

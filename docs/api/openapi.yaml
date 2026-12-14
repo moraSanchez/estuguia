@@ -1088,8 +1088,222 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/test/cuestionario/:
+    get:
+      operationId: test_cuestionario_retrieve
+      description: Preguntas en bloques de 4, escala de 1 a 5, opciones de cursada
+        y cupo de devoluciones con IA de hoy.
+      summary: Cuestionario del test
+      parameters:
+      - in: header
+        name: X-Dispositivo
+        schema:
+          type: string
+        description: 'Identificador anónimo del dispositivo (UUID). Obligatorio sin
+          sesión: cuenta el cupo diario de IA.'
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cuestionario'
+          description: ''
+  /api/v1/test/resultado/:
+    post:
+      operationId: test_resultado_create
+      description: Calcula el puntaje con reglas fijas y arma la devolución (con IA
+        si queda cupo). Con sesión lo guarda en el historial; sin sesión devuelve
+        `ficha`. 400 `cuestionario_actualizado`, `faltan_respuestas` o `sin_dispositivo`.
+      summary: Responder el test y obtener el resultado
+      parameters:
+      - in: header
+        name: X-Dispositivo
+        schema:
+          type: string
+        description: 'Identificador anónimo del dispositivo (UUID). Obligatorio sin
+          sesión: cuenta el cupo diario de IA.'
+      tags:
+      - Test vocacional
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RespuestasTest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RespuestasTest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RespuestasTest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoTest'
+          description: ''
+        '400':
+          description: '`{detail, code}` con el mensaje para mostrar.'
+  /api/v1/test/resultado/regenerar/:
+    post:
+      operationId: test_resultado_regenerar_create
+      description: Recibe la `ficha` del resultado y devuelve una nueva si se regeneró.
+        400 `ficha_invalida` o `sin_dispositivo`.
+      summary: Regenerar con IA el último resultado sin sesión
+      parameters:
+      - in: header
+        name: X-Dispositivo
+        schema:
+          type: string
+        description: 'Identificador anónimo del dispositivo (UUID). Obligatorio sin
+          sesión: cuenta el cupo diario de IA.'
+      tags:
+      - Test vocacional
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FichaInvitada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FichaInvitada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FichaInvitada'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Regeneracion'
+          description: ''
+        '400':
+          description: '`{detail, code}` con el mensaje para mostrar.'
+  /api/v1/test/resultados/:
+    get:
+      operationId: test_resultados_list
+      description: Los 20 más recientes, para el perfil.
+      summary: Mis resultados del test
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResultadoHistorial'
+          description: ''
+  /api/v1/test/resultados/{id}/:
+    get:
+      operationId: test_resultados_retrieve
+      summary: Un resultado de mi historial
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoTest'
+          description: ''
+        '404':
+          description: No response body
+    delete:
+      operationId: test_resultados_destroy
+      description: Borra el resultado, con las respuestas y la devolución.
+      summary: Borrar un resultado
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '404':
+          description: No response body
+  /api/v1/test/resultados/{id}/regenerar/:
+    post:
+      operationId: test_resultados_regenerar_create
+      description: Mismas áreas y carreras; el puntaje no cambia.
+      summary: Regenerar con IA un resultado de mi historial
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Regeneracion'
+          description: ''
+        '404':
+          description: No response body
 components:
   schemas:
+    AreaAfin:
+      type: object
+      properties:
+        area_id:
+          type: integer
+        nombre:
+          type: string
+        codigo:
+          type: string
+        afinidad:
+          type: integer
+        por_que:
+          type: string
+      required:
+      - afinidad
+      - area_id
+      - codigo
+      - nombre
+      - por_que
     AreaConCantidad:
       type: object
       description: Área con la cantidad de carreras publicadas (filtros e inicio).
@@ -1132,6 +1346,9 @@ components:
       - codigo_riasec
       - id
       - nombre
+    BlankEnum:
+      enum:
+      - ''
     Burbuja:
       type: object
       properties:
@@ -1398,6 +1615,37 @@ components:
       - nombre
       - pendiente_de_actualizacion
       - ubicacion
+    CarreraRecomendada:
+      type: object
+      properties:
+        carrera:
+          $ref: '#/components/schemas/_Carrera'
+        motivo:
+          type: string
+        publicada:
+          type: boolean
+          description: 'false: «En revisión», sin ficha.'
+        area_id:
+          type: integer
+          nullable: true
+        area:
+          type: string
+        modalidades:
+          type: array
+          items:
+            type: string
+        turnos:
+          type: array
+          items:
+            type: string
+      required:
+      - area
+      - area_id
+      - carrera
+      - modalidades
+      - motivo
+      - publicada
+      - turnos
     ConsultaCerrada:
       type: object
       properties:
@@ -1508,6 +1756,69 @@ components:
       - id
       - sin_leer
       - ultima_actividad
+    Cuestionario:
+      type: object
+      properties:
+        version:
+          type: integer
+          nullable: true
+          description: 'Se devuelve igual al responder (null: cuestionario de referencia).'
+        total:
+          type: integer
+        bloques:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Pregunta'
+        escala:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionEscala'
+        turnos:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionTest'
+        modalidades:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionTest'
+        ia_restantes:
+          type: integer
+        limite_ia:
+          type: integer
+        whatsapp_orientacion:
+          type: string
+      required:
+      - bloques
+      - escala
+      - ia_restantes
+      - limite_ia
+      - modalidades
+      - total
+      - turnos
+      - version
+      - whatsapp_orientacion
+    Dimension:
+      type: object
+      properties:
+        letra:
+          type: string
+        nombre:
+          type: string
+        le_gusta:
+          type: string
+        puntaje:
+          type: integer
+        destacada:
+          type: boolean
+          description: Es una letra del código.
+      required:
+      - destacada
+      - le_gusta
+      - letra
+      - nombre
+      - puntaje
     EstadoEnum:
       enum:
       - pendiente
@@ -1549,6 +1860,14 @@ components:
           type: boolean
       required:
       - es_favorita
+    FichaInvitada:
+      type: object
+      properties:
+        ficha:
+          type: string
+          description: La `ficha` firmada que devolvió el resultado.
+      required:
+      - ficha
     Filtros:
       type: object
       description: Respuesta de ``GET catalogo/filtros/``.
@@ -1993,6 +2312,26 @@ components:
       required:
       - etiqueta
       - valor
+    OpcionEscala:
+      type: object
+      properties:
+        valor:
+          type: integer
+        etiqueta:
+          type: string
+      required:
+      - etiqueta
+      - valor
+    OpcionTest:
+      type: object
+      properties:
+        valor:
+          type: string
+        etiqueta:
+          type: string
+      required:
+      - etiqueta
+      - valor
     PaginatedCarreraListaList:
       type: object
       required:
@@ -2228,6 +2567,17 @@ components:
       - fecha_inicio
       - fuente
       - id
+    Pregunta:
+      type: object
+      properties:
+        indice:
+          type: integer
+          description: Posición en `respuestas`.
+        texto:
+          type: string
+      required:
+      - indice
+      - texto
     RecuperarContrasena:
       type: object
       properties:
@@ -2246,6 +2596,23 @@ components:
       required:
       - id
       - nombre
+    Regeneracion:
+      type: object
+      properties:
+        regenerado:
+          type: boolean
+        mensaje:
+          type: string
+        tipo:
+          type: string
+          description: '`exito` o `info`.'
+        test:
+          $ref: '#/components/schemas/ResultadoTest'
+      required:
+      - mensaje
+      - regenerado
+      - test
+      - tipo
     Registro:
       type: object
       properties:
@@ -2270,6 +2637,39 @@ components:
       - email
       - nombre
       - password
+    RespuestasTest:
+      type: object
+      properties:
+        version:
+          type: integer
+          nullable: true
+        respuestas:
+          type: array
+          items:
+            type: integer
+          description: Un valor de 1 a 5 por pregunta, en orden.
+        gusta:
+          type: string
+          default: ''
+        evitar:
+          type: string
+          default: ''
+        zona:
+          type: string
+          default: ''
+        turno:
+          default: ''
+          oneOf:
+          - $ref: '#/components/schemas/TurnoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        modalidad:
+          default: ''
+          oneOf:
+          - $ref: '#/components/schemas/ModalidadEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - respuestas
+      - version
     RestablecerContrasena:
       type: object
       properties:
@@ -2284,6 +2684,114 @@ components:
       - password
       - token
       - uid
+    Resultado:
+      type: object
+      properties:
+        codigo:
+          type: string
+        puntajes:
+          type: object
+          additionalProperties:
+            type: integer
+        dimensiones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dimension'
+        es_ia:
+          type: boolean
+        titulo:
+          type: string
+        resumen:
+          type: string
+        fortalezas:
+          type: array
+          items:
+            type: string
+        proximos_pasos:
+          type: array
+          items:
+            type: string
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AreaAfin'
+        carreras:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarreraRecomendada'
+        turno:
+          type: string
+          description: Preferencia para el buscador.
+        modalidad:
+          type: string
+          description: Preferencia para el buscador.
+      required:
+      - areas
+      - carreras
+      - codigo
+      - dimensiones
+      - es_ia
+      - fortalezas
+      - modalidad
+      - proximos_pasos
+      - puntajes
+      - resumen
+      - titulo
+      - turno
+    ResultadoHistorial:
+      type: object
+      properties:
+        id:
+          type: integer
+        fecha:
+          type: string
+          format: date-time
+        codigo:
+          type: string
+        areas_texto:
+          type: string
+        con_ia:
+          type: boolean
+      required:
+      - areas_texto
+      - codigo
+      - con_ia
+      - fecha
+      - id
+    ResultadoTest:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+          description: null si no hay sesión (no se guarda).
+        fecha:
+          type: string
+          format: date-time
+        guardado:
+          type: boolean
+        ficha:
+          type: string
+          nullable: true
+          description: 'Solo sin sesión: guardarla para regenerar el análisis.'
+        puede_regenerar:
+          type: boolean
+          description: El resultado no tiene análisis con IA.
+        ia_restantes:
+          type: integer
+        whatsapp_orientacion:
+          type: string
+        resultado:
+          $ref: '#/components/schemas/Resultado'
+      required:
+      - fecha
+      - ficha
+      - guardado
+      - ia_restantes
+      - id
+      - puede_regenerar
+      - resultado
+      - whatsapp_orientacion
     RolEnum:
       enum:
       - estudiante
@@ -2455,6 +2963,17 @@ components:
         * `indigo` - indigo
         * `amber` - amber
         * `rose` - rose
+    TurnoEnum:
+      enum:
+      - mañana
+      - tarde
+      - noche
+      type: string
+      description: |-
+        * `` - Sin preferencia
+        * `mañana` - Mañana
+        * `tarde` - Tarde
+        * `noche` - Noche
     Ubicacion:
       type: object
       properties:
@@ -2513,6 +3032,29 @@ components:
           type: string
           description: 'Ej.: «CABA», «Morón» o «CABA y GBA».'
       required:
+      - nombre
+    _Carrera:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        instituto:
+          $ref: '#/components/schemas/_Instituto'
+      required:
+      - id
+      - instituto
+      - nombre
+    _Instituto:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
       - nombre
   securitySchemes:
     cookieAuth:

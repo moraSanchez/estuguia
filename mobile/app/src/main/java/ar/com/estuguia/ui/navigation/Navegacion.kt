@@ -16,10 +16,17 @@ interface Navegacion {
     val contactoEmail: String
 
     fun inicio()
-    fun buscar(texto: String? = null, area: Int? = null)
+    /** `turno` y `modalidad`: las preferencias del test (`buscar/?area=…&turno=…`). */
+    fun buscar(texto: String? = null, area: Int? = null, turno: String? = null, modalidad: String? = null)
     fun fichaCarrera(id: Int)
     fun fichaInstituto(id: Int)
     fun test()
+
+    /** El resultado del test: guardado (`id`) o el último sin cuenta (`null`). */
+    fun resultadoTest(id: Int?)
+
+    /** "Repetir test": vuelve a la presentación del test (no al resultado). */
+    fun repetirTest()
     fun comunidad()
     fun perfil()
     fun favoritos()
