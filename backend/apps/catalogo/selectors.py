@@ -1,7 +1,7 @@
 """Lecturas de la app catalogo para el sitio web y el panel."""
 from django.db.models import Count, Q
 
-from .models import AreaEstudio, Carrera, Instituto
+from .models import AreaEstudio, Carrera, Instituto, Localidad
 
 PUBLICADA = Carrera.Estado.PUBLICADA
 BORRADOR = Carrera.Estado.BORRADOR
@@ -122,3 +122,13 @@ def carreras_para_revisar(
 def institutos_para_resenas():
     """Institutos que se pueden reseñar en la comunidad."""
     return Instituto.objects.only("id", "nombre").order_by("nombre")
+
+
+def localidades():
+    """Todas las zonas, en el orden del modelo (provincia, partido)."""
+    return Localidad.objects.all()
+
+
+def areas():
+    """Todas las áreas de estudio, por nombre."""
+    return AreaEstudio.objects.all()

@@ -4,17 +4,51 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Lo que la app usa de `GET perfil/` (schema `Perfil`) por ahora: los
- * datos de la barra superior, igual que `parciales/nav.html`. El resto
- * del perfil llega con su bloque.
+ * `GET perfil/` (schema `Perfil`): la barra superior (como
+ * `parciales/nav.html`) y el formulario de «Mi perfil».
  */
 @Serializable
 data class PerfilResumen(
     val id: Int,
     val email: String,
     val nombre: String,
+    @SerialName("nombre_visible") val nombreVisible: String = "",
+    val rol: String = "estudiante",
+    val localidad: Localidad? = null,
+    /** Vacío: «Prefiero no decirlo». */
+    @SerialName("rango_etario") val rangoEtario: String = "",
+    @SerialName("areas_interes") val areasInteres: List<AreaEstudio> = emptyList(),
+    @SerialName("tiene_google") val tieneGoogle: Boolean = false,
+    @SerialName("tiene_contrasena") val tieneContrasena: Boolean = true,
     @SerialName("nombre_para_mostrar") val nombreParaMostrar: String,
     val iniciales: String,
     @SerialName("tiene_avatar") val tieneAvatar: Boolean = false,
+    /** Cambia con cada foto (0 = sin foto). */
+    @SerialName("avatar_version") val avatarVersion: Int = 0,
     @SerialName("consultas_sin_leer") val consultasSinLeer: Int = 0,
+    @SerialName("es_equipo") val esEquipo: Boolean = false,
+    @SerialName("puede_eliminarse") val puedeEliminarse: Boolean = false,
+) {
+    val esLectorInstitucional: Boolean get() = rol == ROL_LECTOR_INSTITUCIONAL
+
+    companion object {
+        const val ROL_LECTOR_INSTITUCIONAL = "lector_institucional"
+    }
+}
+
+/** `GET perfil/opciones/`. */
+@Serializable
+data class OpcionesPerfil(
+    val localidades: List<Localidad>,
+    val areas: List<AreaEstudio>,
+    @SerialName("rangos_etarios") val rangosEtarios: List<Opcion>,
+    @SerialName("max_areas_interes") val maxAreasInteres: Int,
+    @SerialName("frase_confirmacion") val fraseConfirmacion: String,
+)
+
+/** `POST perfil/eliminar-cuenta/`. */
+@Serializable
+data class EliminarCuentaRequest(
+    val confirmacion: String,
+    val contrasena: String = "",
 )

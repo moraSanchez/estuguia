@@ -90,6 +90,14 @@ class AuthRepository(
         sesionStore.borrar(quedarComoInvitada)
     }
 
+    /**
+     * Después de eliminar la cuenta: los tokens ya no sirven, así que se
+     * borra la sesión local sin llamar al servidor y queda como invitada.
+     */
+    suspend fun olvidarSesion() {
+        sesionStore.borrar(quedarComoInvitada = true)
+    }
+
     private suspend fun guardarSesion(tokens: Tokens) {
         sesionStore.guardar(
             Sesion(

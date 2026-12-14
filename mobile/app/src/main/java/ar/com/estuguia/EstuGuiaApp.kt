@@ -2,6 +2,7 @@ package ar.com.estuguia
 
 import android.app.Application
 import ar.com.estuguia.data.api.ClienteApi
+import ar.com.estuguia.data.local.Archivos
 import ar.com.estuguia.data.local.SesionStore
 import ar.com.estuguia.data.local.TestStore
 import ar.com.estuguia.data.repository.AuthRepository
@@ -33,4 +34,5 @@ class Contenedor(app: Application) {
     val perfilRepository = PerfilRepository(api)
     val cuentaRepository = CuentaRepository(api, perfilRepository)
     val testRepository = TestRepository(api, sesionStore, TestStore(app))
+    val archivos = Archivos(app)
 }

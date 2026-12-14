@@ -1,5 +1,6 @@
 package ar.com.estuguia.ui.navigation
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,7 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ar.com.estuguia.data.model.PerfilResumen
-import ar.com.estuguia.ui.componentes.AvatarIniciales
+import ar.com.estuguia.ui.componentes.AvatarUsuario
 import ar.com.estuguia.ui.componentes.LogoEstuGuia
 import ar.com.estuguia.ui.theme.EstuColores
 import ar.com.estuguia.ui.theme.Inter
@@ -57,6 +58,7 @@ enum class SeccionCuenta { Consultas, Favoritos, Perfil }
 fun BarraSuperior(
     logueada: Boolean,
     perfil: PerfilResumen?,
+    foto: Bitmap?,
     nombreGuardado: String?,
     seccion: SeccionCuenta?,
     onLogo: () -> Unit,
@@ -104,6 +106,7 @@ fun BarraSuperior(
                     BotonPerfil(
                         nombre = perfil?.nombreParaMostrar ?: nombreGuardado.orEmpty(),
                         iniciales = perfil?.iniciales ?: inicialesDe(nombreGuardado),
+                        foto = foto,
                         activo = seccion == SeccionCuenta.Perfil,
                         onClick = onPerfil,
                     )
@@ -195,7 +198,13 @@ private fun BotonRedondo(
 }
 
 @Composable
-private fun BotonPerfil(nombre: String, iniciales: String, activo: Boolean, onClick: () -> Unit) {
+private fun BotonPerfil(
+    nombre: String,
+    iniciales: String,
+    foto: Bitmap?,
+    activo: Boolean,
+    onClick: () -> Unit,
+) {
     // Como `sm:inline`: el nombre aparece desde 640dp de ancho.
     val conNombre = LocalConfiguration.current.screenWidthDp >= 640
     Row(
@@ -210,7 +219,7 @@ private fun BotonPerfil(nombre: String, iniciales: String, activo: Boolean, onCl
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        AvatarIniciales(iniciales, tamanio = 28.dp, tamanioTexto = 11.sp)
+        AvatarUsuario(foto, iniciales, tamanio = 28.dp, tamanioTexto = 11.sp)
         if (conNombre) {
             Text(
                 nombre,

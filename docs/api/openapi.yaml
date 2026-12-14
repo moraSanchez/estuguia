@@ -917,7 +917,8 @@ paths:
           description: ''
     patch:
       operationId: perfil_partial_update
-      description: Nombre, zona (localidad) y áreas de interés (RF03).
+      description: Nombre, nombre visible, zona (localidad), rango de edad y áreas
+        de interés (RF03).
       summary: Editar mi perfil
       tags:
       - Perfil
@@ -941,6 +942,139 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Perfil'
+          description: ''
+  /api/v1/perfil/eliminar-cuenta/:
+    post:
+      operationId: perfil_eliminar_cuenta_create
+      description: 'Hay que escribir la frase de confirmación y, si la cuenta tiene
+        contraseña, la contraseña. 204; 400 `{detail, code: "cuenta_no_eliminable"}`.'
+      summary: Eliminar mi cuenta (Ley 25.326)
+      tags:
+      - Perfil
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EliminarCuenta'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EliminarCuenta'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EliminarCuenta'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: No se pudo eliminar.
+  /api/v1/perfil/foto/:
+    get:
+      operationId: perfil_foto_retrieve
+      description: WebP de 256 × 256. Solo la propia; 404 sin foto.
+      summary: Mi foto de perfil
+      tags:
+      - Perfil
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: No response body
+    put:
+      operationId: perfil_foto_update
+      description: 'Multipart con `foto`. 400 `{detail, code: "foto_invalida"}` con
+        el mensaje de la web.'
+      summary: Subir o cambiar mi foto
+      tags:
+      - Perfil
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Foto'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+          description: ''
+        '400':
+          description: Foto no válida.
+    delete:
+      operationId: perfil_foto_destroy
+      summary: Quitar mi foto
+      tags:
+      - Perfil
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+          description: ''
+  /api/v1/perfil/mis-datos/:
+    get:
+      operationId: perfil_mis_datos_retrieve
+      description: Perfil, resultados del test, favoritos, solicitudes, mensajes,
+        actividad y comunidad. `json` o `csv` (ZIP con un CSV por sección).
+      summary: Descargar mis datos (Ley 25.326)
+      parameters:
+      - in: query
+        name: formato
+        schema:
+          type: string
+          enum:
+          - csv
+          - json
+      tags:
+      - Perfil
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/perfil/opciones/:
+    get:
+      operationId: perfil_opciones_retrieve
+      description: Zonas, áreas, rangos de edad, el tope de áreas y la frase para
+        eliminar la cuenta.
+      summary: Opciones del formulario del perfil
+      tags:
+      - Perfil
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcionesPerfil'
           description: ''
   /api/v1/schema/:
     get:
@@ -1819,6 +1953,17 @@ components:
       - letra
       - nombre
       - puntaje
+    EliminarCuenta:
+      type: object
+      properties:
+        confirmacion:
+          type: string
+        contrasena:
+          type: string
+          default: ''
+          description: Solo si la cuenta tiene contraseña.
+      required:
+      - confirmacion
     EstadoEnum:
       enum:
       - pendiente
@@ -1888,6 +2033,15 @@ components:
       - areas
       - grupos
       - ordenes
+    Foto:
+      type: object
+      properties:
+        foto:
+          type: string
+          format: uri
+          description: JPG, PNG, WebP o GIF, hasta 5 MB. Se recorta cuadrada.
+      required:
+      - foto
     FuenteDato:
       type: object
       properties:
@@ -2332,6 +2486,34 @@ components:
       required:
       - etiqueta
       - valor
+    OpcionesPerfil:
+      type: object
+      description: Lo que necesita el formulario del perfil de la app.
+      properties:
+        localidades:
+          type: array
+          items:
+            $ref: '#/components/schemas/Localidad'
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AreaEstudio'
+        rangos_etarios:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+          description: Sin «Prefiero no decirlo» (valor vacío).
+        max_areas_interes:
+          type: integer
+        frase_confirmacion:
+          type: string
+          description: Lo que hay que escribir para eliminar la cuenta.
+      required:
+      - areas
+      - frase_confirmacion
+      - localidades
+      - max_areas_interes
+      - rangos_etarios
     PaginatedCarreraListaList:
       type: object
       required:
@@ -2392,6 +2574,9 @@ components:
         nombre:
           type: string
           maxLength: 150
+        nombre_visible:
+          type: string
+          maxLength: 40
         rol:
           allOf:
           - $ref: '#/components/schemas/RolEnum'
@@ -2405,6 +2590,18 @@ components:
           writeOnly: true
           nullable: true
           description: ID de la localidad (zona). null para borrarla.
+        rango_etario:
+          description: |-
+            Vacío: «Prefiero no decirlo».
+
+            * `18-20` - 18 a 20 años
+            * `21-24` - 21 a 24 años
+            * `25-29` - 25 a 29 años
+            * `30-39` - 30 a 39 años
+            * `40+` - 40 años o más
+          oneOf:
+          - $ref: '#/components/schemas/RangoEtarioEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         areas_interes:
           type: array
           items:
@@ -2446,10 +2643,22 @@ components:
         tiene_avatar:
           type: boolean
           readOnly: true
+        avatar_version:
+          type: integer
+          readOnly: true
+          description: 'Cambia con cada foto (0 = sin foto): sirve de caché.'
         consultas_sin_leer:
           type: integer
           readOnly: true
           description: Respuestas de institutos sin leer («Mis consultas»).
+        es_equipo:
+          type: boolean
+          readOnly: true
+          description: Staff de EstuGuía («· Equipo EstuGuía»).
+        puede_eliminarse:
+          type: boolean
+          readOnly: true
+          description: Puede darse de baja desde el perfil (solo estudiantes).
     Perfil:
       type: object
       properties:
@@ -2464,6 +2673,9 @@ components:
         nombre:
           type: string
           maxLength: 150
+        nombre_visible:
+          type: string
+          maxLength: 40
         rol:
           allOf:
           - $ref: '#/components/schemas/RolEnum'
@@ -2477,6 +2689,18 @@ components:
           writeOnly: true
           nullable: true
           description: ID de la localidad (zona). null para borrarla.
+        rango_etario:
+          description: |-
+            Vacío: «Prefiero no decirlo».
+
+            * `18-20` - 18 a 20 años
+            * `21-24` - 21 a 24 años
+            * `25-29` - 25 a 29 años
+            * `30-39` - 30 a 39 años
+            * `40+` - 40 años o más
+          oneOf:
+          - $ref: '#/components/schemas/RangoEtarioEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         areas_interes:
           type: array
           items:
@@ -2518,22 +2742,37 @@ components:
         tiene_avatar:
           type: boolean
           readOnly: true
+        avatar_version:
+          type: integer
+          readOnly: true
+          description: 'Cambia con cada foto (0 = sin foto): sirve de caché.'
         consultas_sin_leer:
           type: integer
           readOnly: true
           description: Respuestas de institutos sin leer («Mis consultas»).
+        es_equipo:
+          type: boolean
+          readOnly: true
+          description: Staff de EstuGuía («· Equipo EstuGuía»).
+        puede_eliminarse:
+          type: boolean
+          readOnly: true
+          description: Puede darse de baja desde el perfil (solo estudiantes).
       required:
       - acepta_terminos_en
       - areas_interes
+      - avatar_version
       - consultas_sin_leer
       - declara_mayor_18
       - email
+      - es_equipo
       - fecha_alta
       - id
       - iniciales
       - localidad
       - nombre
       - nombre_para_mostrar
+      - puede_eliminarse
       - rol
       - tiene_avatar
       - tiene_contrasena
@@ -2578,6 +2817,20 @@ components:
       required:
       - indice
       - texto
+    RangoEtarioEnum:
+      enum:
+      - 18-20
+      - 21-24
+      - 25-29
+      - 30-39
+      - 40+
+      type: string
+      description: |-
+        * `18-20` - 18 a 20 años
+        * `21-24` - 21 a 24 años
+        * `25-29` - 25 a 29 años
+        * `30-39` - 30 a 39 años
+        * `40+` - 40 años o más
     RecuperarContrasena:
       type: object
       properties:

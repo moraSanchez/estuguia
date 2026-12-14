@@ -132,6 +132,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
 
     val sesion by authRepository.sesion.collectAsStateWithLifecycle(initialValue = null)
     val perfil by perfilRepository.resumen.collectAsStateWithLifecycle()
+    val fotoPerfil by perfilRepository.foto.collectAsStateWithLifecycle()
     val contactoEmail by contenedor.catalogoRepository.contactoEmail.collectAsStateWithLifecycle()
     val contactoActual = rememberUpdatedState(contactoEmail)
 
@@ -230,6 +231,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                     BarraSuperior(
                         logueada = acceso == Acceso.Logueada,
                         perfil = perfil,
+                        foto = fotoPerfil,
                         nombreGuardado = sesion?.nombre,
                         seccion = destino?.seccionCuenta(),
                         onLogo = navegacion::inicio,

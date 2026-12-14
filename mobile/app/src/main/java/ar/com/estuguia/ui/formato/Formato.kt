@@ -134,6 +134,12 @@ fun fechaHora(iso: String?): String = fechaHoraLocal(iso)?.let {
     "${it.dayOfMonth}/${it.monthValue}/${it.year} ${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}"
 }.orEmpty()
 
+/** `date:"d/m/Y H:i"`: `05/03/2027 09:05`. */
+fun fechaHoraDosDigitos(iso: String?): String = fechaHoraLocal(iso)?.let {
+    val dosDigitos = { n: Int -> n.toString().padStart(2, '0') }
+    "${dosDigitos(it.dayOfMonth)}/${dosDigitos(it.monthValue)}/${it.year} ${dosDigitos(it.hour)}:${dosDigitos(it.minute)}"
+}.orEmpty()
+
 /** `date:"j/n"`: `5/3`. */
 fun diaMesCorto(iso: String?): String =
     fechaLocal(iso)?.let { "${it.dayOfMonth}/${it.monthValue}" }.orEmpty()

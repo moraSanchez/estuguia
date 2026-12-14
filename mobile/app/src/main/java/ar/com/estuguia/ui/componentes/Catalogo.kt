@@ -227,13 +227,14 @@ fun AvatarIniciales(
     modifier: Modifier = Modifier,
     tamanio: Dp = 32.dp,
     tamanioTexto: TextUnit = 12.sp,
+    anillo: Dp = 2.dp,
 ) {
     Box(
         modifier = modifier
             .size(tamanio)
             .shadow(1.dp, CircleShape)
             .background(Color.White, CircleShape)
-            .padding(2.dp)
+            .padding(anillo)
             .background(DegradePrincipal, CircleShape),
         contentAlignment = Alignment.Center,
     ) {

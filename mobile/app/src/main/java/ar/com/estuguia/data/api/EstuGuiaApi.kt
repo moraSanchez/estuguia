@@ -5,17 +5,25 @@ import ar.com.estuguia.data.model.CarreraLista
 import ar.com.estuguia.data.model.ConsultaCerrada
 import ar.com.estuguia.data.model.ConsultaDetalle
 import ar.com.estuguia.data.model.ConsultaLista
+import ar.com.estuguia.data.model.Cuestionario
+import ar.com.estuguia.data.model.EliminarCuentaRequest
 import ar.com.estuguia.data.model.Favorito
 import ar.com.estuguia.data.model.FavoritoEstado
+import ar.com.estuguia.data.model.FichaInvitada
 import ar.com.estuguia.data.model.Inicio
 import ar.com.estuguia.data.model.InstitutoFicha
 import ar.com.estuguia.data.model.LoginRequest
 import ar.com.estuguia.data.model.LogoutRequest
 import ar.com.estuguia.data.model.MensajeNuevo
 import ar.com.estuguia.data.model.OpcionesBuscador
+import ar.com.estuguia.data.model.OpcionesPerfil
 import ar.com.estuguia.data.model.Paginado
 import ar.com.estuguia.data.model.PerfilResumen
+import ar.com.estuguia.data.model.Regeneracion
 import ar.com.estuguia.data.model.RegistroRequest
+import ar.com.estuguia.data.model.RespuestasTest
+import ar.com.estuguia.data.model.ResultadoHistorial
+import ar.com.estuguia.data.model.ResultadoTest
 import ar.com.estuguia.data.model.Solicitud
 import ar.com.estuguia.data.model.SolicitudCreada
 import ar.com.estuguia.data.model.SolicitudInformacionRequest
@@ -24,19 +32,20 @@ import ar.com.estuguia.data.model.Tendencias
 import ar.com.estuguia.data.model.TokenRefreshRequest
 import ar.com.estuguia.data.model.TokenRefreshResponse
 import ar.com.estuguia.data.model.Tokens
-import ar.com.estuguia.data.model.Cuestionario
-import ar.com.estuguia.data.model.FichaInvitada
-import ar.com.estuguia.data.model.Regeneracion
-import ar.com.estuguia.data.model.RespuestasTest
-import ar.com.estuguia.data.model.ResultadoHistorial
-import ar.com.estuguia.data.model.ResultadoTest
+import kotlinx.serialization.json.JsonObject
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.Call
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.Multipart
+import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -68,6 +77,37 @@ interface EstuGuiaApi {
     /** Datos de la barra superior (nombre, iniciales, consultas sin leer). */
     @GET("perfil/")
     suspend fun perfil(): PerfilResumen
+
+    /**
+     * Edita el perfil. El cuerpo se arma a mano ([JsonObject]) para poder
+     * mandar `"localidad_id": null` (borrar la zona): el `Json` de la app
+     * omite los null. 400 con un mensaje por campo.
+     */
+    @PATCH("perfil/")
+    suspend fun editarPerfil(@Body cambios: JsonObject): PerfilResumen
+
+    @GET("perfil/opciones/")
+    suspend fun opcionesPerfil(): OpcionesPerfil
+
+    /** WebP de 256 × 256; 404 sin foto. */
+    @GET("perfil/foto/")
+    suspend fun fotoPerfil(): ResponseBody
+
+    /** 400 `{detail, code: "foto_invalida"}` con el mensaje de la web. */
+    @Multipart
+    @PUT("perfil/foto/")
+    suspend fun subirFoto(@Part foto: MultipartBody.Part): PerfilResumen
+
+    @DELETE("perfil/foto/")
+    suspend fun quitarFoto(): PerfilResumen
+
+    /** `json` o `csv` (ZIP). */
+    @GET("perfil/mis-datos/")
+    suspend fun misDatos(@Query("formato") formato: String): ResponseBody
+
+    /** 204; 400 `{detail, code: "cuenta_no_eliminable"}`. */
+    @POST("perfil/eliminar-cuenta/")
+    suspend fun eliminarCuenta(@Body cuerpo: EliminarCuentaRequest): Response<Unit>
 
     // --- Catálogo -----------------------------------------------------
 
