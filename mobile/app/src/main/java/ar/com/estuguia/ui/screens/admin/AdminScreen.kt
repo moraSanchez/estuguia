@@ -1,6 +1,8 @@
 package ar.com.estuguia.ui.screens.admin
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.QuestionAnswer
 import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,8 +40,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +69,10 @@ import ar.com.estuguia.ui.theme.EstuColores
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AdminScreen(viewModel: AdminViewModel = viewModel(factory = AdminViewModel.Factory)) {
+fun AdminScreen(
+    onModeracion: (filtro: String, respuestas: Boolean) -> Unit,
+    viewModel: AdminViewModel = viewModel(factory = AdminViewModel.Factory),
+) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val mensajero = LocalMensajero.current
     LaunchedEffect(viewModel) {
@@ -79,7 +90,7 @@ fun AdminScreen(viewModel: AdminViewModel = viewModel(factory = AdminViewModel.F
             onRefresh = viewModel::actualizar,
             modifier = Modifier.fillMaxSize().background(EstuColores.Slate50),
         ) {
-            Contenido(resumen)
+            Contenido(resumen, onModeracion)
         }
         estado.error -> ErrorCarga(onReintentar = viewModel::cargar)
         else -> CargandoPantalla()
@@ -87,16 +98,25 @@ fun AdminScreen(viewModel: AdminViewModel = viewModel(factory = AdminViewModel.F
 }
 
 @Composable
-private fun Contenido(resumen: ResumenPanel) {
+private fun Contenido(resumen: ResumenPanel, onModeracion: (String, Boolean) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 40.dp),
     ) {
-        Encabezado()
+        EncabezadoPanel(
+            titulo = "Resumen",
+            texto = "Lo que está pendiente de revisión. Nada se publica sin que el equipo lo revise.",
+        )
+        PestanasPanel(
+            elegida = SeccionPanel.Resumen,
+            porRevisar = resumen.moderacion.porRevisar,
+            onElegir = { if (it == SeccionPanel.Moderacion) onModeracion(FILTRO_MODERACION_INICIAL, false) },
+            modifier = Modifier.padding(top = 16.dp),
+        )
         TituloGrupo("Revisión del catálogo")
-        Grilla(tarjetasCatalogo(resumen))
+        GrillaTarjetas(tarjetasCatalogo(resumen))
         textoListasParaPublicar(resumen.catalogo.listasParaPublicar)?.let { texto ->
             Row(
                 Modifier.padding(top = 14.dp),
@@ -108,12 +128,14 @@ private fun Contenido(resumen: ResumenPanel) {
             }
         }
         TituloGrupo("Moderación de la comunidad")
-        Grilla(tarjetasModeracion(resumen))
+        GrillaTarjetas(tarjetasModeracion(resumen.moderacion)) { tipo ->
+            onModeracion(filtroDe(tipo) ?: FILTRO_MODERACION_INICIAL, tipo == TipoTarjeta.Respuestas)
+        }
     }
 }
 
 @Composable
-private fun Encabezado() {
+internal fun EncabezadoPanel(titulo: String, texto: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(Icons.Outlined.Dashboard, null, tint = EstuColores.Indigo600, modifier = Modifier.size(14.dp))
         Text(
@@ -123,13 +145,13 @@ private fun Encabezado() {
         )
     }
     Text(
-        "Resumen",
+        titulo,
         style = estiloDisplay(30).copy(letterSpacing = (-0.5).sp),
         color = EstuColores.Slate900,
         modifier = Modifier.padding(top = 8.dp).semantics { heading() },
     )
     Text(
-        "Lo que está pendiente de revisión. Nada se publica sin que el equipo lo revise.",
+        texto,
         style = estilo(14),
         color = EstuColores.Slate600,
         modifier = Modifier.padding(top = 8.dp),
@@ -146,16 +168,76 @@ private fun TituloGrupo(texto: String) {
     )
 }
 
-/** Dos tarjetas por fila, de la misma altura (`grid-cols-2`). */
+/** Las secciones del panel (`parciales/panel_pestanas.html`) que ya están en la app. */
+internal enum class SeccionPanel(val etiqueta: String, val icono: ImageVector) {
+    Resumen("Resumen", Icons.Outlined.Dashboard),
+    Moderacion("Moderación", Icons.Outlined.VerifiedUser),
+}
+
 @Composable
-private fun Grilla(tarjetas: List<TarjetaResumen>) {
+internal fun PestanasPanel(
+    elegida: SeccionPanel,
+    porRevisar: Int,
+    onElegir: (SeccionPanel) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
+            .background(Color.White, CircleShape)
+            .border(1.dp, EstuColores.Slate200, CircleShape)
+            .padding(4.dp),
+    ) {
+        SeccionPanel.entries.forEach { seccion ->
+            val activa = seccion == elegida
+            val color = if (activa) EstuColores.Indigo600 else EstuColores.Slate500
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(if (activa) EstuColores.Indigo50 else Color.Transparent)
+                    .selectable(selected = activa, role = Role.Tab, onClick = { if (!activa) onElegir(seccion) })
+                    .heightIn(min = 40.dp)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(seccion.icono, null, tint = color, modifier = Modifier.size(16.dp))
+                Text(seccion.etiqueta, style = estilo(14, FontWeight.SemiBold), color = color)
+                if (seccion == SeccionPanel.Moderacion && porRevisar > 0) {
+                    Text(
+                        porRevisar.toString(),
+                        style = estilo(11, FontWeight.Bold),
+                        color = Color.White,
+                        modifier = Modifier
+                            .background(EstuColores.Rose500, CircleShape)
+                            .padding(horizontal = 7.dp, vertical = 1.dp)
+                            .semantics { contentDescription = "$porRevisar por revisar" },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Dos tarjetas por fila, de la misma altura (`grid-cols-2`). Con
+ * `onElegir` son enlaces, como las de moderación de la web.
+ */
+@Composable
+internal fun GrillaTarjetas(tarjetas: List<TarjetaResumen>, onElegir: ((TipoTarjeta) -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         tarjetas.chunked(2).forEach { fila ->
             Row(
                 Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                fila.forEach { Tarjeta(it, Modifier.weight(1f).fillMaxHeight()) }
+                fila.forEach { tarjeta ->
+                    val enlace = if (onElegir == null) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(role = Role.Button) { onElegir(tarjeta.tipo) }
+                    }
+                    Tarjeta(tarjeta, Modifier.weight(1f).fillMaxHeight().then(enlace))
+                }
                 if (fila.size == 1) Spacer(Modifier.weight(1f))
             }
         }

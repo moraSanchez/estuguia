@@ -1,5 +1,6 @@
 package ar.com.estuguia.ui.screens.admin
 
+import ar.com.estuguia.data.model.ResumenModeracion
 import ar.com.estuguia.data.model.ResumenPanel
 
 /** Una tarjeta del resumen: los textos de `web/panel.html` y `web/panel_moderacion.html`. */
@@ -37,12 +38,20 @@ fun tarjetasCatalogo(resumen: ResumenPanel): List<TarjetaResumen> = listOf(
 )
 
 /** Las cuatro tarjetas de la moderación, en el orden de la web. */
-fun tarjetasModeracion(resumen: ResumenPanel): List<TarjetaResumen> = listOf(
-    TarjetaResumen(TipoTarjeta.Pendientes, "Publicaciones en moderación", resumen.moderacion.pendientes),
-    TarjetaResumen(TipoTarjeta.Denunciadas, "Con denuncias sin revisar", resumen.moderacion.denunciadas),
-    TarjetaResumen(TipoTarjeta.Respuestas, "Respuestas en moderación", resumen.moderacion.respuestas),
-    TarjetaResumen(TipoTarjeta.Ocultas, "Ocultas", resumen.moderacion.ocultas),
+fun tarjetasModeracion(resumen: ResumenModeracion): List<TarjetaResumen> = listOf(
+    TarjetaResumen(TipoTarjeta.Pendientes, "Publicaciones en moderación", resumen.pendientes),
+    TarjetaResumen(TipoTarjeta.Denunciadas, "Con denuncias sin revisar", resumen.denunciadas),
+    TarjetaResumen(TipoTarjeta.Respuestas, "Respuestas en moderación", resumen.respuestas),
+    TarjetaResumen(TipoTarjeta.Ocultas, "Ocultas", resumen.ocultas),
 )
+
+/** El filtro de Moderación que abre cada tarjeta, o null si no es un filtro. */
+fun filtroDe(tipo: TipoTarjeta): String? = when (tipo) {
+    TipoTarjeta.Pendientes -> "pendientes"
+    TipoTarjeta.Denunciadas -> "denunciadas"
+    TipoTarjeta.Ocultas -> "ocultas"
+    else -> null
+}
 
 /** «3 borradores con datos completos, listos para publicar.», o null si no hay. */
 fun textoListasParaPublicar(cantidad: Int): String? = when {

@@ -4,6 +4,119 @@ info:
   version: 1.0.0
   description: API REST de ESTUGUIA consumida por la app Android.
 paths:
+  /api/v1/admin/moderacion/:
+    get:
+      operationId: admin_moderacion_retrieve
+      description: 'Lo mismo que `/panel/moderacion/`: contadores, publicaciones del
+        filtro (15 por página, primero las más denunciadas) y respuestas en moderación.
+        Un filtro desconocido usa `pendientes` y una página inexistente, la más cercana.'
+      summary: Moderación de la comunidad
+      parameters:
+      - in: query
+        name: filtro
+        schema:
+          type: string
+          enum:
+          - denunciadas
+          - ocultas
+          - pendientes
+          - publicadas
+          - rechazadas
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Moderacion'
+          description: ''
+  /api/v1/admin/moderacion/publicaciones/{id}/:
+    post:
+      operationId: admin_moderacion_publicaciones_create
+      description: Publicar, rechazar u ocultar deja atendidas sus denuncias. `eliminar`
+        borra también sus respuestas, votos y denuncias, y no se puede deshacer.
+      summary: Moderar una publicación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccionPublicacion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccionPublicacion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccionPublicacion'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeracionHecha'
+          description: ''
+        '400':
+          description: La acción no es válida.
+        '404':
+          description: El elemento ya no existe.
+  /api/v1/admin/moderacion/respuestas/{id}/:
+    post:
+      operationId: admin_moderacion_respuestas_create
+      description: '`eliminar` no se puede deshacer.'
+      summary: Moderar una respuesta
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccionRespuesta'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccionRespuesta'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccionRespuesta'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeracionHecha'
+          description: ''
+        '400':
+          description: La acción no es válida.
+        '404':
+          description: El elemento ya no existe.
   /api/v1/admin/resumen/:
     get:
       operationId: admin_resumen_retrieve
@@ -1648,6 +1761,23 @@ paths:
           description: No response body
 components:
   schemas:
+    AccionPublicacion:
+      type: object
+      properties:
+        accion:
+          type: string
+          description: '`publicar`, `rechazar`, `ocultar`, `desestimar` (las denuncias)
+            o `eliminar`.'
+      required:
+      - accion
+    AccionRespuesta:
+      type: object
+      properties:
+        accion:
+          type: string
+          description: '`publicar`, `rechazar` o `eliminar`.'
+      required:
+      - accion
     AporteEnviado:
       type: object
       description: 'Respuesta de publicar o responder: el aviso y la publicación.'
@@ -2183,6 +2313,21 @@ components:
       required:
       - mensaje
       - nueva
+    DenunciaPendiente:
+      type: object
+      properties:
+        id:
+          type: integer
+        motivo:
+          type: string
+          description: Vacío si no se indicó.
+        creada_en:
+          type: string
+          format: date-time
+      required:
+      - creada_en
+      - id
+      - motivo
     Dimension:
       type: object
       properties:
@@ -2263,6 +2408,21 @@ components:
           description: La `ficha` firmada que devolvió el resultado.
       required:
       - ficha
+    FiltroModeracion:
+      type: object
+      properties:
+        valor:
+          type: string
+        etiqueta:
+          type: string
+        cantidad:
+          type: integer
+          nullable: true
+          description: '`null` en «Publicadas» y «Rechazadas», como la web.'
+      required:
+      - cantidad
+      - etiqueta
+      - valor
     Filtros:
       type: object
       description: Respuesta de ``GET catalogo/filtros/``.
@@ -2684,6 +2844,48 @@ components:
         * `presencial` - Presencial
         * `semipresencial` - Semipresencial
         * `a_distancia` - A distancia
+    Moderacion:
+      type: object
+      description: La pestaña Moderación completa, como `/panel/moderacion/`.
+      properties:
+        resumen:
+          $ref: '#/components/schemas/ResumenModeracion'
+        filtro:
+          type: string
+          description: El que se aplicó.
+        filtros:
+          type: array
+          items:
+            $ref: '#/components/schemas/FiltroModeracion'
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        publicaciones:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicacionModeracion'
+        respuestas:
+          type: array
+          items:
+            $ref: '#/components/schemas/RespuestaModeracion'
+          description: Hasta 30 en moderación, la más antigua primero.
+      required:
+      - filtro
+      - filtros
+      - pagina
+      - paginas
+      - publicaciones
+      - respuestas
+      - resumen
+    ModeracionHecha:
+      type: object
+      properties:
+        mensaje:
+          type: string
+          description: El mismo texto que la web.
+      required:
+      - mensaje
     NuevaPublicacion:
       type: object
       description: Lo que manda el formulario «Crear consulta» / «Escribir reseña».
@@ -3244,6 +3446,81 @@ components:
       - tipo
       - titulo
       - votada
+    PublicacionModeracion:
+      type: object
+      description: Lo común a publicaciones y respuestas en el panel.
+      properties:
+        id:
+          type: integer
+        texto:
+          type: string
+        autor:
+          type: string
+          readOnly: true
+          description: Alias público («Lucía M.»).
+        autor_email:
+          type: string
+          format: email
+          description: Solo lo ve el equipo, como en la web.
+        relacion_nombre:
+          type: string
+        creada_en:
+          type: string
+          format: date-time
+        titulo:
+          type: string
+        tipo:
+          type: string
+          description: '`consulta` o `resena`.'
+        tipo_nombre:
+          type: string
+        categoria_nombre:
+          type: string
+          description: Vacía en las reseñas.
+        estado:
+          type: string
+          description: '`pendiente`, `publicada`, `rechazada` u `oculta`.'
+        estado_nombre:
+          type: string
+        instituto:
+          type: string
+          nullable: true
+        puntaje:
+          type: integer
+          nullable: true
+        moderada_por:
+          type: string
+          nullable: true
+          readOnly: true
+        denuncias:
+          type: array
+          items:
+            $ref: '#/components/schemas/DenunciaPendiente'
+          description: Solo las que falta revisar.
+        acciones:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: 'Botones para mostrar, en orden: `publicar`, `rechazar`, `ocultar`,
+            `desestimar`, `eliminar`.'
+      required:
+      - acciones
+      - autor
+      - autor_email
+      - categoria_nombre
+      - creada_en
+      - denuncias
+      - estado
+      - estado_nombre
+      - id
+      - moderada_por
+      - puntaje
+      - relacion_nombre
+      - texto
+      - tipo
+      - tipo_nombre
+      - titulo
     RangoEtarioEnum:
       enum:
       - 18-20
@@ -3387,6 +3664,37 @@ components:
       - estado
       - id
       - relacion
+      - relacion_nombre
+      - texto
+    RespuestaModeracion:
+      type: object
+      description: Lo común a publicaciones y respuestas en el panel.
+      properties:
+        id:
+          type: integer
+        texto:
+          type: string
+        autor:
+          type: string
+          readOnly: true
+          description: Alias público («Lucía M.»).
+        autor_email:
+          type: string
+          format: email
+          description: Solo lo ve el equipo, como en la web.
+        relacion_nombre:
+          type: string
+        creada_en:
+          type: string
+          format: date-time
+        publicacion_titulo:
+          type: string
+      required:
+      - autor
+      - autor_email
+      - creada_en
+      - id
+      - publicacion_titulo
       - relacion_nombre
       - texto
     RespuestasTest:

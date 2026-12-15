@@ -10,6 +10,15 @@ UMBRAL_DENUNCIAS = 3
 MINIMO_CARACTERES = 20
 RESENA_REPETIDA = "Ya publicaste una reseña de este instituto."
 
+# Acciones del panel del equipo (web y app), por tipo de objeto.
+ACCIONES_MODERACION = {
+    "publicacion": {"publicar", "rechazar", "ocultar", "desestimar",
+                    "eliminar"},
+    "respuesta": {"publicar", "rechazar", "eliminar"},
+}
+ACCION_NO_VALIDA = "Acción de moderación no válida."
+ELEMENTO_INEXISTENTE = "Ese elemento ya no existe."
+
 
 def crear_publicacion(autor, *, tipo, titulo, texto, relacion,
                       categoria="", instituto=None, puntaje=None):
@@ -152,3 +161,49 @@ def eliminar(queryset):
     ids = list(queryset.values_list("pk", flat=True))
     _, por_modelo = queryset.model.objects.filter(pk__in=ids).delete()
     return por_modelo.get(queryset.model._meta.label, 0)
+
+
+def moderar(objeto, pk, accion, *, admin):
+    """Aplica una acción del panel y devuelve el mensaje para el equipo.
+
+    Es la misma para ``/panel/moderacion/`` y para la app. Devuelve
+    ``None`` si el elemento ya no existe y lanza ``ValidationError`` si la
+    acción no corresponde a ese tipo de objeto.
+    """
+    if accion not in ACCIONES_MODERACION.get(objeto, ()):
+        raise ValidationError(ACCION_NO_VALIDA)
+    if objeto == "respuesta":
+        return _moderar_respuesta(pk, accion)
+    return _moderar_publicacion(pk, accion, admin)
+
+
+def _moderar_respuesta(pk, accion):
+    respuestas = Respuesta.objects.filter(pk=pk)
+    if not respuestas.exists():
+        return None
+    if accion == "eliminar":
+        eliminar(respuestas)
+        return "Respuesta eliminada."
+    aprobar = accion == "publicar"
+    moderar_respuestas(respuestas, aprobar=aprobar)
+    return "Respuesta publicada." if aprobar else "Respuesta rechazada."
+
+
+def _moderar_publicacion(pk, accion, admin):
+    publicaciones = Publicacion.objects.filter(pk=pk)
+    publicacion = publicaciones.first()
+    if publicacion is None:
+        return None
+    titulo = f"«{publicacion.titulo}»"
+    if accion == "eliminar":
+        eliminar(publicaciones)
+        return f"{titulo} eliminada junto con sus respuestas y denuncias."
+    if accion == "ocultar":
+        ocultar_publicaciones(publicaciones, admin=admin)
+        return f"{titulo} quedó oculta."
+    if accion == "desestimar":
+        desestimar_denuncias(publicacion.denuncias.all())
+        return f"Denuncias de {titulo} desestimadas."
+    aprobar = accion == "publicar"
+    moderar_publicaciones(publicaciones, admin=admin, aprobar=aprobar)
+    return f"{titulo} {'publicada' if aprobar else 'rechazada'}."

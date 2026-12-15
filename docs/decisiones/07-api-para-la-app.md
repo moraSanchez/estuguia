@@ -68,6 +68,9 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | Bloque | Ruta (`/api/v1/admin/…`) | Permiso | Para qué |
 |---|---|---|---|
 | 10 | `resumen/` | `EsEquipo` | Contadores de las tarjetas: catálogo, alertas y moderación |
+| 11 | `moderacion/` | `EsEquipo` | La pestaña Moderación: contadores, publicaciones por filtro (15 por página) y respuestas en moderación |
+| 11 | `moderacion/publicaciones/{id}/` | `EsEquipo` | `{accion}`: publicar, rechazar, ocultar, desestimar las denuncias o eliminar |
+| 11 | `moderacion/respuestas/{id}/` | `EsEquipo` | `{accion}`: publicar, rechazar o eliminar |
 
 **`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
 `/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
@@ -76,7 +79,16 @@ una prueba compara las dos. Sin sesión responde 401 y, con otra cuenta, 403 con
 web. Se valida en cada pedido, así que quitar el acceso vale aunque el
 token siga vigente.
 
-Plan: moderación (11), catálogo y editor de carreras (12 a 14), monitoreo
+**Moderación** (Bloque 11). Las acciones y sus mensajes están en
+`comunidad/services.py` (`moderar`) y la lista en `comunidad/selectors.py`
+(`pagina_moderacion`); antes vivían en la vista de la web. Ahora la web y
+la app llaman a las mismas funciones. El servidor también le dice a la app
+qué botones mostrar (`acciones`), y una prueba los compara con los de la
+página. Igual que en la web, el equipo ve el correo del autor y solo
+«Eliminar» pide confirmación. Si el elemento ya no existe, responde 404
+con «Ese elemento ya no existe.».
+
+Plan: catálogo y editor de carreras (12 a 14), monitoreo
 (15 y 16), leads (17), institutos y convenios (18 y 19) y cierre (20).
 
 ## Endpoints que cambiaron

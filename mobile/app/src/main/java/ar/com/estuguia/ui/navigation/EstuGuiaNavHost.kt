@@ -44,6 +44,8 @@ import ar.com.estuguia.ui.screens.acceso.RevisarCorreoScreen
 import ar.com.estuguia.ui.screens.acceso.UnPasoMasScreen
 import ar.com.estuguia.ui.screens.acceso.VALIDEZ_ENLACE_HORAS
 import ar.com.estuguia.ui.screens.admin.AdminScreen
+import ar.com.estuguia.ui.screens.admin.FILTRO_MODERACION_INICIAL
+import ar.com.estuguia.ui.screens.admin.ModeracionScreen
 import ar.com.estuguia.ui.screens.buscar.BuscarScreen
 import ar.com.estuguia.ui.screens.comunidad.ComunidadScreen
 import ar.com.estuguia.ui.screens.consultas.ConsultasScreen
@@ -127,6 +129,13 @@ object RutaPerfil
 /** `panel/`: portada del panel del equipo (pestaña Admin). */
 @Serializable
 object RutaAdmin
+
+/** `panel/moderacion/?filtro=…`; con `respuestas`, como el ancla `#respuestas`. */
+@Serializable
+data class RutaModeracion(
+    val filtro: String = FILTRO_MODERACION_INICIAL,
+    val respuestas: Boolean = false,
+)
 
 /** El mismo texto que `solo_equipo` de `web/views.py`. */
 const val MENSAJE_SOLO_EQUIPO = "Esa sección es solo para el equipo de EstuGuía."
@@ -356,7 +365,19 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 composable<RutaFavoritos> { FavoritosScreen() }
                 composable<RutaConsultas> { ConsultasScreen() }
                 composable<RutaConsulta> { HiloScreen() }
-                composable<RutaAdmin> { AdminScreen() }
+                composable<RutaAdmin> {
+                    AdminScreen(
+                        onModeracion = { filtro, respuestas ->
+                            navController.navigate(RutaModeracion(filtro, respuestas)) { launchSingleTop = true }
+                        },
+                    )
+                }
+                composable<RutaModeracion> { entrada ->
+                    ModeracionScreen(
+                        onResumen = { navController.popBackStack<RutaAdmin>(inclusive = false) },
+                        irARespuestas = entrada.toRoute<RutaModeracion>().respuestas,
+                    )
+                }
                 composable<RutaPerfil> {
                     PerfilScreen(onIniciarSesion = navegacion::ingresar, onCrearCuenta = navegacion::registrarse)
                 }
@@ -419,7 +440,7 @@ private fun NavDestination.pestana(): Pestana? = when {
         esRuta(RutaFichaInstituto::class) -> Pestana.Buscar
     esRuta(RutaTest::class) || esRuta(RutaResultadoTest::class) -> Pestana.Test
     esRuta(RutaComunidad::class) -> Pestana.Comunidad
-    esRuta(RutaAdmin::class) -> Pestana.Admin
+    esRuta(RutaAdmin::class) || esRuta(RutaModeracion::class) -> Pestana.Admin
     else -> null
 }
 

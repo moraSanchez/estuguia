@@ -1,6 +1,8 @@
 package ar.com.estuguia.data.repository
 
 import ar.com.estuguia.data.api.EstuGuiaApi
+import ar.com.estuguia.data.model.AccionModeracionRequest
+import ar.com.estuguia.data.model.Moderacion
 import ar.com.estuguia.data.model.ResumenPanel
 import retrofit2.HttpException
 
@@ -15,6 +17,16 @@ class AdminRepository(
 ) {
 
     suspend fun resumen(): ResumenPanel = conPermiso { api.resumenAdmin() }
+
+    suspend fun moderacion(filtro: String, pagina: Int): Moderacion =
+        conPermiso { api.moderacion(filtro, pagina) }
+
+    /** Devuelve el mensaje de confirmación. */
+    suspend fun moderarPublicacion(id: Int, accion: String): String =
+        conPermiso { api.moderarPublicacion(id, AccionModeracionRequest(accion)).mensaje }
+
+    suspend fun moderarRespuesta(id: Int, accion: String): String =
+        conPermiso { api.moderarRespuesta(id, AccionModeracionRequest(accion)).mensaje }
 
     private suspend fun <T> conPermiso(pedir: suspend () -> T): T = try {
         pedir()

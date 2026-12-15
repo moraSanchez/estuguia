@@ -40,7 +40,7 @@ class ResumenAdminTest {
                 "Respuestas en moderación" to 9,
                 "Ocultas" to 8,
             ),
-            tarjetasModeracion(resumen).map { it.titulo to it.cantidad },
+            tarjetasModeracion(resumen.moderacion).map { it.titulo to it.cantidad },
         )
     }
 

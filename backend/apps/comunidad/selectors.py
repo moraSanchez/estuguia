@@ -1,4 +1,5 @@
 """Lecturas de la app comunidad."""
+from django.core.paginator import Paginator
 from django.db.models import Count, Prefetch, Q
 
 from .models import Denuncia, Publicacion, Respuesta
@@ -97,6 +98,9 @@ FILTROS_MODERACION = {
     "publicadas": ("Publicadas", Q(estado=Publicacion.Estado.PUBLICADA)),
     "rechazadas": ("Rechazadas", Q(estado=Publicacion.Estado.RECHAZADA)),
 }
+FILTRO_MODERACION_INICIAL = "pendientes"
+MODERACION_POR_PAGINA = 15
+MAXIMO_RESPUESTAS_PENDIENTES = 30
 
 
 def _con_denuncias(queryset):
@@ -107,10 +111,10 @@ def _con_denuncias(queryset):
     )
 
 
-def cola_moderacion(filtro="pendientes"):
+def cola_moderacion(filtro=FILTRO_MODERACION_INICIAL):
     """Publicaciones para moderar, con sus denuncias sin revisar."""
     _, condicion = FILTROS_MODERACION.get(
-        filtro, FILTROS_MODERACION["pendientes"]
+        filtro, FILTROS_MODERACION[FILTRO_MODERACION_INICIAL]
     )
     return (
         _con_denuncias(Publicacion.objects.all())
@@ -125,6 +129,25 @@ def cola_moderacion(filtro="pendientes"):
         )
         .order_by("-denuncias_sin_revisar", "creada_en")
     )
+
+
+def acciones_publicacion(publicacion):
+    """Botones de una publicación de ``cola_moderacion``, en orden.
+
+    Los mismos que muestra ``web/panel_moderacion.html``.
+    """
+    Estado = Publicacion.Estado
+    acciones = []
+    if publicacion.estado != Estado.PUBLICADA:
+        acciones.append("publicar")
+    if publicacion.estado != Estado.RECHAZADA:
+        acciones.append("rechazar")
+    if publicacion.denuncias_sin_revisar:
+        if publicacion.estado != Estado.OCULTA:
+            acciones.append("ocultar")
+        acciones.append("desestimar")
+    acciones.append("eliminar")
+    return acciones
 
 
 def respuestas_pendientes():
@@ -148,3 +171,28 @@ def resumen_moderacion():
         totales["pendientes"] + totales["denunciadas"] + totales["respuestas"]
     )
     return totales
+
+
+def pagina_moderacion(filtro="", pagina=1):
+    """Todo lo que muestra la pestaña Moderación (web y app).
+
+    Un filtro desconocido cae en «En moderación» y una página que ya no
+    existe, en la más cercana.
+    """
+    if filtro not in FILTROS_MODERACION:
+        filtro = FILTRO_MODERACION_INICIAL
+    resumen = resumen_moderacion()
+    return {
+        "filtro": filtro,
+        "filtros": [
+            (clave, etiqueta, resumen.get(clave))
+            for clave, (etiqueta, _) in FILTROS_MODERACION.items()
+        ],
+        "resumen": resumen,
+        "pagina": Paginator(
+            cola_moderacion(filtro), MODERACION_POR_PAGINA
+        ).get_page(pagina),
+        "respuestas": list(
+            respuestas_pendientes()[:MAXIMO_RESPUESTAS_PENDIENTES]
+        ),
+    }

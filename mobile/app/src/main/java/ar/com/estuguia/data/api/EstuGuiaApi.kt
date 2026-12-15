@@ -1,5 +1,6 @@
 package ar.com.estuguia.data.api
 
+import ar.com.estuguia.data.model.AccionModeracionRequest
 import ar.com.estuguia.data.model.AporteEnviado
 import ar.com.estuguia.data.model.CarreraFicha
 import ar.com.estuguia.data.model.CarreraLista
@@ -20,6 +21,8 @@ import ar.com.estuguia.data.model.InstitutoFicha
 import ar.com.estuguia.data.model.LoginRequest
 import ar.com.estuguia.data.model.LogoutRequest
 import ar.com.estuguia.data.model.MensajeNuevo
+import ar.com.estuguia.data.model.Moderacion
+import ar.com.estuguia.data.model.ModeracionHecha
 import ar.com.estuguia.data.model.NuevaPublicacion
 import ar.com.estuguia.data.model.NuevaRespuesta
 import ar.com.estuguia.data.model.OpcionesBuscador
@@ -72,6 +75,17 @@ interface EstuGuiaApi {
 
     @GET("admin/resumen/")
     suspend fun resumenAdmin(): ResumenPanel
+
+    /** 15 publicaciones por página y las respuestas en moderación. */
+    @GET("admin/moderacion/")
+    suspend fun moderacion(@Query("filtro") filtro: String, @Query("page") pagina: Int): Moderacion
+
+    /** 404 si ya no existe; 400 si la acción no es válida. */
+    @POST("admin/moderacion/publicaciones/{id}/")
+    suspend fun moderarPublicacion(@Path("id") id: Int, @Body cuerpo: AccionModeracionRequest): ModeracionHecha
+
+    @POST("admin/moderacion/respuestas/{id}/")
+    suspend fun moderarRespuesta(@Path("id") id: Int, @Body cuerpo: AccionModeracionRequest): ModeracionHecha
 
     // --- Autenticación ------------------------------------------------
 

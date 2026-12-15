@@ -35,3 +35,73 @@ data class ResumenModeracion(
     val respuestas: Int,
     @SerialName("por_revisar") val porRevisar: Int,
 )
+
+/** `GET admin/moderacion/` (schema `Moderacion`): la pestaña Moderación completa. */
+@Serializable
+data class Moderacion(
+    val resumen: ResumenModeracion,
+    /** El que aplicó el servidor. */
+    val filtro: String,
+    val filtros: List<FiltroModeracion>,
+    val pagina: Int,
+    val paginas: Int,
+    val publicaciones: List<PublicacionModeracion>,
+    val respuestas: List<RespuestaModeracion>,
+)
+
+@Serializable
+data class FiltroModeracion(
+    val valor: String,
+    val etiqueta: String,
+    /** Null en «Publicadas» y «Rechazadas», como la web. */
+    val cantidad: Int? = null,
+)
+
+@Serializable
+data class PublicacionModeracion(
+    val id: Int,
+    val titulo: String,
+    val texto: String,
+    /** Alias público («Lucía M.»). */
+    val autor: String,
+    @SerialName("autor_email") val autorEmail: String,
+    @SerialName("relacion_nombre") val relacionNombre: String,
+    @SerialName("creada_en") val creadaEn: String,
+    @SerialName("tipo_nombre") val tipoNombre: String,
+    @SerialName("categoria_nombre") val categoriaNombre: String = "",
+    /** `pendiente`, `publicada`, `rechazada` u `oculta`. */
+    val estado: String,
+    @SerialName("estado_nombre") val estadoNombre: String,
+    val instituto: String? = null,
+    val puntaje: Int? = null,
+    @SerialName("moderada_por") val moderadaPor: String? = null,
+    /** Solo las que falta revisar. */
+    val denuncias: List<DenunciaPendiente> = emptyList(),
+    /** Los botones que corresponden, en orden (los decide el servidor). */
+    val acciones: List<String>,
+)
+
+@Serializable
+data class DenunciaPendiente(
+    val id: Int,
+    val motivo: String = "",
+    @SerialName("creada_en") val creadaEn: String,
+)
+
+@Serializable
+data class RespuestaModeracion(
+    val id: Int,
+    @SerialName("publicacion_titulo") val publicacionTitulo: String,
+    val texto: String,
+    val autor: String,
+    @SerialName("autor_email") val autorEmail: String,
+    @SerialName("relacion_nombre") val relacionNombre: String,
+    @SerialName("creada_en") val creadaEn: String,
+)
+
+@Serializable
+data class AccionModeracionRequest(val accion: String)
+
+/** El mensaje de confirmación, el mismo que muestra la web. */
+@Serializable
+data class ModeracionHecha(val mensaje: String)
