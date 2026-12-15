@@ -4,8 +4,10 @@ import ar.com.estuguia.data.api.EstuGuiaApi
 import ar.com.estuguia.data.model.AccionModeracionRequest
 import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraGuardada
+import ar.com.estuguia.data.model.CerrarAlertaRequest
 import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.Moderacion
+import ar.com.estuguia.data.model.Monitoreo
 import ar.com.estuguia.data.model.OpcionesEditor
 import ar.com.estuguia.data.model.PublicarCarrerasRequest
 import ar.com.estuguia.data.model.ResumenPanel
@@ -58,6 +60,13 @@ class AdminRepository(
 
     suspend fun moderarRespuesta(id: Int, accion: String): String =
         conPermiso { api.moderarRespuesta(id, AccionModeracionRequest(accion)).mensaje }
+
+    suspend fun monitoreo(filtro: String, pagina: Int): Monitoreo =
+        conPermiso { api.monitoreo(filtro, pagina) }
+
+    /** Devuelve el mensaje para mostrar; es un aviso si ya estaba cerrada. */
+    suspend fun cerrarAlerta(id: Int, accion: String, motivo: String): MensajePanel =
+        conPermiso { api.cerrarAlerta(id, CerrarAlertaRequest(accion, motivo)) }
 
     private suspend fun <T> conPermiso(pedir: suspend () -> T): T = try {
         pedir()

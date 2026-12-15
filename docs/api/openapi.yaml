@@ -310,6 +310,79 @@ paths:
           description: La acción no es válida.
         '404':
           description: El elemento ya no existe.
+  /api/v1/admin/monitoreo/:
+    get:
+      operationId: admin_monitoreo_retrieve
+      description: Las tarjetas y la bandeja de alertas de `/panel/monitoreo/` (15
+        por página; primero las abiertas y, entre ellas, las de prioridad alta). Un
+        filtro desconocido usa `abiertas` y una página inexistente, la más cercana.
+      summary: Monitoreo de fuentes
+      parameters:
+      - in: query
+        name: filtro
+        schema:
+          type: string
+          enum:
+          - abiertas
+          - descartadas
+          - revisadas
+          - todas
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Monitoreo'
+          description: ''
+  /api/v1/admin/monitoreo/alertas/{id}/:
+    post:
+      operationId: admin_monitoreo_alertas_create
+      description: 'No modifica el catálogo: la carrera se actualiza aparte. Si otra
+        persona ya la cerró, responde 200 con nivel `aviso` y no cambia nada.'
+      summary: Revisar o descartar una alerta
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CerrarAlerta'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CerrarAlerta'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CerrarAlerta'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensajePanel'
+          description: ''
+        '400':
+          description: La acción no es válida o falta el motivo.
+        '404':
+          description: La alerta ya no existe.
   /api/v1/admin/resumen/:
     get:
       operationId: admin_resumen_retrieve
@@ -1971,6 +2044,62 @@ components:
           description: '`publicar`, `rechazar` o `eliminar`.'
       required:
       - accion
+    AlertaCambio:
+      type: object
+      properties:
+        id:
+          type: integer
+        instituto_id:
+          type: integer
+        instituto:
+          type: string
+        url:
+          type: string
+        detectada_en:
+          type: string
+          format: date-time
+        prioridad:
+          type: string
+          description: '`alta`, `media` o `baja`.'
+        prioridad_nombre:
+          type: string
+        estado:
+          type: string
+          description: '`pendiente`, `error_fuente`, `revisada` o `descartada`.'
+        estado_nombre:
+          type: string
+        abierta:
+          type: boolean
+          readOnly: true
+          description: Si todavía se puede revisar o descartar.
+        lineas:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineaCambio'
+          readOnly: true
+          description: El extracto del cambio, línea por línea.
+        motivo_descarte:
+          type: string
+          readOnly: true
+          description: Solo en las descartadas; si no, vacío.
+        cerrada_por:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - abierta
+      - cerrada_por
+      - detectada_en
+      - estado
+      - estado_nombre
+      - id
+      - instituto
+      - instituto_id
+      - lineas
+      - motivo_descarte
+      - prioridad
+      - prioridad_nombre
+      - url
     AporteEnviado:
       type: object
       description: 'Respuesta de publicar o responder: el aviso y la publicación.'
@@ -2500,6 +2629,17 @@ components:
       - instituto
       - nombre
       - titulo
+    CerrarAlerta:
+      type: object
+      properties:
+        accion:
+          type: string
+          description: '`revisar` o `descartar`.'
+        motivo:
+          type: string
+          description: Obligatorio para descartar.
+      required:
+      - accion
     ConsultaCerrada:
       type: object
       properties:
@@ -2610,6 +2750,32 @@ components:
       - id
       - sin_leer
       - ultima_actividad
+    CorridaMonitoreo:
+      type: object
+      properties:
+        iniciada_en:
+          type: string
+          format: date-time
+        origen:
+          type: string
+          description: '`comando` (revisión automática) o `panel`.'
+        lanzada_por:
+          type: string
+          nullable: true
+          readOnly: true
+        fuentes_revisadas:
+          type: integer
+        cambios:
+          type: integer
+        errores:
+          type: integer
+      required:
+      - cambios
+      - errores
+      - fuentes_revisadas
+      - iniciada_en
+      - lanzada_por
+      - origen
     Cuestionario:
       type: object
       properties:
@@ -3118,6 +3284,17 @@ components:
       - consentimiento_en
       - estado
       - id
+    LineaCambio:
+      type: object
+      properties:
+        tipo:
+          type: string
+          description: '`agregada`, `quitada` o `nota`.'
+        texto:
+          type: string
+      required:
+      - texto
+      - tipo
     Localidad:
       type: object
       properties:
@@ -3225,6 +3402,8 @@ components:
       properties:
         resumen:
           $ref: '#/components/schemas/ResumenModeracion'
+        alertas:
+          $ref: '#/components/schemas/ResumenAlertas'
         filtro:
           type: string
           description: El que se aplicó.
@@ -3246,6 +3425,7 @@ components:
             $ref: '#/components/schemas/RespuestaModeracion'
           description: Hasta 30 en moderación, la más antigua primero.
       required:
+      - alertas
       - filtro
       - filtros
       - pagina
@@ -3261,6 +3441,47 @@ components:
           description: El mismo texto que la web.
       required:
       - mensaje
+    Monitoreo:
+      type: object
+      description: Tarjetas y bandeja de alertas de `/panel/monitoreo/`.
+      properties:
+        resumen:
+          $ref: '#/components/schemas/ResumenAlertas'
+        fuentes:
+          $ref: '#/components/schemas/ResumenFuentes'
+        corrida:
+          allOf:
+          - $ref: '#/components/schemas/CorridaMonitoreo'
+          nullable: true
+          description: La última; `null` si nunca hubo.
+        moderacion_por_revisar:
+          type: integer
+          description: Para el contador de la pestaña Moderación.
+        filtro:
+          type: string
+          description: El que se aplicó.
+        filtros:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        alertas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertaCambio'
+      required:
+      - alertas
+      - corrida
+      - filtro
+      - filtros
+      - fuentes
+      - moderacion_por_revisar
+      - pagina
+      - paginas
+      - resumen
     NuevaPublicacion:
       type: object
       description: Lo que manda el formulario «Crear consulta» / «Escribir reseña».
@@ -4395,6 +4616,23 @@ components:
       - incompletas
       - listas_para_publicar
       - publicadas
+    ResumenFuentes:
+      type: object
+      properties:
+        total:
+          type: integer
+        activas:
+          type: integer
+        con_error:
+          type: integer
+        pausadas:
+          type: integer
+          description: Pausadas o excluidas.
+      required:
+      - activas
+      - con_error
+      - pausadas
+      - total
     ResumenModeracion:
       type: object
       properties:

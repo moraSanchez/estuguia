@@ -30,6 +30,7 @@ from apps.catalogo.models import OfertaSede
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
 from apps.monitoreo import selectors as monitoreo_selectors
+from apps.monitoreo import services as monitoreo_services
 
 from .serializers import (
     AccionPublicacionSerializer,
@@ -37,8 +38,11 @@ from .serializers import (
     CambiosCarreraSerializer,
     CarreraEditorSerializer,
     CarreraGuardadaSerializer,
+    CerrarAlertaSerializer,
+    MensajePanelSerializer,
     ModeracionHechaSerializer,
     ModeracionSerializer,
+    MonitoreoSerializer,
     OpcionesEditorSerializer,
     PublicacionCarrerasSerializer,
     PublicarCarrerasSerializer,
@@ -305,6 +309,7 @@ class ModeracionView(_EquipoView):
         pagina = datos["pagina"]
         return Response(ModeracionSerializer({
             "resumen": datos["resumen"],
+            "alertas": monitoreo_selectors.resumen_alertas(),
             "filtro": datos["filtro"],
             "filtros": _filtros(datos["filtros"]),
             "pagina": pagina.number,
@@ -369,3 +374,78 @@ class ModerarRespuestaView(_ModerarView):
     )
     def post(self, request, pk):
         return self.moderar(request, pk)
+
+
+class MonitoreoView(_EquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Monitoreo de fuentes",
+        description="Las tarjetas y la bandeja de alertas de "
+                    "`/panel/monitoreo/` (15 por página; primero las "
+                    "abiertas y, entre ellas, las de prioridad alta). Un "
+                    "filtro desconocido usa `abiertas` y una página "
+                    "inexistente, la más cercana.",
+        parameters=[
+            OpenApiParameter(
+                "filtro", str,
+                enum=list(monitoreo_selectors.FILTROS_ALERTAS),
+            ),
+            OpenApiParameter("page", int),
+        ],
+        responses=MonitoreoSerializer,
+    )
+    def get(self, request):
+        datos = monitoreo_selectors.pagina_alertas(
+            request.query_params.get("filtro", ""),
+            request.query_params.get("page"),
+        )
+        pagina = datos["pagina"]
+        moderacion = comunidad_selectors.resumen_moderacion()
+        return Response(MonitoreoSerializer({
+            "resumen": monitoreo_selectors.resumen_alertas(),
+            "fuentes": monitoreo_selectors.resumen_fuentes(),
+            "corrida": monitoreo_selectors.ultima_corrida(),
+            "moderacion_por_revisar": moderacion["por_revisar"],
+            "filtro": datos["filtro"],
+            "filtros": [
+                {"valor": valor, "etiqueta": etiqueta}
+                for valor, etiqueta in datos["filtros"]
+            ],
+            "pagina": pagina.number,
+            "paginas": pagina.paginator.num_pages,
+            "alertas": pagina.object_list,
+        }).data)
+
+
+class CerrarAlertaView(_EquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Revisar o descartar una alerta",
+        description="No modifica el catálogo: la carrera se actualiza "
+                    "aparte. Si otra persona ya la cerró, responde 200 con "
+                    "nivel `aviso` y no cambia nada.",
+        request=CerrarAlertaSerializer,
+        responses={
+            200: MensajePanelSerializer,
+            400: OpenApiResponse(
+                description="La acción no es válida o falta el motivo."
+            ),
+            404: OpenApiResponse(description="La alerta ya no existe."),
+        },
+    )
+    def post(self, request, pk):
+        cuerpo = request.data if hasattr(request.data, "get") else {}
+        try:
+            mensaje = monitoreo_services.cerrar_desde_panel(
+                pk, str(cuerpo.get("accion") or ""), admin=request.user,
+                motivo=str(cuerpo.get("motivo") or ""),
+            )
+        except ValidationError as error:
+            return Response({"detail": error.message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if mensaje is None:
+            raise NotFound(monitoreo_services.ALERTA_INEXISTENTE)
+        nivel, texto = mensaje
+        return Response(
+            MensajePanelSerializer({"nivel": nivel, "texto": texto}).data
+        )

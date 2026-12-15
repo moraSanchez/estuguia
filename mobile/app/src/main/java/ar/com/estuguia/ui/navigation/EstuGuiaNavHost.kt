@@ -48,6 +48,7 @@ import ar.com.estuguia.ui.screens.admin.CatalogoScreen
 import ar.com.estuguia.ui.screens.admin.EditorCarreraScreen
 import ar.com.estuguia.ui.screens.admin.FILTRO_MODERACION_INICIAL
 import ar.com.estuguia.ui.screens.admin.ModeracionScreen
+import ar.com.estuguia.ui.screens.admin.MonitoreoScreen
 import ar.com.estuguia.ui.screens.admin.SeccionPanel
 import ar.com.estuguia.ui.screens.buscar.BuscarScreen
 import ar.com.estuguia.ui.screens.comunidad.ComunidadScreen
@@ -147,6 +148,10 @@ data class RutaModeracion(
     val filtro: String = FILTRO_MODERACION_INICIAL,
     val respuestas: Boolean = false,
 )
+
+/** `panel/monitoreo/`. */
+@Serializable
+object RutaMonitoreo
 
 /** El mismo texto que `solo_equipo` de `web/views.py`. */
 const val MENSAJE_SOLO_EQUIPO = "Esa sección es solo para el equipo de EstuGuía."
@@ -409,6 +414,12 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                         irARespuestas = entrada.toRoute<RutaModeracion>().respuestas,
                     )
                 }
+                composable<RutaMonitoreo> {
+                    MonitoreoScreen(
+                        onSeccion = navController::irASeccion,
+                        onInstituto = navegacion::fichaInstituto,
+                    )
+                }
                 composable<RutaPerfil> {
                     PerfilScreen(onIniciarSesion = navegacion::ingresar, onCrearCuenta = navegacion::registrarse)
                 }
@@ -472,7 +483,7 @@ private fun NavDestination.pestana(): Pestana? = when {
     esRuta(RutaTest::class) || esRuta(RutaResultadoTest::class) -> Pestana.Test
     esRuta(RutaComunidad::class) -> Pestana.Comunidad
     esRuta(RutaAdmin::class) || esRuta(RutaCatalogo::class) || esRuta(RutaEditorCarrera::class) ||
-        esRuta(RutaModeracion::class) -> Pestana.Admin
+        esRuta(RutaModeracion::class) || esRuta(RutaMonitoreo::class) -> Pestana.Admin
     else -> null
 }
 
@@ -550,6 +561,7 @@ private fun NavHostController.irASeccion(seccion: SeccionPanel) {
         }
         SeccionPanel.Catalogo -> RutaCatalogo()
         SeccionPanel.Moderacion -> RutaModeracion()
+        SeccionPanel.Monitoreo -> RutaMonitoreo
     }
     navigate(ruta) {
         popUpTo<RutaAdmin>()

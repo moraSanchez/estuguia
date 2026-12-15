@@ -26,13 +26,16 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.QuestionAnswer
+import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -121,14 +124,15 @@ private fun Contenido(
         PestanasPanel(
             elegida = SeccionPanel.Resumen,
             porRevisar = resumen.moderacion.porRevisar,
+            alertas = resumen.alertas.abiertas,
             onElegir = onSeccion,
             modifier = Modifier.padding(top = 16.dp),
         )
         TituloGrupo("Revisión del catálogo")
-        GrillaTarjetas(
-            tarjetasCatalogo(resumen.catalogo, resumen.alertas),
-            esEnlace = { filtrosDe(it) != null },
-        ) { tipo -> filtrosDe(tipo)?.let(onCatalogo) }
+        GrillaTarjetas(tarjetasCatalogo(resumen.catalogo, resumen.alertas)) { tipo ->
+            val filtros = filtrosDe(tipo)
+            if (filtros != null) onCatalogo(filtros) else onSeccion(SeccionPanel.Monitoreo)
+        }
         ListasParaPublicar(resumen.catalogo.listasParaPublicar)
         TituloGrupo("Moderación de la comunidad")
         GrillaTarjetas(tarjetasModeracion(resumen.moderacion)) { tipo ->
@@ -171,22 +175,25 @@ private fun TituloGrupo(texto: String) {
     )
 }
 
-/** Las secciones del panel (`parciales/panel_pestanas.html`) que ya están en la app. */
+/** Las secciones del panel (`parciales/panel_pestanas.html`), más el resumen. */
 enum class SeccionPanel(val etiqueta: String, val icono: ImageVector) {
     Resumen("Resumen", Icons.Outlined.Dashboard),
     Catalogo("Catálogo", Icons.Outlined.School),
     Moderacion("Moderación", Icons.Outlined.VerifiedUser),
+    Monitoreo("Monitoreo", Icons.Outlined.Radar),
 }
 
 @Composable
 internal fun PestanasPanel(
     elegida: SeccionPanel,
     porRevisar: Int,
+    /** Alertas de cambio abiertas. */
+    alertas: Int,
     onElegir: (SeccionPanel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Si no entran todas, se deslizan; la última arranca a la vista.
-    val alFinal = elegida == SeccionPanel.entries.last()
+    // Si no entran todas, se deslizan; las dos últimas arrancan a la vista.
+    val alFinal = elegida.ordinal >= SeccionPanel.entries.size / 2
     Row(
         modifier
             .clip(CircleShape)
@@ -210,15 +217,20 @@ internal fun PestanasPanel(
             ) {
                 Icon(seccion.icono, null, tint = color, modifier = Modifier.size(16.dp))
                 Text(seccion.etiqueta, style = estilo(14, FontWeight.SemiBold), color = color)
-                if (seccion == SeccionPanel.Moderacion && porRevisar > 0) {
+                val pendientes = when (seccion) {
+                    SeccionPanel.Moderacion -> porRevisar
+                    SeccionPanel.Monitoreo -> alertas
+                    else -> 0
+                }
+                if (pendientes > 0) {
                     Text(
-                        porRevisar.toString(),
+                        pendientes.toString(),
                         style = estilo(11, FontWeight.Bold),
                         color = Color.White,
                         modifier = Modifier
                             .background(EstuColores.Rose500, CircleShape)
                             .padding(horizontal = 7.dp, vertical = 1.dp)
-                            .semantics { contentDescription = "$porRevisar por revisar" },
+                            .semantics { contentDescription = "$pendientes por revisar" },
                     )
                 }
             }
@@ -276,13 +288,16 @@ private fun Tarjeta(tarjeta: TarjetaResumen, modifier: Modifier = Modifier) {
             }
         }
         Text(
-            tarjeta.cantidad.toString(),
-            style = estiloDisplay(28),
+            tarjeta.valor ?: tarjeta.cantidad.toString(),
+            style = estiloDisplay(if (tarjeta.valor == null) 28 else 20),
             color = EstuColores.Slate900,
             modifier = Modifier.padding(top = 8.dp),
         )
         tarjeta.nota?.let {
             Text(it, style = estilo(12), color = EstuColores.Slate500, modifier = Modifier.padding(top = 2.dp))
+        }
+        tarjeta.detalle?.let {
+            Text(it, style = estilo(12), color = EstuColores.Slate500, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -298,4 +313,7 @@ private fun aspectoDe(tipo: TipoTarjeta): Aspecto = when (tipo) {
     TipoTarjeta.Denunciadas -> Aspecto(Icons.Outlined.Flag, EstuColores.Rose50, EstuColores.Rose500)
     TipoTarjeta.Respuestas -> Aspecto(Icons.Outlined.QuestionAnswer, EstuColores.Indigo50, EstuColores.Indigo600)
     TipoTarjeta.Ocultas -> Aspecto(Icons.Outlined.VisibilityOff, EstuColores.Slate100, EstuColores.Slate500)
+    TipoTarjeta.Fuentes -> Aspecto(Icons.Outlined.Radar, EstuColores.Emerald50, EstuColores.Emerald600)
+    TipoTarjeta.FuentesConError -> Aspecto(Icons.Outlined.WifiOff, EstuColores.Rose50, EstuColores.Rose500)
+    TipoTarjeta.Corrida -> Aspecto(Icons.Outlined.History, EstuColores.Amber50, EstuColores.Amber600)
 }

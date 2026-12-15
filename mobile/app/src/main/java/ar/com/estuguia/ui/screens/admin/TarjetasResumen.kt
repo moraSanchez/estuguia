@@ -8,14 +8,19 @@ import ar.com.estuguia.data.model.ResumenModeracion
 data class TarjetaResumen(
     val tipo: TipoTarjeta,
     val titulo: String,
-    val cantidad: Int,
+    val cantidad: Int = 0,
     val nota: String? = null,
+    /** Texto en lugar de la cantidad (la fecha de «Última corrida»). */
+    val valor: String? = null,
+    /** Segunda línea, debajo de la nota. */
+    val detalle: String? = null,
 )
 
 /** Define el ícono y el color de cada tarjeta. */
 enum class TipoTarjeta {
     Borradores, Publicadas, Incompletas, Alertas,
     Pendientes, Denunciadas, Respuestas, Ocultas,
+    Fuentes, FuentesConError, Corrida,
 }
 
 /** Las cuatro tarjetas de la revisión del catálogo, en el orden de la web. */

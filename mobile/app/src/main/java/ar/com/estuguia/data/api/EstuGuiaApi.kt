@@ -6,6 +6,7 @@ import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraFicha
 import ar.com.estuguia.data.model.CarreraGuardada
 import ar.com.estuguia.data.model.CarreraLista
+import ar.com.estuguia.data.model.CerrarAlertaRequest
 import ar.com.estuguia.data.model.ConsultaCerrada
 import ar.com.estuguia.data.model.ConsultaDetalle
 import ar.com.estuguia.data.model.ConsultaLista
@@ -23,8 +24,10 @@ import ar.com.estuguia.data.model.InstitutoFicha
 import ar.com.estuguia.data.model.LoginRequest
 import ar.com.estuguia.data.model.LogoutRequest
 import ar.com.estuguia.data.model.MensajeNuevo
+import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.Moderacion
 import ar.com.estuguia.data.model.ModeracionHecha
+import ar.com.estuguia.data.model.Monitoreo
 import ar.com.estuguia.data.model.NuevaPublicacion
 import ar.com.estuguia.data.model.NuevaRespuesta
 import ar.com.estuguia.data.model.OpcionesBuscador
@@ -119,6 +122,14 @@ interface EstuGuiaApi {
 
     @POST("admin/moderacion/respuestas/{id}/")
     suspend fun moderarRespuesta(@Path("id") id: Int, @Body cuerpo: AccionModeracionRequest): ModeracionHecha
+
+    /** Las tarjetas y 15 alertas por página. */
+    @GET("admin/monitoreo/")
+    suspend fun monitoreo(@Query("filtro") filtro: String, @Query("page") pagina: Int): Monitoreo
+
+    /** 404 si ya no existe; 400 si falta el motivo. Si ya estaba cerrada, 200 con nivel `aviso`. */
+    @POST("admin/monitoreo/alertas/{id}/")
+    suspend fun cerrarAlerta(@Path("id") id: Int, @Body cuerpo: CerrarAlertaRequest): MensajePanel
 
     // --- Autenticación ------------------------------------------------
 

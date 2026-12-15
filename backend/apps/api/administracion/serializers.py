@@ -7,6 +7,7 @@ from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo.selectors import etiqueta_sede, sedes_de_instituto
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad.models import alias
+from apps.monitoreo.services import ESTADOS_ABIERTOS
 
 
 class ResumenCatalogoSerializer(serializers.Serializer):
@@ -122,6 +123,7 @@ class ModeracionSerializer(serializers.Serializer):
     """La pestaña Moderación completa, como `/panel/moderacion/`."""
 
     resumen = ResumenModeracionSerializer()
+    alertas = ResumenAlertasSerializer()
     filtro = serializers.CharField(help_text="El que se aplicó.")
     filtros = FiltroPanelSerializer(many=True)
     pagina = serializers.IntegerField()
@@ -349,3 +351,101 @@ class CambiosCarreraSerializer(serializers.Serializer):
 class CarreraGuardadaSerializer(serializers.Serializer):
     mensaje = serializers.CharField(help_text="El mismo texto que la web.")
     carrera = CarreraEditorSerializer()
+
+
+# ---------------------------------------------------------------------
+# Monitoreo de fuentes
+# ---------------------------------------------------------------------
+class ResumenFuentesSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    activas = serializers.IntegerField()
+    con_error = serializers.IntegerField()
+    pausadas = serializers.IntegerField(help_text="Pausadas o excluidas.")
+
+
+class CorridaMonitoreoSerializer(serializers.Serializer):
+    iniciada_en = serializers.DateTimeField()
+    origen = serializers.CharField(
+        help_text="`comando` (revisión automática) o `panel`."
+    )
+    lanzada_por = serializers.SerializerMethodField()
+    fuentes_revisadas = serializers.IntegerField()
+    cambios = serializers.IntegerField()
+    errores = serializers.IntegerField()
+
+    def get_lanzada_por(self, corrida) -> str | None:
+        usuario = corrida.lanzada_por
+        return (usuario.nombre or usuario.email) if usuario else None
+
+
+class LineaCambioSerializer(serializers.Serializer):
+    tipo = serializers.CharField(help_text="`agregada`, `quitada` o `nota`.")
+    texto = serializers.CharField()
+
+
+class AlertaCambioSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    instituto_id = serializers.IntegerField(source="monitor.instituto_id")
+    instituto = serializers.CharField(source="monitor.instituto.nombre")
+    url = serializers.CharField(source="monitor.url")
+    detectada_en = serializers.DateTimeField()
+    prioridad = serializers.CharField(help_text="`alta`, `media` o `baja`.")
+    prioridad_nombre = serializers.CharField(source="get_prioridad_display")
+    estado = serializers.CharField(
+        help_text="`pendiente`, `error_fuente`, `revisada` o `descartada`."
+    )
+    estado_nombre = serializers.CharField(source="get_estado_display")
+    abierta = serializers.SerializerMethodField(
+        help_text="Si todavía se puede revisar o descartar."
+    )
+    lineas = serializers.SerializerMethodField(
+        help_text="El extracto del cambio, línea por línea."
+    )
+    motivo_descarte = serializers.SerializerMethodField(
+        help_text="Solo en las descartadas; si no, vacío."
+    )
+    cerrada_por = serializers.SerializerMethodField()
+
+    def get_abierta(self, alerta) -> bool:
+        return alerta.estado in ESTADOS_ABIERTOS
+
+    @extend_schema_field(LineaCambioSerializer(many=True))
+    def get_lineas(self, alerta):
+        return [
+            {"tipo": tipo, "texto": texto} for tipo, texto in alerta.lineas
+        ]
+
+    def get_motivo_descarte(self, alerta) -> str:
+        if alerta.estado != alerta.Estado.DESCARTADA:
+            return ""
+        return alerta.motivo_descarte
+
+    def get_cerrada_por(self, alerta) -> str | None:
+        admin = alerta.revisada_por
+        return (admin.nombre or admin.email) if admin else None
+
+
+class MonitoreoSerializer(serializers.Serializer):
+    """Tarjetas y bandeja de alertas de `/panel/monitoreo/`."""
+
+    resumen = ResumenAlertasSerializer()
+    fuentes = ResumenFuentesSerializer()
+    corrida = CorridaMonitoreoSerializer(
+        allow_null=True, help_text="La última; `null` si nunca hubo."
+    )
+    moderacion_por_revisar = serializers.IntegerField(
+        help_text="Para el contador de la pestaña Moderación."
+    )
+    filtro = serializers.CharField(help_text="El que se aplicó.")
+    filtros = OpcionSerializer(many=True)
+    pagina = serializers.IntegerField()
+    paginas = serializers.IntegerField()
+    alertas = AlertaCambioSerializer(many=True)
+
+
+class CerrarAlertaSerializer(serializers.Serializer):
+    accion = serializers.CharField(help_text="`revisar` o `descartar`.")
+    motivo = serializers.CharField(
+        required=False, allow_blank=True,
+        help_text="Obligatorio para descartar.",
+    )

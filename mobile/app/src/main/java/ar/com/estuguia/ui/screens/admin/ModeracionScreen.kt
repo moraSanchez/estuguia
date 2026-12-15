@@ -127,6 +127,7 @@ fun ModeracionScreen(
                         PestanasPanel(
                             elegida = SeccionPanel.Moderacion,
                             porRevisar = datos.resumen.porRevisar,
+                            alertas = datos.alertas.abiertas,
                             onElegir = onSeccion,
                             modifier = Modifier.padding(top = 16.dp, bottom = 12.dp),
                         )

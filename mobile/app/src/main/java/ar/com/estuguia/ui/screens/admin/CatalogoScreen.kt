@@ -132,6 +132,7 @@ fun CatalogoScreen(
                         PestanasPanel(
                             elegida = SeccionPanel.Catalogo,
                             porRevisar = datos.moderacionPorRevisar,
+                            alertas = datos.alertas.abiertas,
                             onElegir = onSeccion,
                             modifier = Modifier.padding(top = 16.dp, bottom = 12.dp),
                         )
@@ -139,12 +140,14 @@ fun CatalogoScreen(
                 }
                 item(key = "tarjetas") {
                     Column {
-                        GrillaTarjetas(
-                            tarjetasCatalogo(datos.resumen, datos.alertas),
-                            esEnlace = { filtrosDe(it) != null },
-                        ) { tipo ->
-                            filtrosDe(tipo)?.let(viewModel::abrirTarjeta)
-                            scope.launch { lista.animateScrollToItem(INDICE_FILTROS) }
+                        GrillaTarjetas(tarjetasCatalogo(datos.resumen, datos.alertas)) { tipo ->
+                            val filtros = filtrosDe(tipo)
+                            if (filtros == null) {
+                                onSeccion(SeccionPanel.Monitoreo)
+                            } else {
+                                viewModel.abrirTarjeta(filtros)
+                                scope.launch { lista.animateScrollToItem(INDICE_FILTROS) }
+                            }
                         }
                         ListasParaPublicar(datos.resumen.listasParaPublicar)
                     }

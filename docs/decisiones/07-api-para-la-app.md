@@ -77,6 +77,8 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 13 | `carreras/{id}/` | `EsEquipo` | `GET`: datos y fuente de la carrera. `PATCH`: guardar y, con `publicar`, también publicar |
 | 13 | `carreras/{id}/baja/` | `EsEquipo` | Dar de baja la carrera (no se borra) |
 | 14 | `carreras/{id}/` | `EsEquipo` | Suma `sedes`, `ofertas` y `periodos`; el `PATCH` acepta las dos últimas |
+| 15 | `monitoreo/` | `EsEquipo` | La pestaña Monitoreo: contadores, última corrida y alertas de cambio por filtro (15 por página) |
+| 15 | `monitoreo/alertas/{id}/` | `EsEquipo` | `{accion, motivo}`: marcar revisada o descartar (con motivo obligatorio) |
 
 **`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
 `/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
@@ -118,7 +120,15 @@ pasaron a `catalogo/forms.py`. Sus errores vuelven como
 Una sede repetida ahora da un error en su fila, también en la web; antes,
 intercambiar dos sedes terminaba en un error de la base.
 
-Plan: monitoreo (15 y 16), leads (17), institutos y convenios (18 y 19) y
+**Monitoreo** (Bloque 15). La bandeja está en `monitoreo/selectors.py`
+(`pagina_alertas`) y las acciones, con sus mensajes, en
+`monitoreo/services.py` (`cerrar_desde_panel`); antes vivían en la vista de
+la web. Cerrar una alerta nunca modifica el catálogo. Si otra persona ya la
+cerró, responde 200 con nivel `aviso` y no cambia nada. `moderacion/` suma
+`alertas`, para el contador de la pestaña. La lista de fuentes, «Chequear
+ahora» e «Importar sitios de institutos» quedan para el Bloque 16.
+
+Plan: fuentes del monitoreo (16), leads (17), institutos y convenios (18 y 19) y
 cierre (20).
 
 ## Endpoints que cambiaron

@@ -1,4 +1,5 @@
 """Lecturas de la app monitoreo."""
+from django.core.paginator import Paginator
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 
 from .models import AlertaCambio, CorridaMonitoreo, MonitorFuente
@@ -70,6 +71,9 @@ FILTROS_ALERTAS = {
     "todas": ("Todas", Q()),
 }
 
+FILTRO_ALERTAS_INICIAL = "abiertas"
+ALERTAS_POR_PAGINA = 15
+
 # Fuentes con error primero; después activas, pausadas y excluidas.
 ORDEN_ESTADO_FUENTE = Case(
     When(estado=MonitorFuente.Estado.CON_ERROR, then=Value(0)),
@@ -81,8 +85,49 @@ ORDEN_ESTADO_FUENTE = Case(
 
 
 def alertas_filtradas(filtro):
-    _, condicion = FILTROS_ALERTAS.get(filtro, FILTROS_ALERTAS["abiertas"])
+    _, condicion = FILTROS_ALERTAS.get(
+        filtro, FILTROS_ALERTAS[FILTRO_ALERTAS_INICIAL]
+    )
     return alertas_bandeja(AlertaCambio.objects.filter(condicion))
+
+
+def lineas_resumen(texto):
+    """Separa el extracto de una alerta en líneas ``(tipo, texto)``.
+
+    El tipo es ``agregada``, ``quitada`` o ``nota``.
+    """
+    lineas = []
+    for linea in (texto or "").splitlines():
+        if linea.startswith("+ "):
+            lineas.append(("agregada", linea[2:]))
+        elif linea.startswith("− "):
+            lineas.append(("quitada", linea[2:]))
+        else:
+            lineas.append(("nota", linea))
+    return lineas
+
+
+def pagina_alertas(filtro="", pagina=None):
+    """Bandeja de alertas del panel (web y app), de a 15.
+
+    Un filtro desconocido usa ``abiertas`` y una página inexistente, la
+    más cercana. Cada alerta lleva su extracto separado en ``lineas``.
+    """
+    if filtro not in FILTROS_ALERTAS:
+        filtro = FILTRO_ALERTAS_INICIAL
+    alertas = Paginator(
+        alertas_filtradas(filtro), ALERTAS_POR_PAGINA
+    ).get_page(pagina)
+    for alerta in alertas.object_list:
+        alerta.lineas = lineas_resumen(alerta.resumen_diff)
+    return {
+        "filtro": filtro,
+        "filtros": [
+            (clave, etiqueta)
+            for clave, (etiqueta, _) in FILTROS_ALERTAS.items()
+        ],
+        "pagina": alertas,
+    }
 
 
 def resumen_fuentes():

@@ -40,6 +40,8 @@ data class ResumenModeracion(
 @Serializable
 data class Moderacion(
     val resumen: ResumenModeracion,
+    /** Para el contador de la pestaña Monitoreo. */
+    val alertas: ResumenAlertas = ResumenAlertas(abiertas = 0, altas = 0),
     /** El que aplicó el servidor. */
     val filtro: String,
     val filtros: List<FiltroPanel>,
@@ -151,6 +153,71 @@ data class MensajePanel(
     val nivel: String,
     val texto: String,
 )
+
+/** `GET admin/monitoreo/` (schema `Monitoreo`): las tarjetas y la bandeja de alertas. */
+@Serializable
+data class Monitoreo(
+    val resumen: ResumenAlertas,
+    val fuentes: ResumenFuentes,
+    /** La última, o null si nunca hubo. */
+    val corrida: CorridaMonitoreo? = null,
+    @SerialName("moderacion_por_revisar") val moderacionPorRevisar: Int,
+    /** El que aplicó el servidor. */
+    val filtro: String,
+    val filtros: List<Opcion>,
+    val pagina: Int,
+    val paginas: Int,
+    val alertas: List<AlertaCambio>,
+)
+
+@Serializable
+data class ResumenFuentes(
+    val total: Int,
+    val activas: Int,
+    @SerialName("con_error") val conError: Int,
+    /** Pausadas o excluidas. */
+    val pausadas: Int,
+)
+
+@Serializable
+data class CorridaMonitoreo(
+    @SerialName("iniciada_en") val iniciadaEn: String,
+    /** `comando` (revisión automática) o `panel`. */
+    val origen: String,
+    @SerialName("lanzada_por") val lanzadaPor: String? = null,
+    @SerialName("fuentes_revisadas") val fuentesRevisadas: Int,
+    val cambios: Int,
+    val errores: Int,
+)
+
+@Serializable
+data class AlertaCambio(
+    val id: Int,
+    @SerialName("instituto_id") val institutoId: Int,
+    val instituto: String,
+    val url: String,
+    @SerialName("detectada_en") val detectadaEn: String,
+    /** `alta`, `media` o `baja`. */
+    val prioridad: String,
+    @SerialName("prioridad_nombre") val prioridadNombre: String,
+    /** `pendiente`, `error_fuente`, `revisada` o `descartada`. */
+    val estado: String,
+    @SerialName("estado_nombre") val estadoNombre: String,
+    /** Si todavía se puede revisar o descartar. */
+    val abierta: Boolean,
+    val lineas: List<LineaCambio>,
+    /** Vacío si no está descartada. */
+    @SerialName("motivo_descarte") val motivoDescarte: String = "",
+    @SerialName("cerrada_por") val cerradaPor: String? = null,
+)
+
+/** Una línea del extracto: `agregada`, `quitada` o `nota`. */
+@Serializable
+data class LineaCambio(val tipo: String, val texto: String)
+
+/** `accion`: `revisar` o `descartar` (con motivo). */
+@Serializable
+data class CerrarAlertaRequest(val accion: String, val motivo: String = "")
 
 /** `GET admin/carreras/opciones/` (schema `OpcionesEditor`): las listas del editor. */
 @Serializable

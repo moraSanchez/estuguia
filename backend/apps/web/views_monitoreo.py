@@ -7,6 +7,7 @@
   ``monitorear_fuentes``, fuera de la request.
 """
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -17,11 +18,7 @@ from apps.comunidad import selectors as comunidad_selectors
 from apps.monitoreo import selectors as monitoreo_selectors
 from apps.monitoreo import services as monitoreo_services
 from apps.monitoreo import vigilancia
-from apps.monitoreo.models import (
-    AlertaCambio,
-    CorridaMonitoreo,
-    MonitorFuente,
-)
+from apps.monitoreo.models import CorridaMonitoreo, MonitorFuente
 from apps.monitoreo.vigilancia import Resultado
 
 from .views import _destino_seguro, solo_equipo
@@ -43,19 +40,6 @@ DEMORA_PANEL = 1.0
 def cliente_monitoreo():
     """Punto de extensión para las pruebas (se reemplaza por un falso)."""
     return ClienteEtico(demora=DEMORA_PANEL, timeout=TIMEOUT_PANEL)
-
-
-def _lineas_resumen(texto):
-    """Separa el extracto en líneas marcadas como agregada/quitada."""
-    lineas = []
-    for linea in (texto or "").splitlines():
-        if linea.startswith("+ "):
-            lineas.append(("agregada", linea[2:]))
-        elif linea.startswith("− "):
-            lineas.append(("quitada", linea[2:]))
-        else:
-            lineas.append(("nota", linea))
-    return lineas
 
 
 def _chequear(request, pk):
@@ -111,28 +95,20 @@ def _importar_sitios(request):
         )
 
 
-def _revisar_alerta(request, alerta, accion):
-    if accion == "revisar":
-        cantidad = monitoreo_services.marcar_alertas_revisadas(
-            AlertaCambio.objects.filter(pk=alerta.pk), admin=request.user
-        )
-        if cantidad:
-            messages.success(request, "Alerta marcada como revisada.")
-        else:
-            messages.warning(request, "Esa alerta ya estaba cerrada.")
-        return
+def _cerrar_alerta(request, pk, accion):
     try:
-        descartada = monitoreo_services.descartar_alerta(
-            alerta, admin=request.user,
+        mensaje = monitoreo_services.cerrar_desde_panel(
+            pk, accion, admin=request.user,
             motivo=request.POST.get("motivo", ""),
         )
-    except ValueError as error:
-        messages.error(request, str(error))
+    except ValidationError as error:
+        messages.error(request, error.message)
         return
-    if descartada:
-        messages.success(request, "Alerta descartada.")
-    else:
-        messages.warning(request, "Esa alerta ya estaba cerrada.")
+    nivel, texto = mensaje or (
+        "aviso", monitoreo_services.ALERTA_INEXISTENTE
+    )
+    avisar = messages.success if nivel == "exito" else messages.warning
+    avisar(request, texto)
 
 
 @solo_equipo
@@ -144,27 +120,16 @@ def panel_monitoreo(request):
         if accion == "importar":
             _importar_sitios(request)
         elif not pk.isdigit():
-            messages.error(request, "Acción de monitoreo no válida.")
+            messages.error(request, monitoreo_services.ACCION_NO_VALIDA)
         elif accion == "chequear":
             _chequear(request, int(pk))
-        elif accion in ("revisar", "descartar"):
-            alerta = AlertaCambio.objects.filter(pk=int(pk)).first()
-            if alerta is None:
-                messages.warning(request, "Esa alerta ya no existe.")
-            else:
-                _revisar_alerta(request, alerta, accion)
         else:
-            messages.error(request, "Acción de monitoreo no válida.")
+            _cerrar_alerta(request, int(pk), accion)
         return redirect(_destino_seguro(request, volver))
 
-    filtro = request.GET.get("filtro", "abiertas")
-    if filtro not in monitoreo_selectors.FILTROS_ALERTAS:
-        filtro = "abiertas"
-    alertas = Paginator(
-        monitoreo_selectors.alertas_filtradas(filtro), 15
-    ).get_page(request.GET.get("page"))
-    for alerta in alertas.object_list:
-        alerta.lineas = _lineas_resumen(alerta.resumen_diff)
+    bandeja = monitoreo_selectors.pagina_alertas(
+        request.GET.get("filtro", ""), request.GET.get("page")
+    )
 
     estado_fuentes = request.GET.get("fuentes", "")
     if estado_fuentes not in MonitorFuente.Estado.values:
@@ -178,13 +143,9 @@ def panel_monitoreo(request):
         request,
         "web/panel_monitoreo.html",
         {
-            "alertas_pagina": alertas,
-            "filtro": filtro,
-            "filtros": [
-                (clave, etiqueta)
-                for clave, (etiqueta, _) in
-                monitoreo_selectors.FILTROS_ALERTAS.items()
-            ],
+            "alertas_pagina": bandeja["pagina"],
+            "filtro": bandeja["filtro"],
+            "filtros": bandeja["filtros"],
             "fuentes": fuentes,
             "estado_fuentes": estado_fuentes,
             "estados_fuente": list(ETIQUETAS_ESTADO_FUENTE.items()),

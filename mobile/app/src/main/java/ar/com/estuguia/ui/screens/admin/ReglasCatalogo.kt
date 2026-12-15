@@ -17,7 +17,7 @@ data class FiltrosCatalogo(
     val pagina: Int = 1,
 )
 
-/** Adónde lleva cada tarjeta del catálogo, o null si todavía no está en la app. */
+/** Adónde lleva cada tarjeta del catálogo, o null si abre Monitoreo. */
 fun filtrosDe(tipo: TipoTarjeta): FiltrosCatalogo? = when (tipo) {
     TipoTarjeta.Borradores -> FiltrosCatalogo(estado = "borrador")
     TipoTarjeta.Publicadas -> FiltrosCatalogo(estado = "publicada")

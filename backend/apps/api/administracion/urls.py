@@ -35,4 +35,10 @@ urlpatterns = [
         views.ModerarRespuestaView.as_view(),
         name="moderar-respuesta",
     ),
+    path("monitoreo/", views.MonitoreoView.as_view(), name="monitoreo"),
+    path(
+        "monitoreo/alertas/<int:pk>/",
+        views.CerrarAlertaView.as_view(),
+        name="cerrar-alerta",
+    ),
 ]
