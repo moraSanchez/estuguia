@@ -43,7 +43,8 @@ class FormatoTest {
 
     @Test
     fun inicialesDeLasSugerenciasComoInicioJs() {
-        assertEquals("EDV", inicialesSugerencia("Escuela Da Vinci"))
+        // Como la web, saltea las palabras de 1 o 2 letras («Da»).
+        assertEquals("EV", inicialesSugerencia("Escuela Da Vinci"))
         assertEquals("ISF", inicialesSugerencia("Instituto Superior de Formación Docente"))
         assertEquals("AB", inicialesSugerencia("ab"))
     }

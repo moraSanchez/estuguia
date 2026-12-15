@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -78,8 +79,15 @@ fun BarraSuperior(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LogoEstuGuia(Modifier.clip(CircleShape).clickable(onClick = onLogo).weight(1f, fill = false))
-            Box(Modifier.weight(1f))
+            // En celulares angostos se achica para entrar en una línea.
+            val angosta = LocalConfiguration.current.screenWidthDp < 380
+            Box(Modifier.weight(1f)) {
+                LogoEstuGuia(
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClick = onLogo),
+                    tamanioIsotipo = if (angosta) 32.dp else 36.dp,
+                    tamanioTexto = if (angosta) 18.sp else 20.sp,
+                )
+            }
             if (logueada) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

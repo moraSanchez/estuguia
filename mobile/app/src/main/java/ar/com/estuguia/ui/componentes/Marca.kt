@@ -63,6 +63,8 @@ fun LogoEstuGuia(
                 fontSize = tamanioTexto,
                 letterSpacing = (-0.025).em,
             ),
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
