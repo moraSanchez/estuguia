@@ -270,30 +270,34 @@ private fun RegistroContenido(
 }
 
 /**
- * "Acepto los Términos y Condiciones", con el enlace a `/terminos/` de la
- * web. Se abre en el navegador; si no hay ninguno instalado, no pasa nada.
+ * "Acepto los Términos y Condiciones y la Política de privacidad", como
+ * `parciales/casilla.html`, con los enlaces a `/terminos/` y `/privacidad/`
+ * de la web. Se abren en el navegador; si no hay ninguno, no pasa nada.
  */
 @Composable
 internal fun textoTerminos(): AnnotatedString {
     val uriHandler = LocalUriHandler.current
     return remember(uriHandler) {
-        val url = UrlsWeb.terminos()
+        val estilo = TextLinkStyles(
+            SpanStyle(
+                color = EstuColores.Brand600,
+                fontWeight = FontWeight.SemiBold,
+                textDecoration = TextDecoration.Underline,
+            ),
+        )
+        fun enlace(tag: String, url: String) = LinkAnnotation.Clickable(
+            tag = tag,
+            styles = estilo,
+            linkInteractionListener = { runCatching { uriHandler.openUri(url) } },
+        )
         buildAnnotatedString {
             append("Acepto los ")
-            withLink(
-                LinkAnnotation.Clickable(
-                    tag = "terminos",
-                    styles = TextLinkStyles(
-                        SpanStyle(
-                            color = EstuColores.Brand600,
-                            fontWeight = FontWeight.SemiBold,
-                            textDecoration = TextDecoration.Underline,
-                        ),
-                    ),
-                    linkInteractionListener = { runCatching { uriHandler.openUri(url) } },
-                ),
-            ) {
+            withLink(enlace("terminos", UrlsWeb.terminos())) {
                 append("Términos y Condiciones")
+            }
+            append(" y la ")
+            withLink(enlace("privacidad", UrlsWeb.privacidad())) {
+                append("Política de privacidad")
             }
         }
     }

@@ -9,17 +9,25 @@ import kotlinx.serialization.json.contentOrNull
 import retrofit2.HttpException
 import java.io.IOException
 
-/** Traduce un error de red o HTTP a un mensaje para mostrar al usuario. */
+/**
+ * Traduce un error de red o HTTP a un mensaje para mostrar al usuario.
+ * Ante otro 4xx usa el `detail` del backend, que es el mismo texto que
+ * muestra la web. Si el cuerpo ya se leyó, cae en el mensaje genérico.
+ */
 fun Throwable.mensajeParaUsuario(): String = when (this) {
-    is HttpException -> when (code()) {
-        401 -> "Tu sesión expiró. Volvé a iniciar sesión."
-        429 -> "Demasiados intentos. Esperá un minuto y volvé a probar."
-        in 500..599 -> "El servidor tuvo un problema. Probá de nuevo más tarde."
-        else -> "No se pudo completar la operación (error ${code()})."
-    }
+    is HttpException -> mensajeHttp(code(), runCatching { response()?.errorBody()?.string() }.getOrNull())
     is IOException ->
         "No se pudo conectar con el servidor. Revisá tu conexión."
     else -> "Ocurrió un error inesperado."
+}
+
+/** El mensaje para un código HTTP, con el `detail` del cuerpo si lo hay. */
+fun mensajeHttp(codigo: Int, cuerpo: String?): String = when (codigo) {
+    401 -> "Tu sesión expiró. Volvé a iniciar sesión."
+    429 -> "Demasiados intentos. Esperá un minuto y volvé a probar."
+    in 500..599 -> "El servidor tuvo un problema. Probá de nuevo más tarde."
+    else -> parsearDetalleDeError(cuerpo)
+        ?: "No se pudo completar la operación (error $codigo)."
 }
 
 /**

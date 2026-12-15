@@ -75,17 +75,6 @@ fun InvitacionCuenta(
     }
 }
 
-/** Tarjeta temporal para una sección que todavía no está en la app. */
-@Composable
-fun SeccionEnPreparacion(
-    icono: ImageVector,
-    titulo: String,
-    texto: String,
-    modifier: Modifier = Modifier,
-) {
-    TarjetaCentrada(icono, titulo, texto, modifier)
-}
-
 @Composable
 private fun TarjetaCentrada(
     icono: ImageVector,

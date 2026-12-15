@@ -215,7 +215,7 @@ private fun UnPasoMasPreview() {
             onTerminos = {},
             onCrear = {},
             onCancelar = {},
-            terminos = AnnotatedString("Acepto los Términos y Condiciones"),
+            terminos = AnnotatedString("Acepto los Términos y Condiciones y la Política de privacidad"),
         )
     }
 }

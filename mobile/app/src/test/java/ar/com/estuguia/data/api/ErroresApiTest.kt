@@ -56,4 +56,18 @@ class ErroresApiTest {
         assertEquals(null, parsearDetalleDeError("no es json"))
         assertEquals(null, parsearDetalleDeError(null))
     }
+
+    @Test
+    fun mensajeHttpUsaElDetalleDelBackend() {
+        assertEquals(
+            "Ya reseñaste este instituto.",
+            mensajeHttp(400, """{"detail": "Ya reseñaste este instituto."}"""),
+        )
+        assertEquals("No se pudo completar la operación (error 403).", mensajeHttp(403, null))
+        assertEquals("No se pudo completar la operación (error 404).", mensajeHttp(404, "<html></html>"))
+        // 401, 429 y 5xx no muestran el texto del servidor.
+        assertEquals("Tu sesión expiró. Volvé a iniciar sesión.", mensajeHttp(401, """{"detail": "x"}"""))
+        assertEquals("Demasiados intentos. Esperá un minuto y volvé a probar.", mensajeHttp(429, """{"detail": "x"}"""))
+        assertEquals("El servidor tuvo un problema. Probá de nuevo más tarde.", mensajeHttp(500, """{"detail": "x"}"""))
+    }
 }

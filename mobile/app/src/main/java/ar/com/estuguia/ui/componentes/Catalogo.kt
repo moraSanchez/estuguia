@@ -246,17 +246,6 @@ fun AvatarIniciales(
     }
 }
 
-/** Título grande de sección (`font-display font-extrabold`). */
-@Composable
-fun TituloDisplay(texto: String, modifier: Modifier = Modifier, tamanio: TextUnit = 26.sp) {
-    Text(
-        texto,
-        style = MaterialTheme.typography.headlineSmall.copy(fontSize = tamanio, lineHeight = tamanio * 1.2f),
-        color = EstuColores.Slate900,
-        modifier = modifier,
-    )
-}
-
 /** Ruedita centrada mientras llega la primera respuesta. */
 @Composable
 fun CargandoPantalla(modifier: Modifier = Modifier) {

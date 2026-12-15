@@ -248,8 +248,10 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
         }
     }
 
-    // Datos de la barra superior: al entrar y cada vez que vuelve a la app.
-    LaunchedEffect(acceso) {
+    // Datos de la barra superior: al entrar, en cada pantalla (como cada
+    // carga de página en la web, así el contador de consultas sin leer
+    // baja después de leer un hilo) y cada vez que vuelve a la app.
+    LaunchedEffect(acceso, entrada?.id) {
         if (acceso == Acceso.Logueada) perfilRepository.actualizar() else perfilRepository.olvidar()
     }
     LifecycleResumeEffect(acceso) {
