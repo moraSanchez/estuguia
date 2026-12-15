@@ -2,7 +2,6 @@ package ar.com.estuguia.data.api
 
 import ar.com.estuguia.data.model.AccionModeracionRequest
 import ar.com.estuguia.data.model.AporteEnviado
-import ar.com.estuguia.data.model.BorradoPrevisto
 import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraFicha
 import ar.com.estuguia.data.model.CarreraGuardada
@@ -123,6 +122,10 @@ interface EstuGuiaApi {
     @PATCH("admin/carreras/{id}/")
     suspend fun guardarCarrera(@Path("id") id: Int, @Body cambios: JsonObject): CarreraGuardada
 
+    /** Queda en borrador. 400 con los mensajes por campo. */
+    @POST("admin/carreras/")
+    suspend fun agregarCarrera(@Body datos: JsonObject): CarreraGuardada
+
     @POST("admin/carreras/{id}/baja/")
     suspend fun darDeBajaCarrera(@Path("id") id: Int): CarreraGuardada
 
@@ -193,13 +196,6 @@ interface EstuGuiaApi {
     @PATCH("admin/institutos/{id}/")
     suspend fun guardarInstituto(@Path("id") id: Int, @Body cambios: JsonObject): InstitutoGuardado
 
-    @GET("admin/institutos/{id}/borrado/")
-    suspend fun borradoInstituto(@Path("id") id: Int): BorradoPrevisto
-
-    /** 409 con el motivo si no se puede. */
-    @DELETE("admin/institutos/{id}/")
-    suspend fun borrarInstituto(@Path("id") id: Int): MensajePanel
-
     /** 25 por página. 403 sin el permiso del Django Admin. */
     @GET("admin/convenios/")
     suspend fun conveniosEquipo(@QueryMap filtros: Map<String, String>): ConveniosPanel
@@ -218,13 +214,6 @@ interface EstuGuiaApi {
     /** 400 con los mensajes por campo. */
     @PATCH("admin/convenios/{id}/")
     suspend fun guardarConvenio(@Path("id") id: Int, @Body cambios: JsonObject): ConvenioGuardado
-
-    @GET("admin/convenios/{id}/borrado/")
-    suspend fun borradoConvenio(@Path("id") id: Int): BorradoPrevisto
-
-    /** 409 con el motivo si no se puede. */
-    @DELETE("admin/convenios/{id}/")
-    suspend fun borrarConvenio(@Path("id") id: Int): MensajePanel
 
     // --- Autenticación ------------------------------------------------
 

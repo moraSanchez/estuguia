@@ -5,19 +5,14 @@ para que queden auditadas (RF15) y para que publicar actualice la fecha de
 verificación (RF05, RF14, Sección 5.3).
 """
 from dataclasses import dataclass, field
-from html import unescape
 
-from django.contrib import admin as django_admin
-from django.contrib.admin.utils import get_deleted_objects
 from django.db import transaction
 from django.utils import timezone
-from django.utils.html import strip_tags
 
 from apps.trazabilidad.services import (
     guardar_formset_auditado,
     instantanea,
     instantanea_desde_db,
-    registrar_baja,
     registrar_cambios,
 )
 
@@ -185,6 +180,16 @@ def guardar_desde_editor(form, *, admin, ofertas=None, periodos=None):
     )
 
 
+def crear_carrera(form, *, admin):
+    """Agrega una carrera en borrador, con auditoría (RF15).
+
+    ``form`` es un ``CarreraNuevaForm`` ya validado. El resto de los datos
+    se completa en el editor, que también la publica.
+    """
+    guardar_desde_editor(form, admin=admin)
+    return form.instance
+
+
 def dar_de_baja_desde_editor(carrera, *, admin):
     """Da de baja una carrera desde el editor. Devuelve el mensaje."""
     dar_de_baja_carreras(
@@ -226,55 +231,3 @@ def _guardar_auditado(form, *, admin, fuente=None):
     registro.save()
     registrar_cambios(registro, anteriores, admin=admin, fuente=fuente)
     return registro
-
-
-@dataclass
-class BorradoPrevisto:
-    """Qué se borra con un registro, o por qué no se puede."""
-
-    # [(nombre en plural, cantidad)], con el propio registro.
-    detalle: list
-    # Vacío si se puede borrar.
-    motivo: str
-
-
-def borrado_previsto(registro, request):
-    """La comprobación del Django Admin antes de borrar.
-
-    ``request`` aporta el usuario: el admin no deja borrar en cadena lo
-    que esa cuenta no puede borrar (ni las sedes ni los leads, que no se
-    borran desde el panel).
-    """
-    _, cantidades, sin_permiso, protegidos = get_deleted_objects(
-        [registro], request, django_admin.site
-    )
-    motivo = ""
-    if protegidos:
-        textos = [unescape(strip_tags(str(p))) for p in protegidos[:3]]
-        motivo = (
-            "No se puede borrar porque tiene registros asociados: "
-            f"{'; '.join(textos)}."
-        )
-    elif sin_permiso:
-        tipos = ", ".join(sorted(str(tipo) for tipo in sin_permiso))
-        motivo = (
-            "No se puede borrar: también habría que borrar registros que el "
-            f"panel no permite borrar ({tipos})."
-        )
-    return BorradoPrevisto(
-        [(str(nombre), total) for nombre, total in cantidades.items()],
-        motivo,
-    )
-
-
-def borrar_registro(registro, request):
-    """Borra un instituto o un convenio si el admin lo permitiría.
-
-    Devuelve el motivo si no se pudo, o "" si se borró.
-    """
-    with transaction.atomic():
-        motivo = borrado_previsto(registro, request).motivo
-        if not motivo:
-            registrar_baja(registro, admin=request.user)
-            registro.delete()
-    return motivo

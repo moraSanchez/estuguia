@@ -1,7 +1,5 @@
 package ar.com.estuguia.ui.screens.admin
 
-import ar.com.estuguia.data.model.BorradoPrevisto
-import ar.com.estuguia.data.model.CantidadBorrado
 import ar.com.estuguia.data.model.ConvenioEditor
 import ar.com.estuguia.data.model.InstitutoEditor
 import kotlinx.serialization.json.Json
@@ -20,7 +18,6 @@ class RegistrosReglasTest {
         {"id": 4, "nombre": "Uno", "cue": "0200001", "gestion": "privada", "sitio_web": "",
          "email_contacto": "", "telefono": "1111", "redes_sociales": {"instagram": "https://instagram.com/uno"},
          "convenio_activo": false, "verificado_en": "2027-03-05T03:00:00Z", "puede_editar": true,
-         "puede_borrar": true,
          "sedes": [{"id": 7, "direccion": "Calle 1", "localidad": 2, "lat": "-34.603722", "lng": null,
                     "cueanexo": null, "cantidad_carreras": 2}]}
         """,
@@ -101,13 +98,18 @@ class RegistrosReglasTest {
     }
 
     @Test
-    fun `la confirmacion dice todo lo que se borra`() = assertEquals(
-        "¿Borrar «Uno»? Se borra todo esto: institutos: 1, carreras: 3. No se puede deshacer.",
-        textoConfirmarBorrado(
-            "Uno",
-            BorradoPrevisto(true, "", listOf(CantidadBorrado("institutos", 1), CantidadBorrado("carreras", 3))),
-        ),
-    )
+    fun `una carrera nueva manda instituto, nombre y fuente`() {
+        val nueva = FormularioRegistro.carreraNueva(hoy)
+        assertEquals(
+            cuerpo(
+                """
+                {"instituto": 4, "nombre": "Enfermería", "fuente": 9, "nueva_fuente_tipo": "",
+                 "nueva_fuente_url": "", "nueva_fuente_fecha": "2027-03-10"}
+                """,
+            ),
+            nueva.con(Campo.INSTITUTO, "4").con(Campo.NOMBRE, " Enfermería ").con(Campo.FUENTE, "9").aCambios(nueva),
+        )
+    }
 
     @Test
     fun `los filtros vacios no se mandan`() = assertEquals(

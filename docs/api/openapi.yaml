@@ -4,6 +4,37 @@ info:
   version: 1.0.0
   description: API REST de ESTUGUIA consumida por la app Android.
 paths:
+  /api/v1/admin/carreras/:
+    post:
+      operationId: admin_carreras_create
+      description: Queda en borrador; el resto de los datos se completa con `PATCH`.
+        Pide el permiso de Django para agregar carreras; si no, 403.
+      summary: Agregar una carrera
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedNuevaCarrera'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedNuevaCarrera'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedNuevaCarrera'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarreraGuardada'
+          description: ''
+        '400':
+          description: Errores por campo.
   /api/v1/admin/carreras/{id}/:
     get:
       operationId: admin_carreras_retrieve
@@ -98,7 +129,8 @@ paths:
   /api/v1/admin/carreras/opciones/:
     get:
       operationId: admin_carreras_opciones_retrieve
-      description: Áreas, fuentes ya cargadas, tipos de fuente y modalidades.
+      description: Áreas, fuentes ya cargadas, tipos de fuente, modalidades e institutos
+        (para una carrera nueva).
       summary: Opciones del editor de carreras
       tags:
       - Administración
@@ -366,55 +398,6 @@ paths:
           description: Errores por campo.
         '404':
           description: No response body
-    delete:
-      operationId: admin_convenios_destroy
-      description: 'Base de institutos y convenios: los permisos del Django Admin.'
-      summary: Borrar un convenio
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - Administración
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MensajePanel'
-          description: ''
-        '404':
-          description: Ya no existe.
-        '409':
-          description: No se puede borrar; `detail` dice por qué.
-  /api/v1/admin/convenios/{id}/borrado/:
-    get:
-      operationId: admin_convenios_borrado_retrieve
-      description: 'Base de institutos y convenios: los permisos del Django Admin.'
-      summary: Qué se borraría con el convenio
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - Administración
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BorradoPrevisto'
-          description: ''
   /api/v1/admin/convenios/opciones/:
     get:
       operationId: admin_convenios_opciones_retrieve
@@ -577,55 +560,6 @@ paths:
           description: Errores por campo.
         '404':
           description: No response body
-    delete:
-      operationId: admin_institutos_destroy
-      description: 'Base de institutos y convenios: los permisos del Django Admin.'
-      summary: Borrar un instituto
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - Administración
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MensajePanel'
-          description: ''
-        '404':
-          description: Ya no existe.
-        '409':
-          description: No se puede borrar; `detail` dice por qué.
-  /api/v1/admin/institutos/{id}/borrado/:
-    get:
-      operationId: admin_institutos_borrado_retrieve
-      description: 'Base de institutos y convenios: los permisos del Django Admin.'
-      summary: Qué se borraría con el instituto
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - Administración
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BorradoPrevisto'
-          description: ''
   /api/v1/admin/institutos/opciones/:
     get:
       operationId: admin_institutos_opciones_retrieve
@@ -2808,23 +2742,6 @@ components:
     BlankEnum:
       enum:
       - ''
-    BorradoPrevisto:
-      type: object
-      description: Lo que se borraría, como la confirmación del Django Admin.
-      properties:
-        se_puede:
-          type: boolean
-        motivo:
-          type: string
-          description: Vacío si se puede.
-        detalle:
-          type: array
-          items:
-            $ref: '#/components/schemas/CantidadBorrado'
-      required:
-      - detalle
-      - motivo
-      - se_puede
     Burbuja:
       type: object
       properties:
@@ -2916,17 +2833,6 @@ components:
       - lat
       - lng
       - localidad
-    CantidadBorrado:
-      type: object
-      properties:
-        nombre:
-          type: string
-          description: 'Ej.: `sedes`.'
-        cantidad:
-          type: integer
-      required:
-      - cantidad
-      - nombre
     CarreraBreve:
       type: object
       description: Carrera en las listas del inicio (destacadas y popularidad).
@@ -3475,9 +3381,6 @@ components:
         puede_editar:
           type: boolean
           readOnly: true
-        puede_borrar:
-          type: boolean
-          readOnly: true
         suscripcion_inicio:
           type: string
           format: date
@@ -3511,7 +3414,6 @@ components:
       - pagos_aprobados
       - plan
       - plan_nombre
-      - puede_borrar
       - puede_editar
       - suscripcion_inicio
       - suscripcion_vence
@@ -4103,9 +4005,6 @@ components:
         puede_editar:
           type: boolean
           readOnly: true
-        puede_borrar:
-          type: boolean
-          readOnly: true
         id:
           type: integer
         nombre:
@@ -4141,7 +4040,6 @@ components:
       - gestion
       - id
       - nombre
-      - puede_borrar
       - puede_editar
       - redes_sociales
       - sedes
@@ -4960,9 +4858,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Opcion'
+        institutos:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionId'
       required:
       - areas
       - fuentes
+      - institutos
       - modalidades
       - tipos_fuente
     OpcionesEditorConvenio:
@@ -5231,6 +5134,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CambiosSede'
+    PatchedNuevaCarrera:
+      type: object
+      description: Entrada del alta; las reglas son las de ``CarreraNuevaForm``.
+      properties:
+        instituto:
+          type: integer
+          nullable: true
+        nombre:
+          type: string
+        fuente:
+          type: integer
+          nullable: true
+        nueva_fuente_tipo:
+          type: string
+          description: Con una fuente nueva, reemplaza a `fuente`.
+        nueva_fuente_url:
+          type: string
+        nueva_fuente_fecha:
+          type: string
+          nullable: true
+          description: '`AAAA-MM-DD`.'
     PatchedPerfil:
       type: object
       properties:
@@ -6119,6 +6043,9 @@ components:
           type: integer
         paginas:
           type: integer
+        puede_crear:
+          type: boolean
+          description: La cuenta puede agregar carreras.
         carreras:
           type: array
           items:
@@ -6132,6 +6059,7 @@ components:
       - ordenes
       - pagina
       - paginas
+      - puede_crear
       - resumen
     RolEnum:
       enum:

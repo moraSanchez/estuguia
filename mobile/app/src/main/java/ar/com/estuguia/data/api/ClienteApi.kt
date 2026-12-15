@@ -128,8 +128,8 @@ private class TokenAuthenticator(
             val cuerpo = nuevo?.body()
             if (nuevo == null || !nuevo.isSuccessful || cuerpo == null) {
                 // Solo se cierra la sesión si el servidor rechazó el token,
-                // no por un corte de red.
-                if (nuevo != null) runBlocking { sesionStore.borrar() }
+                // no por un corte de red ni por un error del servidor.
+                if (nuevo != null && rechazaLaSesion(nuevo.code())) runBlocking { sesionStore.borrar() }
                 return null
             }
             runBlocking {
@@ -142,6 +142,9 @@ private class TokenAuthenticator(
         }
     }
 }
+
+/** Si la respuesta al refrescar dice que la sesión ya no sirve. */
+internal fun rechazaLaSesion(codigoHttp: Int): Boolean = codigoHttp == 400 || codigoHttp == 401
 
 private fun Request.conBearer(access: String): Request =
     newBuilder().header("Authorization", "Bearer $access").build()

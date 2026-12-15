@@ -25,7 +25,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Verified
@@ -194,6 +193,27 @@ fun EditorConvenioScreen(
     }
 }
 
+/** Agrega una carrera en borrador y sigue en su editor ([onCarrera]). */
+@Composable
+fun NuevaCarreraScreen(
+    onSalir: () -> Unit,
+    onCarrera: (Int) -> Unit,
+    viewModel: EditorRegistroViewModel = viewModel(factory = EditorRegistroViewModel.FactoryCarreraNueva),
+) {
+    EditorRegistro("Volver al catálogo", onSalir, viewModel, onCarrera) { estado, _, campos ->
+        Seccion(
+            "Datos de la carrera",
+            "Se agrega en borrador: no se ve en el sitio. Después completás el resto y la publicás.",
+        ) {
+            campos.Seleccion(Campo.INSTITUTO, "Instituto", buscador = true)
+            campos.Texto(Campo.NOMBRE, "Nombre de la carrera", teclado = FRASES)
+        }
+        Seccion("Fuente del dato", "De dónde sale la información. Queda registrada en la auditoría.") {
+            FuenteDelCambio(estado, campos)
+        }
+    }
+}
+
 private val FRASES =
     KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next)
 private val URL = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next)
@@ -300,6 +320,7 @@ private fun EditorRegistro(
     volver: String,
     onSalir: () -> Unit,
     viewModel: EditorRegistroViewModel,
+    onCarrera: (Int) -> Unit = {},
     contenido: @Composable ColumnScope.(EditorRegistroUiState, OpcionesRegistro, Campos) -> Unit,
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -309,6 +330,7 @@ private fun EditorRegistro(
             when (evento) {
                 is EventoEditor.Mensaje -> mensajero.mostrar(evento.aviso.texto, evento.aviso.tipo)
                 EventoEditor.Salir -> onSalir()
+                is EventoEditor.AbrirCarrera -> onCarrera(evento.id)
             }
         }
     }
@@ -338,14 +360,6 @@ private fun EditorRegistro(
         else -> CargandoPantalla()
     }
 
-    val previsto = estado.confirmarBorrado
-    if (previsto != null && registro != null) {
-        DialogoConfirmar(
-            textoConfirmarBorrado(registro.titulo, previsto),
-            viewModel::confirmarBorrado,
-            viewModel::cancelarBorrado,
-        )
-    }
     if (estado.confirmarSalir) {
         DialogoConfirmar(SALIR_SIN_GUARDAR, viewModel::confirmarSalir, viewModel::cancelarSalir)
     }
@@ -410,16 +424,6 @@ private fun Formulario(
             )
         }
         contenido(estado, opciones, Campos(estado, opciones, anclas, anclaSedes, viewModel::cambiar))
-        if (registro.puedeBorrar) {
-            BotonPanel(
-                texto = "Borrar",
-                icono = Icons.Outlined.DeleteOutline,
-                variante = VarianteAccion.Peligro,
-                habilitado = estado.enviando == null,
-                enviando = estado.enviando == AccionRegistro.Borrar,
-                onClick = viewModel::pedirBorrado,
-            )
-        }
     }
 }
 
@@ -461,8 +465,8 @@ private fun BarraGuardar(estado: EditorRegistroUiState, viewModel: EditorRegistr
                 texto = if (viewModel.esNuevo) "Agregar" else "Guardar cambios",
                 icono = Icons.Outlined.Save,
                 variante = VarianteAccion.Ok,
-                habilitado = estado.enviando == null,
-                enviando = estado.enviando == AccionRegistro.Guardar,
+                habilitado = !estado.enviando,
+                enviando = estado.enviando,
                 onClick = {
                     foco.clearFocus()
                     viewModel.guardar()

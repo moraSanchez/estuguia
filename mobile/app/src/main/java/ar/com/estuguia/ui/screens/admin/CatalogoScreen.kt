@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Search
@@ -88,6 +89,7 @@ private const val INDICE_FILTROS = 2
 fun CatalogoScreen(
     onSeccion: (SeccionPanel) -> Unit,
     onEditar: (Int) -> Unit,
+    onNueva: () -> Unit,
     viewModel: CatalogoViewModel = viewModel(factory = CatalogoViewModel.Factory),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -136,6 +138,14 @@ fun CatalogoScreen(
                             onElegir = onSeccion,
                             modifier = Modifier.padding(top = 16.dp, bottom = 12.dp),
                         )
+                        if (datos.puedeCrear) {
+                            BotonPanel(
+                                texto = "Nueva carrera",
+                                icono = Icons.Outlined.Add,
+                                variante = VarianteAccion.Ok,
+                                onClick = onNueva,
+                            )
+                        }
                     }
                 }
                 item(key = "tarjetas") {

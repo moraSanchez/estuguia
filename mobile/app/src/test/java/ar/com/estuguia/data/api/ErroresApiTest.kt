@@ -7,6 +7,11 @@ import org.junit.Test
 class ErroresApiTest {
 
     @Test
+    fun soloUnRechazoDelTokenCierraLaSesion() {
+        assertEquals(listOf(400, 401), listOf(400, 401, 429, 500, 503).filter(::rechazaLaSesion))
+    }
+
+    @Test
     fun erroresPorCampoDeDrf() {
         val cuerpo = """
             {"email": ["Ya existe una cuenta con este correo."],

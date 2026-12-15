@@ -9,8 +9,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -459,7 +460,7 @@ private fun TarjetaPregunta(
 private fun OpcionEscalaBoton(opcion: OpcionEscala, elegida: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .then(
                 if (elegida) {
                     Modifier
@@ -477,7 +478,15 @@ private fun OpcionEscalaBoton(opcion: OpcionEscala, elegida: Boolean, modifier: 
     ) {
         val color = if (elegida) Color.White else EstuColores.Slate600
         Text("${opcion.valor}", style = estiloDisplay(16).copy(lineHeight = 16.sp), color = color)
-        Text(opcion.etiqueta, style = estilo(10, FontWeight.SemiBold).copy(lineHeight = 10.sp), color = color, maxLines = 1)
+        // Son cinco por fila: con letra muy grande la etiqueta se cortaría,
+        // así que crece hasta un 30 %.
+        val tamanio = 10.sp * (1.3f / LocalDensity.current.fontScale).coerceAtMost(1f)
+        Text(
+            opcion.etiqueta,
+            style = estilo(10, FontWeight.SemiBold).copy(fontSize = tamanio, lineHeight = tamanio),
+            color = color,
+            maxLines = 1,
+        )
     }
 }
 

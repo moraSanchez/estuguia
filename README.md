@@ -69,6 +69,15 @@ estuguia.apiBaseUrl=http://10.0.2.2:8000/api/v1/
 - Después de cambiarla, hacé *Sync Project with Gradle Files* en Android
   Studio para que se regenere `BuildConfig`.
 
+### Compilación de release
+
+1. En `mobile/local.properties`, poné la URL publicada, con `https://`.
+   Con una `http://` la app compila, pero no se conecta.
+2. En Android Studio, *Build → Generate Signed App Bundle or APK* y elegí
+   la clave de release. La clave y su contraseña no se versionan.
+3. Para que funcione «Continuar con Google», registrá también la huella
+   SHA-1 de esa clave (ver abajo).
+
 ### Continuar con Google
 
 1. En `mobile/local.properties`, cargá el client ID **web** de Google, el

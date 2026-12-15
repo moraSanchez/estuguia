@@ -130,6 +130,21 @@ class CarreraEditorForm(FuenteEditorMixin, forms.ModelForm):
         return datos
 
 
+class CarreraNuevaForm(FuenteEditorMixin, forms.ModelForm):
+    """Lo mínimo para cargar una carrera: queda en borrador."""
+
+    quiere_publicar = False
+
+    class Meta:
+        model = Carrera
+        fields = ["instituto", "nombre", "fuente"]
+
+    def clean(self):
+        datos = super().clean()
+        self.validar_fuente(datos)
+        return datos
+
+
 # ---------------------------------------------------------------------
 # Sedes e inscripción
 # ---------------------------------------------------------------------

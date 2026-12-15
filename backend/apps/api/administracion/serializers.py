@@ -200,6 +200,9 @@ class RevisionCatalogoSerializer(serializers.Serializer):
     orden = serializers.CharField(help_text="El que se aplicó.")
     pagina = serializers.IntegerField()
     paginas = serializers.IntegerField()
+    puede_crear = serializers.BooleanField(
+        help_text="La cuenta puede agregar carreras."
+    )
     carreras = CarreraRevisionSerializer(many=True)
 
 
@@ -238,6 +241,7 @@ class OpcionesEditorSerializer(serializers.Serializer):
     fuentes = OpcionIdSerializer(many=True)
     tipos_fuente = OpcionSerializer(many=True)
     modalidades = OpcionSerializer(many=True)
+    institutos = OpcionIdSerializer(many=True)
 
 
 class SedeEditorSerializer(serializers.Serializer):
@@ -354,6 +358,22 @@ class CambiosCarreraSerializer(serializers.Serializer):
     )
     periodos = CambiosPeriodoSerializer(
         many=True, help_text="Igual que `ofertas`."
+    )
+
+
+class NuevaCarreraSerializer(serializers.Serializer):
+    """Entrada del alta; las reglas son las de ``CarreraNuevaForm``."""
+
+    instituto = serializers.IntegerField(allow_null=True)
+    nombre = serializers.CharField(allow_blank=True)
+    fuente = serializers.IntegerField(allow_null=True)
+    nueva_fuente_tipo = serializers.CharField(
+        allow_blank=True,
+        help_text="Con una fuente nueva, reemplaza a `fuente`.",
+    )
+    nueva_fuente_url = serializers.CharField(allow_blank=True)
+    nueva_fuente_fecha = serializers.CharField(
+        allow_blank=True, allow_null=True, help_text="`AAAA-MM-DD`."
     )
 
 
@@ -650,13 +670,9 @@ class _PermisosRegistroSerializer(serializers.Serializer):
     """Los permisos de la cuenta sobre el registro, en el contexto."""
 
     puede_editar = serializers.SerializerMethodField()
-    puede_borrar = serializers.SerializerMethodField()
 
     def get_puede_editar(self, registro) -> bool:
         return self.context["puede_editar"]
-
-    def get_puede_borrar(self, registro) -> bool:
-        return self.context["puede_borrar"]
 
 
 class InstitutoPanelSerializer(serializers.Serializer):
@@ -828,16 +844,3 @@ class CambiosConvenioSerializer(serializers.Serializer):
 class ConvenioGuardadoSerializer(serializers.Serializer):
     mensaje = serializers.CharField()
     convenio = ConvenioEditorSerializer()
-
-
-class CantidadBorradoSerializer(serializers.Serializer):
-    nombre = serializers.CharField(help_text="Ej.: `sedes`.")
-    cantidad = serializers.IntegerField()
-
-
-class BorradoPrevistoSerializer(serializers.Serializer):
-    """Lo que se borraría, como la confirmación del Django Admin."""
-
-    se_puede = serializers.BooleanField()
-    motivo = serializers.CharField(help_text="Vacío si se puede.")
-    detalle = CantidadBorradoSerializer(many=True)

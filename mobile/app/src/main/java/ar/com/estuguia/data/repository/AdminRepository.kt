@@ -2,7 +2,6 @@ package ar.com.estuguia.data.repository
 
 import ar.com.estuguia.data.api.EstuGuiaApi
 import ar.com.estuguia.data.model.AccionModeracionRequest
-import ar.com.estuguia.data.model.BorradoPrevisto
 import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraGuardada
 import ar.com.estuguia.data.model.CerrarAlertaRequest
@@ -64,6 +63,8 @@ class AdminRepository(
     suspend fun guardarCarrera(id: Int, cambios: JsonObject): CarreraGuardada =
         conPermiso { api.guardarCarrera(id, cambios) }
 
+    suspend fun agregarCarrera(datos: JsonObject): CarreraGuardada = conPermiso { api.agregarCarrera(datos) }
+
     suspend fun darDeBajaCarrera(id: Int): CarreraGuardada = conPermiso { api.darDeBajaCarrera(id) }
 
     suspend fun moderacion(filtro: String, pagina: Int): Moderacion =
@@ -119,10 +120,6 @@ class AdminRepository(
     suspend fun guardarInstituto(id: Int, cambios: JsonObject): InstitutoGuardado =
         conPermiso { api.guardarInstituto(id, cambios) }
 
-    suspend fun borradoInstituto(id: Int): BorradoPrevisto = conPermiso { api.borradoInstituto(id) }
-
-    suspend fun borrarInstituto(id: Int): MensajePanel = conPermiso { api.borrarInstituto(id) }
-
     suspend fun convenios(filtros: FiltrosRegistros): ConveniosPanel =
         conPermiso { api.conveniosEquipo(filtros.consulta()) }
 
@@ -134,10 +131,6 @@ class AdminRepository(
 
     suspend fun guardarConvenio(id: Int, cambios: JsonObject): ConvenioGuardado =
         conPermiso { api.guardarConvenio(id, cambios) }
-
-    suspend fun borradoConvenio(id: Int): BorradoPrevisto = conPermiso { api.borradoConvenio(id) }
-
-    suspend fun borrarConvenio(id: Int): MensajePanel = conPermiso { api.borrarConvenio(id) }
 
     private suspend fun <T> conPermiso(pedir: suspend () -> T): T = try {
         pedir()

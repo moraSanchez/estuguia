@@ -87,8 +87,8 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 17 | `leads/reenviar/` | `EsEquipo` + `PuedeVerLeads` | `{leads: [ids]}`: reenvía las pendientes o con error de envío |
 | 18 | `institutos/`, `convenios/` | `EsEquipo` + `PermisoDeModelo` | `GET`: la lista, con los filtros y la búsqueda del admin (25 por página). `POST`: agregar |
 | 18 | `institutos/opciones/`, `convenios/opciones/` | `EsEquipo` + `PermisoDeModelo` | Las listas de cada editor |
-| 18 | `institutos/{id}/`, `convenios/{id}/` | `EsEquipo` + `PermisoDeModelo` | `GET`: los datos para editar (el instituto, con sus sedes). `PATCH`: guardar. `DELETE`: borrar |
-| 18 | `institutos/{id}/borrado/`, `convenios/{id}/borrado/` | `EsEquipo` + `PermisoDeModelo` | Qué se borraría en cadena, o por qué no se puede |
+| 18 | `institutos/{id}/`, `convenios/{id}/` | `EsEquipo` + `PermisoDeModelo` | `GET`: los datos para editar (el instituto, con sus sedes). `PATCH`: guardar |
+| 19 | `carreras/` | `EsEquipo` + `PermisoDeModelo` | `POST`: agregar una carrera en borrador, con instituto, nombre y fuente |
 
 **`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
 `/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
@@ -161,22 +161,36 @@ confirmación.
 **Institutos y convenios** (Bloque 18). También están solo en el Django
 Admin. Se hicieron juntos, aunque el plan los separaba en dos bloques.
 `PermisoDeModelo` exige, además de ser del equipo, el permiso de Django de
-cada acción (`view`, `add`, `change` o `delete`); las sedes tienen los
-suyos. Las reglas están en `catalogo/forms.py` y las escrituras en
+cada acción (`view`, `add` o `change`); las sedes tienen los suyos. Las reglas están en `catalogo/forms.py` y las escrituras en
 `catalogo/services.py`:
 
 - Guardar un instituto o sus sedes pide siempre la fuente del cambio, que
   queda en la auditoría. La app manda solo lo que cambió.
 - Un CUE repetido ahora da un error en su campo, también en el admin.
-- Borrar usa la comprobación del admin (`get_deleted_objects`), con sus
-  mismos bloqueos: no se borra un instituto con sedes o solicitudes, ni un
-  convenio con pagos. Si no se puede, responde 409 con el motivo.
+- No se borran desde la app ni desde la API, solo en el Django Admin:
+  borrar un instituto también borra sus carreras y no se puede deshacer.
 
 En la app, las redes sociales se escriben una por línea en lugar de en
 JSON, y de la verificación se elige solo el día. Las localidades nuevas se
 siguen cargando en el admin.
 
-Plan: cierre (19).
+**Cierre** (Bloque 19). `apps/api/tests/test_permisos.py` recorre todas
+las rutas de la API: sin sesión responden 401, salvo las públicas de su
+lista, y las de `admin/` responden 403 a una estudiante. En la app:
+
+- La sesión se cierra solo si el servidor rechaza el token (400 o 401).
+  Antes también la cerraba un error del servidor (5xx).
+- Al vencer la sesión, el ingreso muestra un aviso.
+- La barra superior, la escala del test y los contadores crecen con el
+  tamaño de letra del teléfono.
+
+«Nueva carrera» está en la pestaña Catálogo para quien tiene el permiso
+`add_carrera`. Pide instituto, nombre y fuente, la agrega en borrador y
+abre el editor, donde se completa y se publica con las reglas de siempre.
+
+Siguen solo en el Django Admin, por decisión del equipo: borrar
+institutos y convenios, y la consulta de pagos, auditoría, fuentes de
+datos, áreas, localidades y accesos.
 
 ## Endpoints que cambiaron
 

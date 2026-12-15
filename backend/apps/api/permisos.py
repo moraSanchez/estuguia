@@ -52,9 +52,7 @@ class PermisoDeModelo(BasePermission):
     """El permiso que pide el Django Admin sobre ``view.modelo``."""
 
     message = "Tu cuenta no tiene permiso para hacer eso."
-    ACCIONES = {
-        "POST": ("add",), "PATCH": ("change",), "DELETE": ("delete",),
-    }
+    ACCIONES = {"POST": ("add",), "PATCH": ("change",)}
 
     def has_permission(self, request, view):
         acciones = self.ACCIONES.get(request.method, ("view", "change"))

@@ -1,6 +1,5 @@
 package ar.com.estuguia.ui.screens.admin
 
-import ar.com.estuguia.data.model.BorradoPrevisto
 import ar.com.estuguia.data.model.ConvenioEditor
 import ar.com.estuguia.data.model.ConvenioPanel
 import ar.com.estuguia.data.model.InstitutoEditor
@@ -110,6 +109,18 @@ data class FormularioRegistro(
             sedes = instituto?.sedes.orEmpty().map(FilaSede::de),
         )
 
+        /** Lo mínimo para cargar una carrera; el resto va en su editor. */
+        fun carreraNueva(hoy: LocalDate = LocalDate.now(ZONA_ARGENTINA)) = FormularioRegistro(
+            linkedMapOf(
+                Campo.INSTITUTO to "",
+                Campo.NOMBRE to "",
+                Campo.FUENTE to "",
+                Campo.FUENTE_TIPO to "",
+                Campo.FUENTE_URL to "",
+                Campo.FUENTE_FECHA to hoy.toString(),
+            ),
+        )
+
         /** Un convenio nuevo arranca con los valores iniciales del admin. */
         fun de(convenio: ConvenioEditor?) = FormularioRegistro(
             linkedMapOf(
@@ -202,12 +213,6 @@ fun erroresDelRegistro(
 ): Pair<Map<String, String>, String?> {
     val (deCampos, otros) = errores.entries.partition { it.key in formulario.valores }
     return deCampos.associate { it.toPair() } to otros.joinToString(" ") { it.value }.ifBlank { null }
-}
-
-/** La confirmación del admin, con todo lo que se borra en cadena. */
-fun textoConfirmarBorrado(titulo: String, previsto: BorradoPrevisto): String {
-    val detalle = previsto.detalle.joinToString(", ") { "${it.nombre}: ${it.cantidad}" }
-    return "¿Borrar «$titulo»? Se borra todo esto: $detalle. No se puede deshacer."
 }
 
 fun textoVerificado(iso: String?): String =

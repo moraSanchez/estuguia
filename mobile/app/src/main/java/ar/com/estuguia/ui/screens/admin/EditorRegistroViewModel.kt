@@ -13,10 +13,8 @@ import ar.com.estuguia.data.api.mensajeHttp
 import ar.com.estuguia.data.api.mensajeParaUsuario
 import ar.com.estuguia.data.api.parsearErroresDeCampo
 import ar.com.estuguia.data.api.parsearErroresDeFilas
-import ar.com.estuguia.data.model.BorradoPrevisto
 import ar.com.estuguia.data.model.ConvenioEditor
 import ar.com.estuguia.data.model.InstitutoEditor
-import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.Opcion
 import ar.com.estuguia.data.model.OpcionId
 import ar.com.estuguia.data.repository.AdminRepository
@@ -43,9 +41,10 @@ data class Registro(
     val titulo: String,
     val formulario: FormularioRegistro,
     val puedeEditar: Boolean,
-    val puedeBorrar: Boolean,
     val instituto: InstitutoEditor? = null,
     val convenio: ConvenioEditor? = null,
+    /** El id de la carrera recién agregada: sigue en su editor. */
+    val carrera: Int? = null,
 )
 
 data class OpcionesRegistro(
@@ -54,7 +53,7 @@ data class OpcionesRegistro(
     val localidades: List<Pair<Int?, String>> = emptyList(),
 )
 
-/** Lo que cambia entre editar un instituto y un convenio. */
+/** Lo que cambia entre un instituto, un convenio y una carrera nueva. */
 interface OrigenRegistro {
     fun nuevo(): Registro
     suspend fun opciones(): OpcionesRegistro
@@ -62,8 +61,6 @@ interface OrigenRegistro {
 
     /** Sin [id], lo agrega. Devuelve el mensaje y lo guardado. */
     suspend fun guardar(id: Int?, cambios: JsonObject): Pair<String, Registro>
-    suspend fun borradoPrevisto(id: Int): BorradoPrevisto
-    suspend fun borrar(id: Int): MensajePanel
 }
 
 private fun conVacia(texto: String, opciones: List<Opcion>) =
@@ -74,7 +71,7 @@ private fun porId(texto: String, opciones: List<OpcionId>) =
 
 class OrigenInstitutos(private val admin: AdminRepository) : OrigenRegistro {
     override fun nuevo() = Registro(
-        "Nuevo instituto", FormularioRegistro.de(null as InstitutoEditor?), puedeEditar = true, puedeBorrar = false,
+        "Nuevo instituto", FormularioRegistro.de(null as InstitutoEditor?), puedeEditar = true,
     )
 
     override suspend fun opciones() = admin.opcionesInstituto().let { opciones ->
@@ -96,22 +93,17 @@ class OrigenInstitutos(private val admin: AdminRepository) : OrigenRegistro {
         return guardado.mensaje to registro(guardado.instituto)
     }
 
-    override suspend fun borradoPrevisto(id: Int) = admin.borradoInstituto(id)
-
-    override suspend fun borrar(id: Int) = admin.borrarInstituto(id)
-
     private fun registro(instituto: InstitutoEditor) = Registro(
         titulo = instituto.nombre,
         formulario = FormularioRegistro.de(instituto),
         puedeEditar = instituto.puedeEditar,
-        puedeBorrar = instituto.puedeBorrar,
         instituto = instituto,
     )
 }
 
 class OrigenConvenios(private val admin: AdminRepository) : OrigenRegistro {
     override fun nuevo() = Registro(
-        "Nuevo convenio", FormularioRegistro.de(null as ConvenioEditor?), puedeEditar = true, puedeBorrar = false,
+        "Nuevo convenio", FormularioRegistro.de(null as ConvenioEditor?), puedeEditar = true,
     )
 
     override suspend fun opciones() = admin.opcionesConvenio().let { opciones ->
@@ -133,20 +125,35 @@ class OrigenConvenios(private val admin: AdminRepository) : OrigenRegistro {
         return guardado.mensaje to registro(guardado.convenio)
     }
 
-    override suspend fun borradoPrevisto(id: Int) = admin.borradoConvenio(id)
-
-    override suspend fun borrar(id: Int) = admin.borrarConvenio(id)
-
     private fun registro(convenio: ConvenioEditor) = Registro(
         titulo = "${convenio.institutoNombre} — ${convenio.tipoNombre}",
         formulario = FormularioRegistro.de(convenio),
         puedeEditar = convenio.puedeEditar,
-        puedeBorrar = convenio.puedeBorrar,
         convenio = convenio,
     )
 }
 
-enum class AccionRegistro { Guardar, Borrar }
+/** Solo el alta: después se completa y se publica en [EditorCarreraScreen]. */
+class OrigenCarreraNueva(private val admin: AdminRepository) : OrigenRegistro {
+    override fun nuevo() = Registro("Nueva carrera", FormularioRegistro.carreraNueva(), puedeEditar = true)
+
+    override suspend fun opciones() = admin.opcionesEditor().let { opciones ->
+        OpcionesRegistro(
+            mapOf(
+                Campo.INSTITUTO to porId("Elegí el instituto", opciones.institutos),
+                Campo.FUENTE to porId("Elegí la fuente", opciones.fuentes),
+                Campo.FUENTE_TIPO to conVacia("Elegí el tipo", opciones.tiposFuente),
+            ),
+        )
+    }
+
+    override suspend fun traer(id: Int): Registro = error("Una carrera se edita en su propio editor.")
+
+    override suspend fun guardar(id: Int?, cambios: JsonObject): Pair<String, Registro> {
+        val guardada = admin.agregarCarrera(cambios)
+        return guardada.mensaje to nuevo().copy(carrera = guardada.carrera.id)
+    }
+}
 
 data class EditorRegistroUiState(
     /** Lo guardado en el servidor; `null` hasta la primera respuesta. */
@@ -163,14 +170,13 @@ data class EditorRegistroUiState(
     val error: Boolean = false,
     /** 403: el mensaje del servidor. */
     val sinPermiso: String? = null,
-    val enviando: AccionRegistro? = null,
-    val confirmarBorrado: BorradoPrevisto? = null,
+    val enviando: Boolean = false,
     val confirmarSalir: Boolean = false,
 ) {
     val hayCambios: Boolean get() = registro != null && formulario != registro.formulario
 
     /** Se puede escribir: tiene permiso y no se está guardando. */
-    val habilitado: Boolean get() = enviando == null && registro?.puedeEditar == true
+    val habilitado: Boolean get() = !enviando && registro?.puedeEditar == true
 }
 
 class EditorRegistroViewModel(
@@ -236,7 +242,7 @@ class EditorRegistroViewModel(
     }
 
     private fun sePuedeRefrescar() = _estado.value.run {
-        registro != null && !hayCambios && enviando == null && sede == null
+        registro != null && !hayCambios && !enviando && sede == null
     }
 
     private fun recibir(registro: Registro, opciones: OpcionesRegistro? = null) = _estado.update {
@@ -291,12 +297,12 @@ class EditorRegistroViewModel(
             viewModelScope.launch { avisar(REVISAR_CAMPOS, TipoMensaje.Error) }
             return
         }
-        enviar(AccionRegistro.Guardar) {
+        enviar {
             val (mensaje, registro) = origen.guardar(id, estado.formulario.aCambios(original))
             recibir(registro)
             avisar(mensaje, TipoMensaje.Exito)
             if (id == null) {
-                _eventos.send(EventoEditor.Salir)
+                _eventos.send(registro.carrera?.let { EventoEditor.AbrirCarrera(it) } ?: EventoEditor.Salir)
             } else if (estado.formulario[Campo.FUENTE_URL].isNotBlank()) {
                 // La fuente recién cargada todavía no está en la lista.
                 runCatching { origen.opciones() }.onSuccess { nuevas -> _estado.update { it.copy(opciones = nuevas) } }
@@ -304,34 +310,9 @@ class EditorRegistroViewModel(
         }
     }
 
-    /** Primero se pregunta al servidor qué se borraría, como en el admin. */
-    fun pedirBorrado() {
-        if (id == null) return
-        enviar(AccionRegistro.Borrar) {
-            val previsto = origen.borradoPrevisto(id)
-            if (previsto.sePuede) {
-                _estado.update { it.copy(confirmarBorrado = previsto) }
-            } else {
-                avisar(previsto.motivo, TipoMensaje.Aviso)
-            }
-        }
-    }
-
-    fun cancelarBorrado() = _estado.update { it.copy(confirmarBorrado = null) }
-
-    fun confirmarBorrado() {
-        cancelarBorrado()
-        if (id == null) return
-        enviar(AccionRegistro.Borrar) {
-            val mensaje = origen.borrar(id)
-            avisar(mensaje.texto, tipoDe(mensaje))
-            _eventos.send(EventoEditor.Salir)
-        }
-    }
-
-    private fun enviar(accion: AccionRegistro, pedir: suspend () -> Unit) {
-        if (_estado.value.enviando != null || _estado.value.registro == null) return
-        _estado.update { it.copy(enviando = accion) }
+    private fun enviar(pedir: suspend () -> Unit) {
+        if (_estado.value.enviando || _estado.value.registro == null) return
+        _estado.update { it.copy(enviando = true) }
         viewModelScope.launch {
             try {
                 pedir()
@@ -344,7 +325,7 @@ class EditorRegistroViewModel(
                     else -> avisar(error.mensajeParaUsuario(), TipoMensaje.Error)
                 }
             } finally {
-                _estado.update { it.copy(enviando = null) }
+                _estado.update { it.copy(enviando = false) }
             }
         }
     }
@@ -400,6 +381,12 @@ class EditorRegistroViewModel(
                 EditorRegistroViewModel(
                     OrigenInstitutos(app.contenedor.adminRepository), ruta.id.takeIf { it != 0 },
                 )
+            }
+        }
+        val FactoryCarreraNueva = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as EstuGuiaApp
+                EditorRegistroViewModel(OrigenCarreraNueva(app.contenedor.adminRepository), id = null)
             }
         }
         val FactoryConvenio = viewModelFactory {

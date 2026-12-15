@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -211,7 +211,7 @@ private fun FilaConsulta(consulta: ConsultaLista, onAbrir: () -> Unit) {
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
-                            .height(20.dp)
+                            .heightIn(min = 20.dp)
                             .widthIn(min = 20.dp)
                             .background(EstuColores.Rose500, CircleShape)
                             .padding(horizontal = 6.dp)

@@ -121,6 +121,8 @@ data class RevisionCatalogo(
     val orden: String,
     val pagina: Int,
     val paginas: Int,
+    /** La cuenta tiene permiso para agregar carreras. */
+    @SerialName("puede_crear") val puedeCrear: Boolean = false,
     val carreras: List<CarreraRevision>,
 )
 
@@ -255,6 +257,8 @@ data class OpcionesEditor(
     val fuentes: List<OpcionId>,
     @SerialName("tipos_fuente") val tiposFuente: List<Opcion>,
     val modalidades: List<Opcion>,
+    /** Para una carrera nueva. */
+    val institutos: List<OpcionId>,
 )
 
 @Serializable
@@ -442,7 +446,6 @@ data class InstitutoEditor(
     @SerialName("verificado_en") val verificadoEn: String? = null,
     val sedes: List<SedeInstituto>,
     @SerialName("puede_editar") val puedeEditar: Boolean,
-    @SerialName("puede_borrar") val puedeBorrar: Boolean,
 )
 
 @Serializable
@@ -521,7 +524,6 @@ data class ConvenioEditor(
     val pagos: Int,
     @SerialName("pagos_aprobados") val pagosAprobados: Int,
     @SerialName("puede_editar") val puedeEditar: Boolean,
-    @SerialName("puede_borrar") val puedeBorrar: Boolean,
 )
 
 @Serializable
@@ -535,15 +537,3 @@ data class OpcionesConvenio(
 
 @Serializable
 data class ConvenioGuardado(val mensaje: String, val convenio: ConvenioEditor)
-
-/** Lo que se borraría con un registro, como la confirmación del Django Admin. */
-@Serializable
-data class BorradoPrevisto(
-    @SerialName("se_puede") val sePuede: Boolean,
-    /** Vacío si se puede. */
-    val motivo: String,
-    val detalle: List<CantidadBorrado>,
-)
-
-@Serializable
-data class CantidadBorrado(val nombre: String, val cantidad: Int)

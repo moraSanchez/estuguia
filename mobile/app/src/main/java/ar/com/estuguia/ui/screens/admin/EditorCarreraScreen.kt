@@ -104,6 +104,7 @@ fun EditorCarreraScreen(
             when (evento) {
                 is EventoEditor.Mensaje -> mensajero.mostrar(evento.aviso.texto, evento.aviso.tipo)
                 EventoEditor.Salir -> onSalir()
+                is EventoEditor.AbrirCarrera -> Unit // Solo la manda «Nueva carrera».
             }
         }
     }

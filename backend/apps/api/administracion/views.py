@@ -26,6 +26,7 @@ from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo import services as catalogo_services
 from apps.catalogo.forms import (
     CarreraEditorForm,
+    CarreraNuevaForm,
     ConvenioEditorForm,
     InstitutoEditorForm,
     errores_de_filas,
@@ -34,7 +35,13 @@ from apps.catalogo.forms import (
     periodos_desde_filas,
     sedes_desde_filas,
 )
-from apps.catalogo.models import Convenio, Instituto, OfertaSede, Sede
+from apps.catalogo.models import (
+    Carrera,
+    Convenio,
+    Instituto,
+    OfertaSede,
+    Sede,
+)
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
 from apps.interacciones import auditoria as leads_auditoria
@@ -46,7 +53,6 @@ from apps.monitoreo import services as monitoreo_services
 from .serializers import (
     AccionPublicacionSerializer,
     AccionRespuestaSerializer,
-    BorradoPrevistoSerializer,
     CambiosCarreraSerializer,
     CambiosConvenioSerializer,
     CambiosInstitutoSerializer,
@@ -66,6 +72,7 @@ from .serializers import (
     ModeracionHechaSerializer,
     ModeracionSerializer,
     MonitoreoSerializer,
+    NuevaCarreraSerializer,
     OpcionesEditorConvenioSerializer,
     OpcionesEditorSerializer,
     OpcionesInstitutoSerializer,
@@ -170,6 +177,7 @@ class CatalogoView(_EquipoView):
             "orden": datos["orden"],
             "pagina": pagina.number,
             "paginas": pagina.paginator.num_pages,
+            "puede_crear": tiene_permiso(request.user, "add", Carrera),
             "carreras": pagina.object_list,
         }).data)
 
@@ -211,18 +219,53 @@ class _CarreraEquipoView(_EquipoView):
             raise NotFound("Esa carrera ya no existe.")
         return carrera
 
-    def guardada(self, pk, mensaje):
+    def guardada(self, pk, mensaje, codigo=status.HTTP_200_OK):
         return Response(CarreraGuardadaSerializer({
             "mensaje": mensaje, "carrera": self.carrera(pk),
-        }).data)
+        }).data, status=codigo)
+
+
+class CarrerasView(_CarreraEquipoView):
+    """El alta no está en `/panel/`: pide el permiso del Django Admin."""
+
+    permission_classes = [EsEquipo, PermisoDeModelo]
+    modelo = Carrera
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Agregar una carrera",
+        description="Queda en borrador; el resto de los datos se completa "
+                    "con `PATCH`. Pide el permiso de Django para agregar "
+                    "carreras; si no, 403.",
+        request=NuevaCarreraSerializer(partial=True),
+        responses={
+            201: CarreraGuardadaSerializer,
+            400: OpenApiResponse(description="Errores por campo."),
+        },
+    )
+    def post(self, request):
+        entrada = NuevaCarreraSerializer(data=request.data, partial=True)
+        entrada.is_valid(raise_exception=True)
+        form = CarreraNuevaForm(entrada.validated_data)
+        if not form.is_valid():
+            return Response(
+                errores_por_campo(form), status=status.HTTP_400_BAD_REQUEST
+            )
+        carrera = catalogo_services.crear_carrera(form, admin=request.user)
+        return self.guardada(
+            carrera.pk,
+            f"«{carrera.nombre}» agregada en borrador. Completá los datos "
+            "para publicarla.",
+            status.HTTP_201_CREATED,
+        )
 
 
 class OpcionesEditorView(_EquipoView):
     @extend_schema(
         tags=ETIQUETA,
         summary="Opciones del editor de carreras",
-        description="Áreas, fuentes ya cargadas, tipos de fuente y "
-                    "modalidades.",
+        description="Áreas, fuentes ya cargadas, tipos de fuente, "
+                    "modalidades e institutos (para una carrera nueva).",
         responses=OpcionesEditorSerializer,
     )
     def get(self, request):
@@ -234,6 +277,7 @@ class OpcionesEditorView(_EquipoView):
                 campos["nueva_fuente_tipo"].choices[1:]
             ),
             "modalidades": _opciones(OfertaSede.Modalidad.choices),
+            "institutos": catalogo_selectors.institutos_para_resenas(),
         }).data)
 
 
@@ -678,7 +722,6 @@ class _RegistroView(_EquipoView):
         usuario = self.request.user
         return {
             "puede_editar": tiene_permiso(usuario, "change", self.modelo),
-            "puede_borrar": tiene_permiso(usuario, "delete", self.modelo),
         }
 
     def detalle(self, pk):
@@ -713,38 +756,6 @@ class _RegistroView(_EquipoView):
             self.modelo._meta.verbose_name_plural: pagina.object_list,
             **extra,
         }
-
-    def borrado(self, pk):
-        previsto = catalogo_services.borrado_previsto(
-            self.registro(pk), self.request
-        )
-        return Response(BorradoPrevistoSerializer({
-            "se_puede": not previsto.motivo,
-            "motivo": previsto.motivo,
-            "detalle": [
-                {"nombre": nombre, "cantidad": cantidad}
-                for nombre, cantidad in previsto.detalle
-            ],
-        }).data)
-
-    def borrar(self, pk):
-        registro = self.registro(pk)
-        nombre = str(registro)
-        motivo = catalogo_services.borrar_registro(registro, self.request)
-        if motivo:
-            return Response(
-                {"detail": motivo}, status=status.HTTP_409_CONFLICT
-            )
-        return _mensaje(("exito", f"Se borró «{nombre}»."))
-
-
-RESPUESTAS_BORRAR = {
-    200: MensajePanelSerializer,
-    404: OpenApiResponse(description="Ya no existe."),
-    409: OpenApiResponse(
-        description="No se puede borrar; `detail` dice por qué."
-    ),
-}
 
 
 class _InstitutoView(_RegistroView):
@@ -893,22 +904,6 @@ class InstitutoView(_InstitutoView):
     def patch(self, request, pk):
         return self.guardar(self.registro(pk))
 
-    @extend_schema(
-        tags=ETIQUETA, summary="Borrar un instituto",
-        responses=RESPUESTAS_BORRAR,
-    )
-    def delete(self, request, pk):
-        return self.borrar(pk)
-
-
-class BorradoInstitutoView(_InstitutoView):
-    @extend_schema(
-        tags=ETIQUETA, summary="Qué se borraría con el instituto",
-        responses=BorradoPrevistoSerializer,
-    )
-    def get(self, request, pk):
-        return self.borrado(pk)
-
 
 def _opciones_convenio():
     return {
@@ -1045,19 +1040,3 @@ class ConvenioView(_ConvenioView):
     )
     def patch(self, request, pk):
         return self.guardar(self.registro(pk))
-
-    @extend_schema(
-        tags=ETIQUETA, summary="Borrar un convenio",
-        responses=RESPUESTAS_BORRAR,
-    )
-    def delete(self, request, pk):
-        return self.borrar(pk)
-
-
-class BorradoConvenioView(_ConvenioView):
-    @extend_schema(
-        tags=ETIQUETA, summary="Qué se borraría con el convenio",
-        responses=BorradoPrevistoSerializer,
-    )
-    def get(self, request, pk):
-        return self.borrado(pk)

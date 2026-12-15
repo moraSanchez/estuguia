@@ -7,7 +7,7 @@ from django.contrib.auth.models import Permission
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.catalogo.models import Carrera, Convenio, Instituto, OfertaSede, Sede
+from apps.catalogo.models import Convenio, Instituto, OfertaSede, Sede
 from apps.suscripciones.models import PagoSuscripcion
 from apps.trazabilidad.models import Auditoria, FuenteDato
 
@@ -65,8 +65,6 @@ def _codigos(api, instituto, convenio):
             ).status_code,
             api.get(url(uno, pk)).status_code,
             api.patch(url(uno, pk), {}, format="json").status_code,
-            api.get(url(f"borrado-{uno}", pk)).status_code,
-            api.delete(url(uno, pk)).status_code,
         }
     return codigos
 
@@ -95,7 +93,7 @@ def test_los_permisos_del_admin(
     dar("view_instituto")
     assert api.get(INSTITUTOS).json()["puede_crear"] is False
     datos = api.get(url("instituto", instituto.pk)).json()
-    assert (datos["puede_editar"], datos["puede_borrar"]) == (False, False)
+    assert datos["puede_editar"] is False
     cambios = {"telefono": "4444", "fuente": fuente.pk}
     uno = url("instituto", instituto.pk)
     assert api.patch(uno, cambios, format="json").status_code == 403
@@ -105,7 +103,6 @@ def test_los_permisos_del_admin(
     respuesta = api.patch(uno, cambios, format="json")
     assert respuesta.status_code == 200
     assert respuesta.json()["instituto"]["puede_editar"] is True
-    assert api.delete(uno).status_code == 403
     cambios["sedes"] = [{
         "direccion": "Calle 1", "localidad": localidad.pk,
         "lat": "", "lng": "", "cueanexo": "",
@@ -355,69 +352,34 @@ def test_opciones(equipo, localidad, fuente, instituto):
     assert [p["valor"] for p in datos["planes"]] == Convenio.Plan.values
 
 
+def test_no_se_borran_desde_la_app(equipo, instituto, convenio):
+    """Borrar queda solo en el Django Admin."""
+    for nombre, pk in (
+        ("instituto", instituto.pk), ("convenio", convenio.pk),
+    ):
+        assert equipo.delete(url(nombre, pk)).status_code == 405
+        assert "puede_borrar" not in equipo.get(url(nombre, pk)).json()
+    assert Instituto.objects.exists() and Convenio.objects.exists()
+
+
 # ---------------------------------------------------------------------
-# Borrar
+# Convenios
 # ---------------------------------------------------------------------
-def test_borrar_un_instituto(equipo, cliente_admin, instituto, carrera):
-    previsto = equipo.get(url("borrado-instituto", instituto.pk)).json()
-    assert previsto["se_puede"] and previsto["motivo"] == ""
-    admin = cliente_admin.get(
-        reverse("admin:catalogo_instituto_delete", args=[instituto.pk])
-    )
-    assert {d["nombre"]: d["cantidad"] for d in previsto["detalle"]} == {
-        str(nombre): total for nombre, total in admin.context["model_count"]
-    } == {"institutos": 1, "carreras": 1}
-    respuesta = equipo.delete(url("instituto", instituto.pk))
-    assert respuesta.json() == {
-        "nivel": "exito", "texto": "Se borró «Instituto de Prueba».",
-    }
-    assert not Carrera.objects.exists()
-    assert Auditoria.objects.get().campo == "(registro eliminado)"
-
-
-def test_no_se_borra_lo_que_el_admin_no_deja(
-    equipo, cliente_admin, instituto, sede
-):
-    """Con sedes, el admin no deja borrar el instituto: la app tampoco."""
-    admin = cliente_admin.get(
-        reverse("admin:catalogo_instituto_delete", args=[instituto.pk])
-    )
-    assert admin.context["perms_lacking"]
-    previsto = equipo.get(url("borrado-instituto", instituto.pk)).json()
-    assert not previsto["se_puede"]
-    assert "(sede)" in previsto["motivo"]
-    respuesta = equipo.delete(url("instituto", instituto.pk))
-    assert respuesta.status_code == 409
-    assert respuesta.json()["detail"] == previsto["motivo"]
-    assert Instituto.objects.exists()
-    assert not Auditoria.objects.exists()
-
-
-def test_no_se_borra_un_convenio_con_pagos(equipo, convenio):
+def test_los_pagos_de_un_convenio(equipo, convenio):
     PagoSuscripcion.objects.create(
         convenio=convenio, plan="pro", monto=1000,
         estado=PagoSuscripcion.Estado.APPROVED,
     )
     datos = equipo.get(url("convenio", convenio.pk)).json()
     assert (datos["pagos"], datos["pagos_aprobados"]) == (1, 1)
-    respuesta = equipo.delete(url("convenio", convenio.pk))
-    assert respuesta.status_code == 409
-    assert "registros asociados" in respuesta.json()["detail"]
-    assert "<" not in respuesta.json()["detail"]
-    assert Convenio.objects.exists()
 
 
-def test_borrar_un_convenio(equipo, convenio):
-    assert equipo.delete(url("convenio", convenio.pk)).status_code == 200
-    assert not Convenio.objects.exists()
-    respuesta = equipo.delete(url("convenio", convenio.pk))
+def test_un_convenio_que_ya_no_existe(equipo):
+    respuesta = equipo.get(url("convenio", 999))
     assert respuesta.status_code == 404
     assert respuesta.json()["detail"] == "Ese convenio ya no existe."
 
 
-# ---------------------------------------------------------------------
-# Convenios
-# ---------------------------------------------------------------------
 @pytest.mark.parametrize("filtros, del_admin", [
     ({}, {}),
     ({"tipo": "captacion"}, {"tipo__exact": "captacion"}),

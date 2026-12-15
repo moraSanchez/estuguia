@@ -63,6 +63,9 @@ data class EditorCarreraUiState(
 sealed interface EventoEditor {
     data class Mensaje(val aviso: Aviso) : EventoEditor
 
+    /** Se agregó una carrera: sigue en su editor. */
+    data class AbrirCarrera(val id: Int) : EventoEditor
+
     /** Volver al catálogo. */
     data object Salir : EventoEditor
 }

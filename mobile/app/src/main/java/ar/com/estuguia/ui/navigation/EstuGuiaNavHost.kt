@@ -55,6 +55,7 @@ import ar.com.estuguia.ui.screens.admin.LeadDetalleScreen
 import ar.com.estuguia.ui.screens.admin.LeadsScreen
 import ar.com.estuguia.ui.screens.admin.ModeracionScreen
 import ar.com.estuguia.ui.screens.admin.MonitoreoScreen
+import ar.com.estuguia.ui.screens.admin.NuevaCarreraScreen
 import ar.com.estuguia.ui.screens.admin.SeccionPanel
 import ar.com.estuguia.ui.screens.buscar.BuscarScreen
 import ar.com.estuguia.ui.screens.comunidad.ComunidadScreen
@@ -148,6 +149,10 @@ data class RutaCatalogo(val estado: String = "", val incompletas: Boolean = fals
 @Serializable
 data class RutaEditorCarrera(val id: Int)
 
+/** El alta de una carrera, como en el Django Admin. */
+@Serializable
+object RutaNuevaCarrera
+
 /** `panel/moderacion/?filtro=…`; con `respuestas`, como el ancla `#respuestas`. */
 @Serializable
 data class RutaModeracion(
@@ -180,6 +185,8 @@ object RutaConvenios
 /** Con id 0, uno nuevo. */
 @Serializable
 data class RutaEditorConvenio(val id: Int = 0)
+
+const val MENSAJE_SESION_VENCIDA = "Tu sesión venció. Volvé a iniciar sesión."
 
 /** El mismo texto que `solo_equipo` de `web/views.py`. */
 const val MENSAJE_SOLO_EQUIPO = "Esa sección es solo para el equipo de EstuGuía."
@@ -428,6 +435,18 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                         onEditar = { id ->
                             navController.navigate(RutaEditorCarrera(id)) { launchSingleTop = true }
                         },
+                        onNueva = { navController.navigate(RutaNuevaCarrera) { launchSingleTop = true } },
+                    )
+                }
+                composable<RutaNuevaCarrera> {
+                    NuevaCarreraScreen(
+                        onSalir = { navController.popBackStack<RutaNuevaCarrera>(inclusive = true) },
+                        onCarrera = { id ->
+                            // «Atrás» desde el editor vuelve al catálogo, no al alta.
+                            navController.navigate(RutaEditorCarrera(id)) {
+                                popUpTo<RutaNuevaCarrera> { inclusive = true }
+                            }
+                        },
                     )
                 }
                 composable<RutaEditorCarrera> {
@@ -539,6 +558,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
+            mensajero.mostrar(MENSAJE_SESION_VENCIDA, TipoMensaje.Aviso)
         }
     }
 }
@@ -557,6 +577,7 @@ private fun NavDestination.pestana(): Pestana? = when {
     esRuta(RutaTest::class) || esRuta(RutaResultadoTest::class) -> Pestana.Test
     esRuta(RutaComunidad::class) -> Pestana.Comunidad
     esRuta(RutaAdmin::class) || esRuta(RutaCatalogo::class) || esRuta(RutaEditorCarrera::class) ||
+        esRuta(RutaNuevaCarrera::class) ||
         esRuta(RutaModeracion::class) || esRuta(RutaMonitoreo::class) ||
         esRuta(RutaLeads::class) || esRuta(RutaLead::class) ||
         esRuta(RutaInstitutos::class) || esRuta(RutaEditorInstituto::class) ||
