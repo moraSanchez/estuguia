@@ -505,7 +505,7 @@ private fun BarraAcciones(carrera: CarreraEditor, estado: EditorCarreraUiState, 
 }
 
 @Composable
-private fun Seccion(
+internal fun Seccion(
     titulo: String,
     texto: String? = null,
     modifier: Modifier = Modifier,
@@ -530,7 +530,7 @@ private fun Seccion(
 }
 
 @Composable
-private fun Recuadro(texto: String, fondo: Color, borde: Color, color: Color, modifier: Modifier = Modifier) {
+internal fun Recuadro(texto: String, fondo: Color, borde: Color, color: Color, modifier: Modifier = Modifier) {
     val forma = RoundedCornerShape(16.dp)
     Row(
         modifier.fillMaxWidth().background(fondo, forma).border(1.dp, borde, forma).padding(16.dp),
@@ -542,7 +542,7 @@ private fun Recuadro(texto: String, fondo: Color, borde: Color, color: Color, mo
 }
 
 @Composable
-private fun Enlace(
+internal fun Enlace(
     texto: String,
     icono: ImageVector,
     color: Color = EstuColores.Brand600,

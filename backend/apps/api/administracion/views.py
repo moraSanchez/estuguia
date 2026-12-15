@@ -9,24 +9,32 @@ from drf_spectacular.utils import (
     extend_schema,
 )
 from rest_framework import status
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from django.core.exceptions import ValidationError
 from django.forms.models import model_to_dict
 
-from apps.api.permisos import EsEquipo, PuedeVerLeads
+from apps.api.permisos import (
+    EsEquipo,
+    PermisoDeModelo,
+    PuedeVerLeads,
+    tiene_permiso,
+)
 from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo import services as catalogo_services
 from apps.catalogo.forms import (
     CarreraEditorForm,
+    ConvenioEditorForm,
+    InstitutoEditorForm,
     errores_de_filas,
     errores_por_campo,
     ofertas_desde_filas,
     periodos_desde_filas,
+    sedes_desde_filas,
 )
-from apps.catalogo.models import OfertaSede
+from apps.catalogo.models import Convenio, Instituto, OfertaSede, Sede
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
 from apps.interacciones import auditoria as leads_auditoria
@@ -38,18 +46,29 @@ from apps.monitoreo import services as monitoreo_services
 from .serializers import (
     AccionPublicacionSerializer,
     AccionRespuestaSerializer,
+    BorradoPrevistoSerializer,
     CambiosCarreraSerializer,
+    CambiosConvenioSerializer,
+    CambiosInstitutoSerializer,
     CarreraEditorSerializer,
     CarreraGuardadaSerializer,
     CerrarAlertaSerializer,
+    ConvenioEditorSerializer,
+    ConvenioGuardadoSerializer,
+    ConveniosPanelSerializer,
     FuentesMonitoreoSerializer,
+    InstitutoEditorSerializer,
+    InstitutoGuardadoSerializer,
+    InstitutosPanelSerializer,
     LeadDetalleSerializer,
     LeadsPanelSerializer,
     MensajePanelSerializer,
     ModeracionHechaSerializer,
     ModeracionSerializer,
     MonitoreoSerializer,
+    OpcionesEditorConvenioSerializer,
     OpcionesEditorSerializer,
+    OpcionesInstitutoSerializer,
     PublicacionCarrerasSerializer,
     PublicarCarrerasSerializer,
     ReenviarLeadsSerializer,
@@ -90,6 +109,13 @@ def _filtros(opciones):
     return [
         {"valor": valor, "etiqueta": etiqueta, "cantidad": cantidad}
         for valor, etiqueta, cantidad in opciones
+    ]
+
+
+def _opciones(opciones):
+    return [
+        {"valor": valor, "etiqueta": etiqueta}
+        for valor, etiqueta in opciones
     ]
 
 
@@ -204,15 +230,10 @@ class OpcionesEditorView(_EquipoView):
         return Response(OpcionesEditorSerializer({
             "areas": campos["area"].queryset,
             "fuentes": campos["fuente"].queryset,
-            "tipos_fuente": [
-                {"valor": valor, "etiqueta": etiqueta}
-                for valor, etiqueta in campos["nueva_fuente_tipo"].choices
-                if valor
-            ],
-            "modalidades": [
-                {"valor": valor, "etiqueta": etiqueta}
-                for valor, etiqueta in OfertaSede.Modalidad.choices
-            ],
+            "tipos_fuente": _opciones(
+                campos["nueva_fuente_tipo"].choices[1:]
+            ),
+            "modalidades": _opciones(OfertaSede.Modalidad.choices),
         }).data)
 
 
@@ -629,3 +650,414 @@ class ReenviarLeadsView(_LeadsView):
         return _mensaje(interacciones_services.reenviar_leads(
             Lead.objects.filter(pk__in=entrada.validated_data["leads"])
         ))
+
+
+# ---------------------------------------------------------------------
+# Institutos y convenios (Django Admin)
+# ---------------------------------------------------------------------
+ERRORES_POR_CAMPO = OpenApiResponse(description="Errores por campo.")
+
+
+class _RegistroView(_EquipoView):
+    """Base de institutos y convenios: los permisos del Django Admin."""
+
+    permission_classes = [EsEquipo, PermisoDeModelo]
+    modelo = None
+    serializer_editor = None
+    serializer_guardado = None
+    buscar = None
+    inexistente = ""
+
+    def registro(self, pk):
+        registro = type(self).buscar(pk)
+        if registro is None:
+            raise NotFound(self.inexistente)
+        return registro
+
+    def contexto(self):
+        usuario = self.request.user
+        return {
+            "puede_editar": tiene_permiso(usuario, "change", self.modelo),
+            "puede_borrar": tiene_permiso(usuario, "delete", self.modelo),
+        }
+
+    def detalle(self, pk):
+        return Response(self.serializer_editor(
+            self.registro(pk), context=self.contexto()
+        ).data)
+
+    def guardado(self, pk, mensaje, codigo=status.HTTP_200_OK):
+        return Response(
+            self.serializer_guardado(
+                {
+                    "mensaje": mensaje,
+                    self.modelo._meta.model_name: self.registro(pk),
+                },
+                context=self.contexto(),
+            ).data,
+            status=codigo,
+        )
+
+    def lista(self, datos, **extra):
+        """Lo común a las dos listas; ``extra`` son sus filtros."""
+        pagina = datos["pagina"]
+        return {
+            "total": pagina.paginator.count,
+            "orden": datos["orden"],
+            "ordenes": _opciones(datos["ordenes"]),
+            "pagina": pagina.number,
+            "paginas": pagina.paginator.num_pages,
+            "puede_crear": tiene_permiso(
+                self.request.user, "add", self.modelo
+            ),
+            self.modelo._meta.verbose_name_plural: pagina.object_list,
+            **extra,
+        }
+
+    def borrado(self, pk):
+        previsto = catalogo_services.borrado_previsto(
+            self.registro(pk), self.request
+        )
+        return Response(BorradoPrevistoSerializer({
+            "se_puede": not previsto.motivo,
+            "motivo": previsto.motivo,
+            "detalle": [
+                {"nombre": nombre, "cantidad": cantidad}
+                for nombre, cantidad in previsto.detalle
+            ],
+        }).data)
+
+    def borrar(self, pk):
+        registro = self.registro(pk)
+        nombre = str(registro)
+        motivo = catalogo_services.borrar_registro(registro, self.request)
+        if motivo:
+            return Response(
+                {"detail": motivo}, status=status.HTTP_409_CONFLICT
+            )
+        return _mensaje(("exito", f"Se borró «{nombre}»."))
+
+
+RESPUESTAS_BORRAR = {
+    200: MensajePanelSerializer,
+    404: OpenApiResponse(description="Ya no existe."),
+    409: OpenApiResponse(
+        description="No se puede borrar; `detail` dice por qué."
+    ),
+}
+
+
+class _InstitutoView(_RegistroView):
+    modelo = Instituto
+    serializer_editor = InstitutoEditorSerializer
+    serializer_guardado = InstitutoGuardadoSerializer
+    buscar = staticmethod(catalogo_selectors.instituto_para_editar)
+    inexistente = "Ese instituto ya no existe."
+
+    def guardar(self, instituto):
+        entrada = CambiosInstitutoSerializer(
+            data=self.request.data, partial=True
+        )
+        entrada.is_valid(raise_exception=True)
+        cambios = entrada.validated_data
+        es_nuevo = instituto.pk is None
+        filas = cambios.pop("sedes", None)
+        self.validar_permisos_sedes(filas or [])
+        form = InstitutoEditorForm(
+            {
+                **model_to_dict(instituto, InstitutoEditorForm.Meta.fields),
+                **cambios,
+            },
+            instance=instituto,
+        )
+        errores = errores_por_campo(form)
+        sedes = None
+        if filas is not None:
+            sedes = sedes_desde_filas(instituto, filas)
+            if not sedes.is_valid():
+                errores["sedes"] = errores_de_filas(sedes)
+        if errores:
+            return Response(errores, status=status.HTTP_400_BAD_REQUEST)
+        catalogo_services.guardar_instituto(
+            form, admin=self.request.user, sedes=sedes
+        )
+        if es_nuevo:
+            return self.guardado(
+                instituto.pk, f"«{instituto.nombre}» agregado y auditado.",
+                status.HTTP_201_CREATED,
+            )
+        return self.guardado(instituto.pk, "Cambios guardados y auditados.")
+
+    def validar_permisos_sedes(self, filas):
+        """Los permisos de las sedes son aparte, como en el admin."""
+        for fila in filas:
+            if fila.get("id") is None:
+                accion = "add"
+            else:
+                accion = "delete" if fila.get("quitar") else "change"
+            if not tiene_permiso(self.request.user, accion, Sede):
+                raise PermissionDenied(
+                    "Tu cuenta no tiene permiso para cambiar las sedes."
+                )
+
+
+class InstitutosView(_InstitutoView):
+    @extend_schema(
+        operation_id="admin_institutos_list",
+        tags=ETIQUETA,
+        summary="Institutos",
+        description="La lista del Django Admin (25 por página). Además de "
+                    "ser del equipo, pide el permiso de Django sobre "
+                    "institutos; si no, 403.",
+        parameters=[
+            OpenApiParameter("q", str, description="Nombre, CUE o "
+                                                   "CUE-anexo."),
+            OpenApiParameter(
+                "gestion", str, enum=list(Instituto.Gestion.values)
+            ),
+            OpenApiParameter(
+                "convenio", str, enum=["1", "0"],
+                description="Con o sin convenio activo.",
+            ),
+            OpenApiParameter(
+                "orden", str,
+                enum=list(catalogo_selectors.ORDENES_INSTITUTOS),
+            ),
+            OpenApiParameter("page", int),
+        ],
+        responses=InstitutosPanelSerializer,
+    )
+    def get(self, request):
+        parametros = request.query_params
+        datos = catalogo_selectors.pagina_institutos(
+            texto=parametros.get("q", ""),
+            gestion=parametros.get("gestion", ""),
+            convenio=parametros.get("convenio", ""),
+            orden=parametros.get("orden", ""),
+            pagina=parametros.get("page"),
+        )
+        return Response(InstitutosPanelSerializer(self.lista(
+            datos, gestiones=_opciones(Instituto.Gestion.choices)
+        )).data)
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Agregar un instituto",
+        request=CambiosInstitutoSerializer(partial=True),
+        responses={201: InstitutoGuardadoSerializer, 400: ERRORES_POR_CAMPO},
+    )
+    def post(self, request):
+        return self.guardar(Instituto())
+
+
+class OpcionesInstitutoView(_InstitutoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Opciones del editor de institutos",
+        responses=OpcionesInstitutoSerializer,
+    )
+    def get(self, request):
+        campos = InstitutoEditorForm().fields
+        return Response(OpcionesInstitutoSerializer({
+            "gestiones": _opciones(Instituto.Gestion.choices),
+            "localidades": catalogo_selectors.localidades(),
+            "fuentes": campos["fuente"].queryset,
+            "tipos_fuente": _opciones(
+                campos["nueva_fuente_tipo"].choices[1:]
+            ),
+        }).data)
+
+
+class InstitutoView(_InstitutoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Instituto para editar",
+        responses={200: InstitutoEditorSerializer, 404: OpenApiResponse()},
+    )
+    def get(self, request, pk):
+        return self.detalle(pk)
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Guardar un instituto",
+        description="Siempre pide la fuente del cambio (`fuente` o una "
+                    "nueva), que queda en la auditoría. En `sedes` van solo "
+                    "las filas nuevas, cambiadas o a quitar. Los errores de "
+                    "`sedes` vuelven como `{non_field_errors, filas}`.",
+        request=CambiosInstitutoSerializer(partial=True),
+        responses={
+            200: InstitutoGuardadoSerializer, 400: ERRORES_POR_CAMPO,
+            404: OpenApiResponse(),
+        },
+    )
+    def patch(self, request, pk):
+        return self.guardar(self.registro(pk))
+
+    @extend_schema(
+        tags=ETIQUETA, summary="Borrar un instituto",
+        responses=RESPUESTAS_BORRAR,
+    )
+    def delete(self, request, pk):
+        return self.borrar(pk)
+
+
+class BorradoInstitutoView(_InstitutoView):
+    @extend_schema(
+        tags=ETIQUETA, summary="Qué se borraría con el instituto",
+        responses=BorradoPrevistoSerializer,
+    )
+    def get(self, request, pk):
+        return self.borrado(pk)
+
+
+def _opciones_convenio():
+    return {
+        "tipos": _opciones(Convenio.Tipo.choices),
+        "estados": _opciones(Convenio.Estado.choices),
+        "planes": _opciones(Convenio.Plan.choices),
+        "estados_suscripcion": _opciones(Convenio.EstadoSuscripcion.choices),
+    }
+
+
+class _ConvenioView(_RegistroView):
+    modelo = Convenio
+    serializer_editor = ConvenioEditorSerializer
+    serializer_guardado = ConvenioGuardadoSerializer
+    buscar = staticmethod(catalogo_selectors.convenio_para_editar)
+    inexistente = "Ese convenio ya no existe."
+
+    def guardar(self, convenio):
+        entrada = CambiosConvenioSerializer(
+            data=self.request.data, partial=True
+        )
+        entrada.is_valid(raise_exception=True)
+        es_nuevo = convenio.pk is None
+        form = ConvenioEditorForm(
+            {
+                **model_to_dict(convenio, ConvenioEditorForm.Meta.fields),
+                **entrada.validated_data,
+            },
+            instance=convenio,
+        )
+        if not form.is_valid():
+            return Response(
+                errores_por_campo(form), status=status.HTTP_400_BAD_REQUEST
+            )
+        catalogo_services.guardar_convenio(form, admin=self.request.user)
+        if es_nuevo:
+            return self.guardado(
+                convenio.pk, "Convenio agregado y auditado.",
+                status.HTTP_201_CREATED,
+            )
+        return self.guardado(convenio.pk, "Cambios guardados y auditados.")
+
+
+class ConveniosView(_ConvenioView):
+    @extend_schema(
+        operation_id="admin_convenios_list",
+        tags=ETIQUETA,
+        summary="Convenios",
+        description="La lista del Django Admin (25 por página). Pide el "
+                    "permiso de Django sobre convenios; si no, 403.",
+        parameters=[
+            OpenApiParameter(
+                "q", str, description="Instituto o correo de contacto."
+            ),
+            OpenApiParameter("tipo", str, enum=list(Convenio.Tipo.values)),
+            OpenApiParameter(
+                "estado", str, enum=list(Convenio.Estado.values)
+            ),
+            OpenApiParameter("plan", str, enum=list(Convenio.Plan.values)),
+            OpenApiParameter(
+                "suscripcion", str,
+                enum=list(Convenio.EstadoSuscripcion.values),
+            ),
+            OpenApiParameter(
+                "cancela", str, enum=["1", "0"],
+                description="Si pasa al Básico al vencer.",
+            ),
+            OpenApiParameter(
+                "orden", str,
+                enum=list(catalogo_selectors.ORDENES_CONVENIOS),
+            ),
+            OpenApiParameter("page", int),
+        ],
+        responses=ConveniosPanelSerializer,
+    )
+    def get(self, request):
+        parametros = request.query_params
+        datos = catalogo_selectors.pagina_convenios(
+            texto=parametros.get("q", ""),
+            pagina=parametros.get("page"),
+            **{
+                clave: parametros.get(clave, "")
+                for clave in (
+                    "tipo", "estado", "plan", "suscripcion", "cancela",
+                    "orden",
+                )
+            },
+        )
+        return Response(ConveniosPanelSerializer(
+            self.lista(datos, **_opciones_convenio())
+        ).data)
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Agregar un convenio",
+        request=CambiosConvenioSerializer(partial=True),
+        responses={201: ConvenioGuardadoSerializer, 400: ERRORES_POR_CAMPO},
+    )
+    def post(self, request):
+        return self.guardar(Convenio())
+
+
+class OpcionesConvenioView(_ConvenioView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Opciones del editor de convenios",
+        responses=OpcionesEditorConvenioSerializer,
+    )
+    def get(self, request):
+        return Response(OpcionesEditorConvenioSerializer({
+            **_opciones_convenio(),
+            "institutos": catalogo_selectors.institutos_para_resenas(),
+        }).data)
+
+
+class ConvenioView(_ConvenioView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Convenio para editar",
+        responses={200: ConvenioEditorSerializer, 404: OpenApiResponse()},
+    )
+    def get(self, request, pk):
+        return self.detalle(pk)
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Guardar un convenio",
+        description="Cada cambio queda auditado.",
+        request=CambiosConvenioSerializer(partial=True),
+        responses={
+            200: ConvenioGuardadoSerializer, 400: ERRORES_POR_CAMPO,
+            404: OpenApiResponse(),
+        },
+    )
+    def patch(self, request, pk):
+        return self.guardar(self.registro(pk))
+
+    @extend_schema(
+        tags=ETIQUETA, summary="Borrar un convenio",
+        responses=RESPUESTAS_BORRAR,
+    )
+    def delete(self, request, pk):
+        return self.borrar(pk)
+
+
+class BorradoConvenioView(_ConvenioView):
+    @extend_schema(
+        tags=ETIQUETA, summary="Qué se borraría con el convenio",
+        responses=BorradoPrevistoSerializer,
+    )
+    def get(self, request, pk):
+        return self.borrado(pk)

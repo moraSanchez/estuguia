@@ -6,7 +6,11 @@ from django.utils.timesince import timeuntil
 
 from apps.api.catalogo.serializers import OpcionSerializer
 from apps.catalogo import selectors as catalogo_selectors
-from apps.catalogo.selectors import etiqueta_sede, sedes_de_instituto
+from apps.catalogo.selectors import (
+    etiqueta_sede,
+    pagos_de_convenio,
+    sedes_de_instituto,
+)
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad.models import alias
 from apps.interacciones.auditoria import duracion
@@ -628,3 +632,212 @@ class ReenviarLeadsSerializer(serializers.Serializer):
         allow_empty=False,
         help_text="Ids de las solicitudes elegidas.",
     )
+
+
+# ---------------------------------------------------------------------
+# Institutos y convenios
+# ---------------------------------------------------------------------
+class _PaginaSerializer(serializers.Serializer):
+    total = serializers.IntegerField(help_text="Con los filtros aplicados.")
+    orden = serializers.CharField(help_text="El que se aplicó.")
+    ordenes = OpcionSerializer(many=True)
+    pagina = serializers.IntegerField()
+    paginas = serializers.IntegerField()
+    puede_crear = serializers.BooleanField()
+
+
+class _PermisosRegistroSerializer(serializers.Serializer):
+    """Los permisos de la cuenta sobre el registro, en el contexto."""
+
+    puede_editar = serializers.SerializerMethodField()
+    puede_borrar = serializers.SerializerMethodField()
+
+    def get_puede_editar(self, registro) -> bool:
+        return self.context["puede_editar"]
+
+    def get_puede_borrar(self, registro) -> bool:
+        return self.context["puede_borrar"]
+
+
+class InstitutoPanelSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    nombre = serializers.CharField()
+    cue = serializers.CharField(help_text="Vacío si falta.")
+    gestion = serializers.CharField(help_text="`privada` o `estatal`.")
+    gestion_nombre = serializers.CharField(source="get_gestion_display")
+    convenio_activo = serializers.BooleanField()
+    verificado_en = serializers.DateTimeField(allow_null=True)
+    cantidad_sedes = serializers.IntegerField()
+
+
+class InstitutosPanelSerializer(_PaginaSerializer):
+    gestiones = OpcionSerializer(many=True)
+    institutos = InstitutoPanelSerializer(many=True)
+
+
+class SedeInstitutoSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    direccion = serializers.CharField()
+    localidad = serializers.IntegerField(source="localidad_id")
+    lat = serializers.DecimalField(
+        max_digits=9, decimal_places=6, allow_null=True
+    )
+    lng = serializers.DecimalField(
+        max_digits=9, decimal_places=6, allow_null=True
+    )
+    cueanexo = serializers.CharField(allow_null=True)
+    cantidad_carreras = serializers.IntegerField(
+        help_text="Carreras que se dictan ahí: si se quita la sede, pierden "
+                  "esa oferta."
+    )
+
+
+class InstitutoEditorSerializer(_PermisosRegistroSerializer):
+    id = serializers.IntegerField()
+    nombre = serializers.CharField()
+    cue = serializers.CharField()
+    gestion = serializers.CharField()
+    sitio_web = serializers.CharField()
+    email_contacto = serializers.CharField()
+    telefono = serializers.CharField()
+    redes_sociales = serializers.DictField(
+        help_text="`{red: url}`, como `{\"instagram\": \"https://…\"}`."
+    )
+    convenio_activo = serializers.BooleanField()
+    verificado_en = serializers.DateTimeField(allow_null=True)
+    sedes = SedeInstitutoSerializer(many=True)
+
+
+class OpcionesInstitutoSerializer(serializers.Serializer):
+    gestiones = OpcionSerializer(many=True)
+    localidades = OpcionIdSerializer(many=True)
+    fuentes = OpcionIdSerializer(many=True)
+    tipos_fuente = OpcionSerializer(many=True)
+
+
+class CambiosSedeSerializer(_CambiosFilaSerializer):
+    direccion = serializers.CharField(allow_blank=True)
+    localidad = serializers.IntegerField(allow_null=True)
+    lat = serializers.CharField(allow_blank=True)
+    lng = serializers.CharField(allow_blank=True)
+    cueanexo = serializers.CharField(allow_blank=True)
+
+
+class CambiosInstitutoSerializer(serializers.Serializer):
+    """Entrada del editor. Lo que no se manda no cambia.
+
+    Acá solo se revisan los tipos; las reglas son las de
+    ``InstitutoEditorForm``. Hay que mandar ``fuente`` o una nueva.
+    """
+
+    nombre = serializers.CharField(allow_blank=True)
+    cue = serializers.CharField(allow_blank=True)
+    gestion = serializers.CharField(allow_blank=True)
+    sitio_web = serializers.CharField(allow_blank=True)
+    email_contacto = serializers.CharField(allow_blank=True)
+    telefono = serializers.CharField(allow_blank=True)
+    redes_sociales = serializers.DictField()
+    convenio_activo = serializers.BooleanField()
+    verificado_en = serializers.CharField(
+        allow_blank=True, help_text="`AAAA-MM-DD`; vacío para borrarla."
+    )
+    fuente = serializers.IntegerField(allow_null=True)
+    nueva_fuente_tipo = serializers.CharField(allow_blank=True)
+    nueva_fuente_url = serializers.CharField(allow_blank=True)
+    nueva_fuente_fecha = serializers.CharField(allow_blank=True)
+    sedes = CambiosSedeSerializer(many=True)
+
+
+class InstitutoGuardadoSerializer(serializers.Serializer):
+    mensaje = serializers.CharField()
+    instituto = InstitutoEditorSerializer()
+
+
+class ConvenioPanelSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    instituto = serializers.IntegerField(source="instituto_id")
+    instituto_nombre = serializers.CharField(source="instituto.nombre")
+    tipo = serializers.CharField()
+    tipo_nombre = serializers.CharField(source="get_tipo_display")
+    email_contacto = serializers.CharField()
+    fecha_inicio = serializers.DateField()
+    estado = serializers.CharField()
+    estado_nombre = serializers.CharField(source="get_estado_display")
+    plan = serializers.CharField()
+    plan_nombre = serializers.CharField(source="get_plan_display")
+    estado_suscripcion = serializers.CharField()
+    estado_suscripcion_nombre = serializers.CharField(
+        source="get_estado_suscripcion_display"
+    )
+    suscripcion_vence = serializers.DateField(allow_null=True)
+
+
+class OpcionesConvenioSerializer(serializers.Serializer):
+    tipos = OpcionSerializer(many=True)
+    estados = OpcionSerializer(many=True)
+    planes = OpcionSerializer(many=True)
+    estados_suscripcion = OpcionSerializer(many=True)
+
+
+class ConveniosPanelSerializer(
+    _PaginaSerializer, OpcionesConvenioSerializer
+):
+    convenios = ConvenioPanelSerializer(many=True)
+
+
+class OpcionesEditorConvenioSerializer(OpcionesConvenioSerializer):
+    institutos = OpcionIdSerializer(many=True)
+
+
+class ConvenioEditorSerializer(
+    ConvenioPanelSerializer, _PermisosRegistroSerializer
+):
+    suscripcion_inicio = serializers.DateField(allow_null=True)
+    cancelar_al_vencer = serializers.BooleanField()
+    cancelacion_solicitada_en = serializers.DateTimeField(allow_null=True)
+    pagos = serializers.SerializerMethodField(
+        help_text="Pagos con Mercado Pago registrados."
+    )
+    pagos_aprobados = serializers.SerializerMethodField()
+
+    def get_pagos(self, convenio) -> int:
+        return pagos_de_convenio(convenio)[0]
+
+    def get_pagos_aprobados(self, convenio) -> int:
+        return pagos_de_convenio(convenio)[1]
+
+
+class CambiosConvenioSerializer(serializers.Serializer):
+    """Entrada del editor. Lo que no se manda no cambia; las reglas son
+    las de ``ConvenioEditorForm``."""
+
+    instituto = serializers.IntegerField(allow_null=True)
+    tipo = serializers.CharField(allow_blank=True)
+    email_contacto = serializers.CharField(allow_blank=True)
+    fecha_inicio = serializers.CharField(
+        allow_blank=True, help_text="`AAAA-MM-DD`."
+    )
+    estado = serializers.CharField(allow_blank=True)
+    plan = serializers.CharField(allow_blank=True)
+    estado_suscripcion = serializers.CharField(allow_blank=True)
+    suscripcion_inicio = serializers.CharField(allow_blank=True)
+    suscripcion_vence = serializers.CharField(allow_blank=True)
+    cancelar_al_vencer = serializers.BooleanField()
+
+
+class ConvenioGuardadoSerializer(serializers.Serializer):
+    mensaje = serializers.CharField()
+    convenio = ConvenioEditorSerializer()
+
+
+class CantidadBorradoSerializer(serializers.Serializer):
+    nombre = serializers.CharField(help_text="Ej.: `sedes`.")
+    cantidad = serializers.IntegerField()
+
+
+class BorradoPrevistoSerializer(serializers.Serializer):
+    """Lo que se borraría, como la confirmación del Django Admin."""
+
+    se_puede = serializers.BooleanField()
+    motivo = serializers.CharField(help_text="Vacío si se puede.")
+    detalle = CantidadBorradoSerializer(many=True)

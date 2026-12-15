@@ -22,10 +22,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Inbox
@@ -44,11 +46,17 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -68,6 +76,7 @@ import ar.com.estuguia.ui.componentes.TarjetaFicha
 import ar.com.estuguia.ui.screens.favoritos.estilo
 import ar.com.estuguia.ui.screens.favoritos.estiloDisplay
 import ar.com.estuguia.ui.theme.EstuColores
+import kotlin.math.roundToInt
 
 /**
  * Portada del panel del equipo: las tarjetas de resumen de `/panel/` y
@@ -185,6 +194,8 @@ enum class SeccionPanel(val etiqueta: String, val icono: ImageVector) {
 
     /** En la web están en el Django Admin. */
     Solicitudes("Solicitudes", Icons.Outlined.Inbox),
+    Institutos("Institutos", Icons.Outlined.AccountBalance),
+    Convenios("Convenios", Icons.Outlined.Handshake),
 }
 
 @Composable
@@ -196,14 +207,17 @@ internal fun PestanasPanel(
     onElegir: (SeccionPanel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Si no entran todas, se deslizan; las últimas arrancan a la vista.
-    val alFinal = elegida.ordinal >= SeccionPanel.entries.size / 2
+    // No entran todas: se deslizan, y la elegida arranca a la vista.
+    val desplazamiento = rememberScrollState()
+    var inicioElegida by remember { mutableIntStateOf(0) }
+    val margen = with(LocalDensity.current) { 56.dp.roundToPx() }
+    LaunchedEffect(inicioElegida) { desplazamiento.scrollTo((inicioElegida - margen).coerceAtLeast(0)) }
     Row(
         modifier
             .clip(CircleShape)
             .background(Color.White, CircleShape)
             .border(1.dp, EstuColores.Slate200, CircleShape)
-            .horizontalScroll(rememberScrollState(if (alFinal) Int.MAX_VALUE else 0))
+            .horizontalScroll(desplazamiento)
             .padding(4.dp),
     ) {
         SeccionPanel.entries.forEach { seccion ->
@@ -211,6 +225,7 @@ internal fun PestanasPanel(
             val color = if (activa) EstuColores.Indigo600 else EstuColores.Slate500
             Row(
                 Modifier
+                    .onPlaced { if (activa) inicioElegida = it.positionInParent().x.roundToInt() }
                     .clip(CircleShape)
                     .background(if (activa) EstuColores.Indigo50 else Color.Transparent)
                     .selectable(selected = activa, role = Role.Tab, onClick = { if (!activa) onElegir(seccion) })

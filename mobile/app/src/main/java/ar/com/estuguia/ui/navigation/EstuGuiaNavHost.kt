@@ -45,8 +45,12 @@ import ar.com.estuguia.ui.screens.acceso.UnPasoMasScreen
 import ar.com.estuguia.ui.screens.acceso.VALIDEZ_ENLACE_HORAS
 import ar.com.estuguia.ui.screens.admin.AdminScreen
 import ar.com.estuguia.ui.screens.admin.CatalogoScreen
+import ar.com.estuguia.ui.screens.admin.ConveniosScreen
 import ar.com.estuguia.ui.screens.admin.EditorCarreraScreen
+import ar.com.estuguia.ui.screens.admin.EditorConvenioScreen
+import ar.com.estuguia.ui.screens.admin.EditorInstitutoScreen
 import ar.com.estuguia.ui.screens.admin.FILTRO_MODERACION_INICIAL
+import ar.com.estuguia.ui.screens.admin.InstitutosScreen
 import ar.com.estuguia.ui.screens.admin.LeadDetalleScreen
 import ar.com.estuguia.ui.screens.admin.LeadsScreen
 import ar.com.estuguia.ui.screens.admin.ModeracionScreen
@@ -161,6 +165,21 @@ object RutaLeads
 
 @Serializable
 data class RutaLead(val id: Int)
+
+/** Los institutos y convenios del Django Admin. */
+@Serializable
+object RutaInstitutos
+
+/** Con id 0, uno nuevo. */
+@Serializable
+data class RutaEditorInstituto(val id: Int = 0)
+
+@Serializable
+object RutaConvenios
+
+/** Con id 0, uno nuevo. */
+@Serializable
+data class RutaEditorConvenio(val id: Int = 0)
 
 /** El mismo texto que `solo_equipo` de `web/views.py`. */
 const val MENSAJE_SOLO_EQUIPO = "Esa sección es solo para el equipo de EstuGuía."
@@ -443,6 +462,38 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                         onInstituto = navegacion::fichaInstituto,
                     )
                 }
+                composable<RutaInstitutos> {
+                    InstitutosScreen(
+                        onSeccion = navController::irASeccion,
+                        onEditar = { id ->
+                            navController.navigate(RutaEditorInstituto(id)) { launchSingleTop = true }
+                        },
+                        onAgregar = { navController.navigate(RutaEditorInstituto()) { launchSingleTop = true } },
+                    )
+                }
+                composable<RutaEditorInstituto> {
+                    EditorInstitutoScreen(
+                        onSalir = { navController.popBackStack<RutaEditorInstituto>(inclusive = true) },
+                        onFicha = navegacion::fichaInstituto,
+                    )
+                }
+                composable<RutaConvenios> {
+                    ConveniosScreen(
+                        onSeccion = navController::irASeccion,
+                        onEditar = { id ->
+                            navController.navigate(RutaEditorConvenio(id)) { launchSingleTop = true }
+                        },
+                        onAgregar = { navController.navigate(RutaEditorConvenio()) { launchSingleTop = true } },
+                    )
+                }
+                composable<RutaEditorConvenio> {
+                    EditorConvenioScreen(
+                        onSalir = { navController.popBackStack<RutaEditorConvenio>(inclusive = true) },
+                        onInstituto = { id ->
+                            navController.navigate(RutaEditorInstituto(id)) { launchSingleTop = true }
+                        },
+                    )
+                }
                 composable<RutaPerfil> {
                     PerfilScreen(onIniciarSesion = navegacion::ingresar, onCrearCuenta = navegacion::registrarse)
                 }
@@ -507,7 +558,9 @@ private fun NavDestination.pestana(): Pestana? = when {
     esRuta(RutaComunidad::class) -> Pestana.Comunidad
     esRuta(RutaAdmin::class) || esRuta(RutaCatalogo::class) || esRuta(RutaEditorCarrera::class) ||
         esRuta(RutaModeracion::class) || esRuta(RutaMonitoreo::class) ||
-        esRuta(RutaLeads::class) || esRuta(RutaLead::class) -> Pestana.Admin
+        esRuta(RutaLeads::class) || esRuta(RutaLead::class) ||
+        esRuta(RutaInstitutos::class) || esRuta(RutaEditorInstituto::class) ||
+        esRuta(RutaConvenios::class) || esRuta(RutaEditorConvenio::class) -> Pestana.Admin
     else -> null
 }
 
@@ -587,6 +640,8 @@ private fun NavHostController.irASeccion(seccion: SeccionPanel) {
         SeccionPanel.Moderacion -> RutaModeracion()
         SeccionPanel.Monitoreo -> RutaMonitoreo
         SeccionPanel.Solicitudes -> RutaLeads
+        SeccionPanel.Institutos -> RutaInstitutos
+        SeccionPanel.Convenios -> RutaConvenios
     }
     navigate(ruta) {
         popUpTo<RutaAdmin>()

@@ -1,10 +1,11 @@
-"""Reglas del editor de carreras del equipo.
+"""Reglas de los editores del equipo: carreras, institutos y convenios.
 
-Las comparten la web (``/panel/``, que les agrega los estilos) y la API
-de la app, así validan igual y con los mismos mensajes. Son las del
-Django Admin: una carrera publicada no puede quedar sin área, título o
-duración (decisión 03) y las sedes de las ofertas tienen que ser del
-instituto de la carrera.
+Las de carreras las comparten la web (``/panel/``, que les agrega los
+estilos) y la API de la app, así validan igual y con los mismos mensajes.
+Son las del Django Admin: una carrera publicada no puede quedar sin área,
+título o duración (decisión 03) y las sedes de las ofertas tienen que ser
+del instituto de la carrera. Las de institutos y convenios las comparten
+el Django Admin y la app.
 """
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS
@@ -14,7 +15,15 @@ from django.utils import timezone
 
 from apps.trazabilidad.models import FuenteDato
 
-from .models import AreaEstudio, Carrera, OfertaSede, PeriodoInscripcion
+from .models import (
+    AreaEstudio,
+    Carrera,
+    Convenio,
+    Instituto,
+    OfertaSede,
+    PeriodoInscripcion,
+    Sede,
+)
 from .selectors import etiqueta_sede, sedes_de_instituto
 
 SIN_AREA = "Sin área (no se puede publicar)"
@@ -22,8 +31,8 @@ FILA_INEXISTENTE = "Ya no existe: alguien la quitó. Volvé a abrir la carrera."
 SEDE_REPETIDA = "Esa sede ya está cargada en otra fila."
 
 
-class CarreraEditorForm(forms.ModelForm):
-    """Datos de la carrera y, opcionalmente, una fuente nueva."""
+class FuenteEditorMixin(forms.Form):
+    """Elegir una fuente ya cargada (``fuente``) o cargar una nueva."""
 
     nueva_fuente_tipo = forms.ChoiceField(
         label="Tipo de fuente",
@@ -38,6 +47,46 @@ class CarreraEditorForm(forms.ModelForm):
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["fuente"].queryset = FuenteDato.objects.order_by(
+            "-fecha_obtencion", "url_o_documento"
+        )
+        self.fields["fuente"].required = False
+        self.fields["nueva_fuente_fecha"].initial = timezone.localdate()
+
+    def validar_fuente(self, datos):
+        tipo = datos.get("nueva_fuente_tipo")
+        url = (datos.get("nueva_fuente_url") or "").strip()
+        if tipo or url:
+            if not tipo:
+                self.add_error(
+                    "nueva_fuente_tipo", "Elegí el tipo de fuente."
+                )
+            if not url:
+                self.add_error(
+                    "nueva_fuente_url", "Indicá la URL o el documento."
+                )
+            if not datos.get("nueva_fuente_fecha"):
+                self.add_error("nueva_fuente_fecha", "Indicá la fecha.")
+        elif not datos.get("fuente"):
+            self.add_error("fuente", "Elegí una fuente o cargá una nueva.")
+
+    def nueva_fuente(self):
+        """FuenteDato (sin guardar) cargada en el formulario, o None."""
+        datos = self.cleaned_data
+        if not datos.get("nueva_fuente_tipo"):
+            return None
+        return FuenteDato(
+            tipo=datos["nueva_fuente_tipo"],
+            url_o_documento=datos["nueva_fuente_url"].strip(),
+            fecha_obtencion=datos["nueva_fuente_fecha"],
+        )
+
+
+class CarreraEditorForm(FuenteEditorMixin, forms.ModelForm):
+    """Datos de la carrera y, opcionalmente, una fuente nueva."""
 
     class Meta:
         model = Carrera
@@ -59,32 +108,13 @@ class CarreraEditorForm(forms.ModelForm):
         self.quiere_publicar = quiere_publicar
         self.fields["area"].queryset = AreaEstudio.objects.order_by("nombre")
         self.fields["area"].empty_label = SIN_AREA
-        self.fields["fuente"].queryset = FuenteDato.objects.order_by(
-            "-fecha_obtencion", "url_o_documento"
-        )
-        self.fields["fuente"].required = False
         self.fields["fuente"].help_text = (
             "O cargá una fuente nueva abajo: reemplaza a esta."
         )
-        self.fields["nueva_fuente_fecha"].initial = timezone.localdate()
 
     def clean(self):
         datos = super().clean()
-        tipo = datos.get("nueva_fuente_tipo")
-        url = (datos.get("nueva_fuente_url") or "").strip()
-        if tipo or url:
-            if not tipo:
-                self.add_error(
-                    "nueva_fuente_tipo", "Elegí el tipo de fuente."
-                )
-            if not url:
-                self.add_error(
-                    "nueva_fuente_url", "Indicá la URL o el documento."
-                )
-            if not datos.get("nueva_fuente_fecha"):
-                self.add_error("nueva_fuente_fecha", "Indicá la fecha.")
-        elif not datos.get("fuente"):
-            self.add_error("fuente", "Elegí una fuente o cargá una nueva.")
+        self.validar_fuente(datos)
 
         # Decisión 03: publicada (o a publicar) = área, título y duración.
         publicada = self.instance.estado == Carrera.Estado.PUBLICADA
@@ -99,27 +129,18 @@ class CarreraEditorForm(forms.ModelForm):
                     self.add_error(campo, mensaje)
         return datos
 
-    def nueva_fuente(self):
-        """FuenteDato (sin guardar) cargada en el formulario, o None."""
-        datos = self.cleaned_data
-        if not datos.get("nueva_fuente_tipo"):
-            return None
-        return FuenteDato(
-            tipo=datos["nueva_fuente_tipo"],
-            url_o_documento=datos["nueva_fuente_url"].strip(),
-            fecha_obtencion=datos["nueva_fuente_fecha"],
-        )
-
 
 # ---------------------------------------------------------------------
 # Sedes e inscripción
 # ---------------------------------------------------------------------
 class FilasFormSet(BaseInlineFormSet):
+    fila_inexistente = FILA_INEXISTENTE
+
     def add_fields(self, form, index):
         # Corre para cada fila y para la fila vacía (empty_form).
         super().add_fields(form, index)
         form.fields[self._pk_field.name].error_messages["invalid_choice"] = (
-            FILA_INEXISTENTE
+            self.fila_inexistente
         )
 
 
@@ -246,3 +267,73 @@ def errores_por_campo(form):
             list(errores)
         for campo, errores in form.errors.items()
     }
+
+
+# ---------------------------------------------------------------------
+# Institutos y convenios
+# ---------------------------------------------------------------------
+class ReglasInstitutoMixin:
+    """Validaciones de un instituto, en el admin y en la app."""
+
+    def clean_cue(self):
+        cue = self.cleaned_data.get("cue") or ""
+        repetido = cue and Instituto.objects.filter(cue=cue).exclude(
+            pk=self.instance.pk
+        ).exists()
+        if repetido:
+            raise forms.ValidationError("Ya hay otro instituto con ese CUE.")
+        return cue
+
+    def clean_redes_sociales(self):
+        # Si se vacía el campo, el formulario devuelve None y la columna
+        # no admite nulos: se guarda como objeto vacío.
+        return self.cleaned_data.get("redes_sociales") or {}
+
+
+class InstitutoEditorForm(
+    ReglasInstitutoMixin, FuenteEditorMixin, forms.ModelForm
+):
+    """Editor de institutos de la app. La fuente queda en la auditoría."""
+
+    fuente = forms.ModelChoiceField(FuenteDato.objects.none())
+
+    class Meta:
+        model = Instituto
+        fields = [
+            "nombre", "cue", "gestion", "sitio_web", "email_contacto",
+            "telefono", "redes_sociales", "convenio_activo", "verificado_en",
+        ]
+
+    def clean(self):
+        datos = super().clean()
+        self.validar_fuente(datos)
+        return datos
+
+
+class SedeFormSet(FilasFormSet):
+    fila_inexistente = (
+        "Ya no existe: alguien la quitó. Volvé a abrir el instituto."
+    )
+
+
+_SedesFilas = inlineformset_factory(
+    Instituto, Sede, formset=SedeFormSet, extra=0,
+    fields=["direccion", "localidad", "lat", "lng", "cueanexo"],
+)
+
+
+def sedes_desde_filas(instituto, filas):
+    """Igual que ``ofertas_desde_filas``, con las sedes del instituto."""
+    return _formset_desde_filas(_SedesFilas, "sedes", instituto, filas)
+
+
+class ConvenioEditorForm(forms.ModelForm):
+    """Los campos que se editan de un convenio en el Django Admin."""
+
+    class Meta:
+        model = Convenio
+        fields = [
+            "instituto", "tipo", "email_contacto", "fecha_inicio", "estado",
+            "plan", "estado_suscripcion", "suscripcion_inicio",
+            "suscripcion_vence", "cancelar_al_vencer",
+        ]

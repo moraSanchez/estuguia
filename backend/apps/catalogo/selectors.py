@@ -1,10 +1,11 @@
 """Lecturas de la app catalogo para el sitio web y el panel."""
 from django.core.paginator import Paginator
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, F, Prefetch, Q
 
 from .models import (
     AreaEstudio,
     Carrera,
+    Convenio,
     Instituto,
     Localidad,
     OfertaSede,
@@ -219,3 +220,118 @@ def localidades():
 def areas():
     """Todas las áreas de estudio, por nombre."""
     return AreaEstudio.objects.all()
+
+
+# ---------------------------------------------------------------------
+# Institutos y convenios para el equipo (app), como en el Django Admin
+# ---------------------------------------------------------------------
+REGISTROS_POR_PAGINA = 25
+
+# Clave → (etiqueta, campos). El primero es el inicial.
+ORDENES_INSTITUTOS = {
+    "nombre": ("Nombre (A – Z)", ["nombre", "pk"]),
+    "-nombre": ("Nombre (Z – A)", ["-nombre", "pk"]),
+    "sin_verificar": (
+        "Verificados hace más tiempo",
+        [F("verificado_en").asc(nulls_first=True), "nombre", "pk"],
+    ),
+    "verificados": (
+        "Verificados hace menos tiempo",
+        [F("verificado_en").desc(nulls_last=True), "nombre", "pk"],
+    ),
+}
+ORDENES_CONVENIOS = {
+    "recientes": ("Más recientes", ["-fecha_inicio", "-pk"]),
+    "antiguos": ("Más antiguos", ["fecha_inicio", "pk"]),
+    "instituto": ("Instituto (A – Z)", ["instituto__nombre", "pk"]),
+    "vencen": (
+        "Vencimiento del plan",
+        [F("suscripcion_vence").asc(nulls_last=True), "pk"],
+    ),
+}
+SI_NO = {"1": True, "0": False}
+
+
+def _ordenar_y_paginar(registros, ordenes, orden, pagina):
+    if orden not in ordenes:
+        orden = next(iter(ordenes))
+    return {
+        "orden": orden,
+        "ordenes": [(clave, texto) for clave, (texto, _) in ordenes.items()],
+        "pagina": Paginator(
+            registros.order_by(*ordenes[orden][1]), REGISTROS_POR_PAGINA
+        ).get_page(pagina),
+    }
+
+
+def pagina_institutos(
+    *, texto="", gestion="", convenio="", orden="", pagina=None
+):
+    """Los institutos, con la búsqueda y los filtros del admin.
+
+    Un filtro desconocido no filtra. ``convenio`` es ``"1"`` o ``"0"``.
+    """
+    institutos = Instituto.objects.annotate(
+        cantidad_sedes=Count("sedes")
+    )
+    if gestion in Instituto.Gestion.values:
+        institutos = institutos.filter(gestion=gestion)
+    if convenio in SI_NO:
+        institutos = institutos.filter(convenio_activo=SI_NO[convenio])
+    for palabra in (texto or "").split():
+        institutos = institutos.filter(
+            Q(nombre__icontains=palabra) | Q(cue__icontains=palabra)
+            | Q(pk__in=Sede.objects.filter(
+                cueanexo__icontains=palabra
+            ).values("instituto_id"))
+        )
+    return _ordenar_y_paginar(institutos, ORDENES_INSTITUTOS, orden, pagina)
+
+
+def instituto_para_editar(pk):
+    """El instituto con sus sedes, o None. Cada sede trae
+    ``cantidad_carreras``: las ofertas que se borran si se la quita."""
+    return Instituto.objects.prefetch_related(Prefetch(
+        "sedes",
+        Sede.objects.select_related("localidad").annotate(
+            cantidad_carreras=Count("ofertas")
+        ).order_by("direccion", "pk"),
+    )).filter(pk=pk).first()
+
+
+def pagina_convenios(
+    *, texto="", tipo="", estado="", plan="", suscripcion="",
+    cancela="", orden="", pagina=None
+):
+    """Los convenios, con la búsqueda y los filtros del admin."""
+    convenios = Convenio.objects.select_related("instituto")
+    for campo, valor, opciones in (
+        ("tipo", tipo, Convenio.Tipo),
+        ("estado", estado, Convenio.Estado),
+        ("plan", plan, Convenio.Plan),
+        ("estado_suscripcion", suscripcion, Convenio.EstadoSuscripcion),
+    ):
+        if valor in opciones.values:
+            convenios = convenios.filter(**{campo: valor})
+    if cancela in SI_NO:
+        convenios = convenios.filter(cancelar_al_vencer=SI_NO[cancela])
+    for palabra in (texto or "").split():
+        convenios = convenios.filter(
+            Q(instituto__nombre__icontains=palabra)
+            | Q(email_contacto__icontains=palabra)
+        )
+    return _ordenar_y_paginar(convenios, ORDENES_CONVENIOS, orden, pagina)
+
+
+def convenio_para_editar(pk):
+    return (
+        Convenio.objects.select_related("instituto").filter(pk=pk).first()
+    )
+
+
+def pagos_de_convenio(convenio):
+    """(cantidad, aprobados) de los pagos con Mercado Pago."""
+    pagos = list(convenio.pagos.all())
+    return len(pagos), sum(
+        pago.estado == pago.Estado.APPROVED for pago in pagos
+    )

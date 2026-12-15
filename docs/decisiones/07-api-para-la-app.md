@@ -85,6 +85,10 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 17 | `leads/` | `EsEquipo` + `PuedeVerLeads` | Las solicitudes de información, con estado, búsqueda y orden (25 por página) |
 | 17 | `leads/{id}/` | `EsEquipo` + `PuedeVerLeads` | La auditoría de una solicitud: hitos e historial, sin el texto de los mensajes |
 | 17 | `leads/reenviar/` | `EsEquipo` + `PuedeVerLeads` | `{leads: [ids]}`: reenvía las pendientes o con error de envío |
+| 18 | `institutos/`, `convenios/` | `EsEquipo` + `PermisoDeModelo` | `GET`: la lista, con los filtros y la búsqueda del admin (25 por página). `POST`: agregar |
+| 18 | `institutos/opciones/`, `convenios/opciones/` | `EsEquipo` + `PermisoDeModelo` | Las listas de cada editor |
+| 18 | `institutos/{id}/`, `convenios/{id}/` | `EsEquipo` + `PermisoDeModelo` | `GET`: los datos para editar (el instituto, con sus sedes). `PATCH`: guardar. `DELETE`: borrar |
+| 18 | `institutos/{id}/borrado/`, `convenios/{id}/borrado/` | `EsEquipo` + `PermisoDeModelo` | Qué se borraría en cadena, o por qué no se puede |
 
 **`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
 `/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
@@ -154,7 +158,25 @@ persona revocó su consentimiento, tampoco su nombre ni su correo
 por correo. Reenviar manda correos a los institutos: la app pide
 confirmación.
 
-Plan: institutos y convenios (18 y 19) y cierre (20).
+**Institutos y convenios** (Bloque 18). También están solo en el Django
+Admin. Se hicieron juntos, aunque el plan los separaba en dos bloques.
+`PermisoDeModelo` exige, además de ser del equipo, el permiso de Django de
+cada acción (`view`, `add`, `change` o `delete`); las sedes tienen los
+suyos. Las reglas están en `catalogo/forms.py` y las escrituras en
+`catalogo/services.py`:
+
+- Guardar un instituto o sus sedes pide siempre la fuente del cambio, que
+  queda en la auditoría. La app manda solo lo que cambió.
+- Un CUE repetido ahora da un error en su campo, también en el admin.
+- Borrar usa la comprobación del admin (`get_deleted_objects`), con sus
+  mismos bloqueos: no se borra un instituto con sedes o solicitudes, ni un
+  convenio con pagos. Si no se puede, responde 409 con el motivo.
+
+En la app, las redes sociales se escriben una por línea en lugar de en
+JSON, y de la verificación se elige solo el día. Las localidades nuevas se
+siguen cargando en el admin.
+
+Plan: cierre (19).
 
 ## Endpoints que cambiaron
 

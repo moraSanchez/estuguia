@@ -5,14 +5,19 @@ para que queden auditadas (RF15) y para que publicar actualice la fecha de
 verificación (RF05, RF14, Sección 5.3).
 """
 from dataclasses import dataclass, field
+from html import unescape
 
+from django.contrib import admin as django_admin
+from django.contrib.admin.utils import get_deleted_objects
 from django.db import transaction
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from apps.trazabilidad.services import (
     guardar_formset_auditado,
     instantanea,
     instantanea_desde_db,
+    registrar_baja,
     registrar_cambios,
 )
 
@@ -186,3 +191,90 @@ def dar_de_baja_desde_editor(carrera, *, admin):
         Carrera.objects.filter(pk=carrera.pk), admin=admin
     )
     return f"«{carrera.nombre}» quedó dada de baja: ya no se muestra."
+
+
+# ---------------------------------------------------------------------
+# Institutos y convenios desde la app
+# ---------------------------------------------------------------------
+def guardar_instituto(form, *, admin, sedes=None):
+    """Guarda un instituto y sus sedes (alta o cambio) con auditoría.
+
+    ``form`` es un ``InstitutoEditorForm`` validado y ``sedes``, su
+    formset. Todo queda registrado con la fuente indicada (RF14, RF15).
+    """
+    with transaction.atomic():
+        fuente = form.nueva_fuente()
+        if fuente is not None:
+            fuente.save()
+        else:
+            fuente = form.cleaned_data["fuente"]
+        instituto = _guardar_auditado(form, admin=admin, fuente=fuente)
+        if sedes is not None:
+            guardar_formset_auditado(sedes, admin=admin, fuente_padre=fuente)
+    return instituto
+
+
+def guardar_convenio(form, *, admin):
+    """Guarda un convenio (alta o cambio) con auditoría (RF19)."""
+    with transaction.atomic():
+        return _guardar_auditado(form, admin=admin)
+
+
+def _guardar_auditado(form, *, admin, fuente=None):
+    registro = form.save(commit=False)
+    anteriores = instantanea_desde_db(registro)
+    registro.save()
+    registrar_cambios(registro, anteriores, admin=admin, fuente=fuente)
+    return registro
+
+
+@dataclass
+class BorradoPrevisto:
+    """Qué se borra con un registro, o por qué no se puede."""
+
+    # [(nombre en plural, cantidad)], con el propio registro.
+    detalle: list
+    # Vacío si se puede borrar.
+    motivo: str
+
+
+def borrado_previsto(registro, request):
+    """La comprobación del Django Admin antes de borrar.
+
+    ``request`` aporta el usuario: el admin no deja borrar en cadena lo
+    que esa cuenta no puede borrar (ni las sedes ni los leads, que no se
+    borran desde el panel).
+    """
+    _, cantidades, sin_permiso, protegidos = get_deleted_objects(
+        [registro], request, django_admin.site
+    )
+    motivo = ""
+    if protegidos:
+        textos = [unescape(strip_tags(str(p))) for p in protegidos[:3]]
+        motivo = (
+            "No se puede borrar porque tiene registros asociados: "
+            f"{'; '.join(textos)}."
+        )
+    elif sin_permiso:
+        tipos = ", ".join(sorted(str(tipo) for tipo in sin_permiso))
+        motivo = (
+            "No se puede borrar: también habría que borrar registros que el "
+            f"panel no permite borrar ({tipos})."
+        )
+    return BorradoPrevisto(
+        [(str(nombre), total) for nombre, total in cantidades.items()],
+        motivo,
+    )
+
+
+def borrar_registro(registro, request):
+    """Borra un instituto o un convenio si el admin lo permitiría.
+
+    Devuelve el motivo si no se pudo, o "" si se borró.
+    """
+    with transaction.atomic():
+        motivo = borrado_previsto(registro, request).motivo
+        if not motivo:
+            registrar_baja(registro, admin=request.user)
+            registro.delete()
+    return motivo

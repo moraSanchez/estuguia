@@ -236,11 +236,12 @@ internal fun HojaPeriodo(
 /** Hoja inferior: «Listo» pasa los datos al formulario; se guardan con la carrera. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HojaFila(
+internal fun HojaFila(
     titulo: String,
     error: String?,
     onListo: () -> Unit,
     onCerrar: () -> Unit,
+    nota: String = "Se guarda con los botones de la carrera.",
     campos: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -281,7 +282,7 @@ private fun HojaFila(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    "Se guarda con los botones de la carrera.",
+                    nota,
                     style = estilo(12),
                     color = EstuColores.Slate500,
                     modifier = Modifier.weight(1f),

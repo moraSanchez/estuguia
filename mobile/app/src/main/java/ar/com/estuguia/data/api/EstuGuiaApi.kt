@@ -2,6 +2,7 @@ package ar.com.estuguia.data.api
 
 import ar.com.estuguia.data.model.AccionModeracionRequest
 import ar.com.estuguia.data.model.AporteEnviado
+import ar.com.estuguia.data.model.BorradoPrevisto
 import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraFicha
 import ar.com.estuguia.data.model.CarreraGuardada
@@ -10,6 +11,9 @@ import ar.com.estuguia.data.model.CerrarAlertaRequest
 import ar.com.estuguia.data.model.ConsultaCerrada
 import ar.com.estuguia.data.model.ConsultaDetalle
 import ar.com.estuguia.data.model.ConsultaLista
+import ar.com.estuguia.data.model.ConvenioEditor
+import ar.com.estuguia.data.model.ConvenioGuardado
+import ar.com.estuguia.data.model.ConveniosPanel
 import ar.com.estuguia.data.model.Cuestionario
 import ar.com.estuguia.data.model.DenunciaComunidad
 import ar.com.estuguia.data.model.Detalle
@@ -21,7 +25,10 @@ import ar.com.estuguia.data.model.FichaInvitada
 import ar.com.estuguia.data.model.FuentesMonitoreo
 import ar.com.estuguia.data.model.GoogleRequest
 import ar.com.estuguia.data.model.Inicio
+import ar.com.estuguia.data.model.InstitutoEditor
 import ar.com.estuguia.data.model.InstitutoFicha
+import ar.com.estuguia.data.model.InstitutoGuardado
+import ar.com.estuguia.data.model.InstitutosPanel
 import ar.com.estuguia.data.model.LeadDetalle
 import ar.com.estuguia.data.model.LeadsPanel
 import ar.com.estuguia.data.model.LoginRequest
@@ -35,7 +42,9 @@ import ar.com.estuguia.data.model.NuevaPublicacion
 import ar.com.estuguia.data.model.NuevaRespuesta
 import ar.com.estuguia.data.model.OpcionesBuscador
 import ar.com.estuguia.data.model.OpcionesComunidad
+import ar.com.estuguia.data.model.OpcionesConvenio
 import ar.com.estuguia.data.model.OpcionesEditor
+import ar.com.estuguia.data.model.OpcionesInstituto
 import ar.com.estuguia.data.model.OpcionesPerfil
 import ar.com.estuguia.data.model.Paginado
 import ar.com.estuguia.data.model.PerfilResumen
@@ -77,6 +86,7 @@ import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 /**
  * Endpoints de `/api/v1/` que usa la app. Contrato: `docs/api/openapi.yaml`.
@@ -163,6 +173,58 @@ interface EstuGuiaApi {
     /** Manda los correos en el momento: puede tardar. */
     @POST("admin/leads/reenviar/")
     suspend fun reenviarLeads(@Body cuerpo: ReenviarLeadsRequest): MensajePanel
+
+    /** 25 por página. 403 sin el permiso del Django Admin. */
+    @GET("admin/institutos/")
+    suspend fun institutosEquipo(@QueryMap filtros: Map<String, String>): InstitutosPanel
+
+    @GET("admin/institutos/opciones/")
+    suspend fun opcionesInstituto(): OpcionesInstituto
+
+    /** 400 con los mensajes por campo. */
+    @POST("admin/institutos/")
+    suspend fun agregarInstituto(@Body datos: JsonObject): InstitutoGuardado
+
+    /** 404 si ya no existe. */
+    @GET("admin/institutos/{id}/")
+    suspend fun institutoParaEditar(@Path("id") id: Int): InstitutoEditor
+
+    /** 400 con los mensajes por campo. */
+    @PATCH("admin/institutos/{id}/")
+    suspend fun guardarInstituto(@Path("id") id: Int, @Body cambios: JsonObject): InstitutoGuardado
+
+    @GET("admin/institutos/{id}/borrado/")
+    suspend fun borradoInstituto(@Path("id") id: Int): BorradoPrevisto
+
+    /** 409 con el motivo si no se puede. */
+    @DELETE("admin/institutos/{id}/")
+    suspend fun borrarInstituto(@Path("id") id: Int): MensajePanel
+
+    /** 25 por página. 403 sin el permiso del Django Admin. */
+    @GET("admin/convenios/")
+    suspend fun conveniosEquipo(@QueryMap filtros: Map<String, String>): ConveniosPanel
+
+    @GET("admin/convenios/opciones/")
+    suspend fun opcionesConvenio(): OpcionesConvenio
+
+    /** 400 con los mensajes por campo. */
+    @POST("admin/convenios/")
+    suspend fun agregarConvenio(@Body datos: JsonObject): ConvenioGuardado
+
+    /** 404 si ya no existe. */
+    @GET("admin/convenios/{id}/")
+    suspend fun convenioParaEditar(@Path("id") id: Int): ConvenioEditor
+
+    /** 400 con los mensajes por campo. */
+    @PATCH("admin/convenios/{id}/")
+    suspend fun guardarConvenio(@Path("id") id: Int, @Body cambios: JsonObject): ConvenioGuardado
+
+    @GET("admin/convenios/{id}/borrado/")
+    suspend fun borradoConvenio(@Path("id") id: Int): BorradoPrevisto
+
+    /** 409 con el motivo si no se puede. */
+    @DELETE("admin/convenios/{id}/")
+    suspend fun borrarConvenio(@Path("id") id: Int): MensajePanel
 
     // --- Autenticación ------------------------------------------------
 

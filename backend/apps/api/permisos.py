@@ -39,3 +39,26 @@ class PuedeVerLeads(BasePermission):
 
     def has_permission(self, request, view):
         return puede_ver_leads(request.user)
+
+
+def tiene_permiso(usuario, accion, modelo):
+    """``accion`` es ``view``, ``add``, ``change`` o ``delete``."""
+    return usuario.has_perm(
+        f"{modelo._meta.app_label}.{accion}_{modelo._meta.model_name}"
+    )
+
+
+class PermisoDeModelo(BasePermission):
+    """El permiso que pide el Django Admin sobre ``view.modelo``."""
+
+    message = "Tu cuenta no tiene permiso para hacer eso."
+    ACCIONES = {
+        "POST": ("add",), "PATCH": ("change",), "DELETE": ("delete",),
+    }
+
+    def has_permission(self, request, view):
+        acciones = self.ACCIONES.get(request.method, ("view", "change"))
+        return any(
+            tiene_permiso(request.user, accion, view.modelo)
+            for accion in acciones
+        )

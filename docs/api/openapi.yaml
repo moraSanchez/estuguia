@@ -197,6 +197,452 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublicacionCarreras'
           description: ''
+  /api/v1/admin/convenios/:
+    get:
+      operationId: admin_convenios_list
+      description: La lista del Django Admin (25 por página). Pide el permiso de Django
+        sobre convenios; si no, 403.
+      summary: Convenios
+      parameters:
+      - in: query
+        name: cancela
+        schema:
+          type: string
+          enum:
+          - '0'
+          - '1'
+        description: Si pasa al Básico al vencer.
+      - in: query
+        name: estado
+        schema:
+          type: string
+          enum:
+          - rescindido
+          - vencido
+          - vigente
+      - in: query
+        name: orden
+        schema:
+          type: string
+          enum:
+          - antiguos
+          - instituto
+          - recientes
+          - vencen
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: plan
+        schema:
+          type: string
+          enum:
+          - basico
+          - destacado
+          - pro
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Instituto o correo de contacto.
+      - in: query
+        name: suscripcion
+        schema:
+          type: string
+          enum:
+          - activa
+          - cancelada
+          - pendiente_pago
+          - vencida
+      - in: query
+        name: tipo
+        schema:
+          type: string
+          enum:
+          - captacion
+          - informacion
+          - piloto
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConveniosPanel'
+          description: ''
+    post:
+      operationId: admin_convenios_create
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Agregar un convenio
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosConvenio'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosConvenio'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosConvenio'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvenioGuardado'
+          description: ''
+        '400':
+          description: Errores por campo.
+  /api/v1/admin/convenios/{id}/:
+    get:
+      operationId: admin_convenios_retrieve
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Convenio para editar
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvenioEditor'
+          description: ''
+        '404':
+          description: No response body
+    patch:
+      operationId: admin_convenios_partial_update
+      description: Cada cambio queda auditado.
+      summary: Guardar un convenio
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosConvenio'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosConvenio'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosConvenio'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvenioGuardado'
+          description: ''
+        '400':
+          description: Errores por campo.
+        '404':
+          description: No response body
+    delete:
+      operationId: admin_convenios_destroy
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Borrar un convenio
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensajePanel'
+          description: ''
+        '404':
+          description: Ya no existe.
+        '409':
+          description: No se puede borrar; `detail` dice por qué.
+  /api/v1/admin/convenios/{id}/borrado/:
+    get:
+      operationId: admin_convenios_borrado_retrieve
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Qué se borraría con el convenio
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BorradoPrevisto'
+          description: ''
+  /api/v1/admin/convenios/opciones/:
+    get:
+      operationId: admin_convenios_opciones_retrieve
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Opciones del editor de convenios
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcionesEditorConvenio'
+          description: ''
+  /api/v1/admin/institutos/:
+    get:
+      operationId: admin_institutos_list
+      description: La lista del Django Admin (25 por página). Además de ser del equipo,
+        pide el permiso de Django sobre institutos; si no, 403.
+      summary: Institutos
+      parameters:
+      - in: query
+        name: convenio
+        schema:
+          type: string
+          enum:
+          - '0'
+          - '1'
+        description: Con o sin convenio activo.
+      - in: query
+        name: gestion
+        schema:
+          type: string
+          enum:
+          - estatal
+          - privada
+      - in: query
+        name: orden
+        schema:
+          type: string
+          enum:
+          - -nombre
+          - nombre
+          - sin_verificar
+          - verificados
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Nombre, CUE o CUE-anexo.
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitutosPanel'
+          description: ''
+    post:
+      operationId: admin_institutos_create
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Agregar un instituto
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosInstituto'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosInstituto'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosInstituto'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitutoGuardado'
+          description: ''
+        '400':
+          description: Errores por campo.
+  /api/v1/admin/institutos/{id}/:
+    get:
+      operationId: admin_institutos_retrieve
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Instituto para editar
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitutoEditor'
+          description: ''
+        '404':
+          description: No response body
+    patch:
+      operationId: admin_institutos_partial_update
+      description: Siempre pide la fuente del cambio (`fuente` o una nueva), que queda
+        en la auditoría. En `sedes` van solo las filas nuevas, cambiadas o a quitar.
+        Los errores de `sedes` vuelven como `{non_field_errors, filas}`.
+      summary: Guardar un instituto
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosInstituto'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosInstituto'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosInstituto'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitutoGuardado'
+          description: ''
+        '400':
+          description: Errores por campo.
+        '404':
+          description: No response body
+    delete:
+      operationId: admin_institutos_destroy
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Borrar un instituto
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensajePanel'
+          description: ''
+        '404':
+          description: Ya no existe.
+        '409':
+          description: No se puede borrar; `detail` dice por qué.
+  /api/v1/admin/institutos/{id}/borrado/:
+    get:
+      operationId: admin_institutos_borrado_retrieve
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Qué se borraría con el instituto
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BorradoPrevisto'
+          description: ''
+  /api/v1/admin/institutos/opciones/:
+    get:
+      operationId: admin_institutos_opciones_retrieve
+      description: 'Base de institutos y convenios: los permisos del Django Admin.'
+      summary: Opciones del editor de institutos
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcionesInstituto'
+          description: ''
   /api/v1/admin/leads/:
     get:
       operationId: admin_leads_list
@@ -2362,6 +2808,23 @@ components:
     BlankEnum:
       enum:
       - ''
+    BorradoPrevisto:
+      type: object
+      description: Lo que se borraría, como la confirmación del Django Admin.
+      properties:
+        se_puede:
+          type: boolean
+        motivo:
+          type: string
+          description: Vacío si se puede.
+        detalle:
+          type: array
+          items:
+            $ref: '#/components/schemas/CantidadBorrado'
+      required:
+      - detalle
+      - motivo
+      - se_puede
     Burbuja:
       type: object
       properties:
@@ -2427,6 +2890,43 @@ components:
       - ciclo_lectivo
       - fecha_fin
       - fecha_inicio
+    CambiosSede:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+          description: Sin `id`, es nueva.
+        quitar:
+          type: boolean
+        direccion:
+          type: string
+        localidad:
+          type: integer
+          nullable: true
+        lat:
+          type: string
+        lng:
+          type: string
+        cueanexo:
+          type: string
+      required:
+      - cueanexo
+      - direccion
+      - lat
+      - lng
+      - localidad
+    CantidadBorrado:
+      type: object
+      properties:
+        nombre:
+          type: string
+          description: 'Ej.: `sedes`.'
+        cantidad:
+          type: integer
+      required:
+      - cantidad
+      - nombre
     CarreraBreve:
       type: object
       description: Carrera en las listas del inicio (destacadas y popularidad).
@@ -2937,6 +3437,196 @@ components:
       - id
       - sin_leer
       - ultima_actividad
+    ConvenioEditor:
+      type: object
+      description: Los permisos de la cuenta sobre el registro, en el contexto.
+      properties:
+        id:
+          type: integer
+        instituto:
+          type: integer
+        instituto_nombre:
+          type: string
+        tipo:
+          type: string
+        tipo_nombre:
+          type: string
+        email_contacto:
+          type: string
+        fecha_inicio:
+          type: string
+          format: date
+        estado:
+          type: string
+        estado_nombre:
+          type: string
+        plan:
+          type: string
+        plan_nombre:
+          type: string
+        estado_suscripcion:
+          type: string
+        estado_suscripcion_nombre:
+          type: string
+        suscripcion_vence:
+          type: string
+          format: date
+          nullable: true
+        puede_editar:
+          type: boolean
+          readOnly: true
+        puede_borrar:
+          type: boolean
+          readOnly: true
+        suscripcion_inicio:
+          type: string
+          format: date
+          nullable: true
+        cancelar_al_vencer:
+          type: boolean
+        cancelacion_solicitada_en:
+          type: string
+          format: date-time
+          nullable: true
+        pagos:
+          type: integer
+          readOnly: true
+          description: Pagos con Mercado Pago registrados.
+        pagos_aprobados:
+          type: integer
+          readOnly: true
+      required:
+      - cancelacion_solicitada_en
+      - cancelar_al_vencer
+      - email_contacto
+      - estado
+      - estado_nombre
+      - estado_suscripcion
+      - estado_suscripcion_nombre
+      - fecha_inicio
+      - id
+      - instituto
+      - instituto_nombre
+      - pagos
+      - pagos_aprobados
+      - plan
+      - plan_nombre
+      - puede_borrar
+      - puede_editar
+      - suscripcion_inicio
+      - suscripcion_vence
+      - tipo
+      - tipo_nombre
+    ConvenioGuardado:
+      type: object
+      properties:
+        mensaje:
+          type: string
+        convenio:
+          $ref: '#/components/schemas/ConvenioEditor'
+      required:
+      - convenio
+      - mensaje
+    ConvenioPanel:
+      type: object
+      properties:
+        id:
+          type: integer
+        instituto:
+          type: integer
+        instituto_nombre:
+          type: string
+        tipo:
+          type: string
+        tipo_nombre:
+          type: string
+        email_contacto:
+          type: string
+        fecha_inicio:
+          type: string
+          format: date
+        estado:
+          type: string
+        estado_nombre:
+          type: string
+        plan:
+          type: string
+        plan_nombre:
+          type: string
+        estado_suscripcion:
+          type: string
+        estado_suscripcion_nombre:
+          type: string
+        suscripcion_vence:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - email_contacto
+      - estado
+      - estado_nombre
+      - estado_suscripcion
+      - estado_suscripcion_nombre
+      - fecha_inicio
+      - id
+      - instituto
+      - instituto_nombre
+      - plan
+      - plan_nombre
+      - suscripcion_vence
+      - tipo
+      - tipo_nombre
+    ConveniosPanel:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Con los filtros aplicados.
+        orden:
+          type: string
+          description: El que se aplicó.
+        ordenes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        puede_crear:
+          type: boolean
+        tipos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        estados:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        planes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        estados_suscripcion:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        convenios:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConvenioPanel'
+      required:
+      - convenios
+      - estados
+      - estados_suscripcion
+      - orden
+      - ordenes
+      - pagina
+      - paginas
+      - planes
+      - puede_crear
+      - tipos
+      - total
     CorridaMonitoreo:
       type: object
       properties:
@@ -3406,6 +4096,58 @@ components:
       - gestion_nombre
       - id
       - nombre
+    InstitutoEditor:
+      type: object
+      description: Los permisos de la cuenta sobre el registro, en el contexto.
+      properties:
+        puede_editar:
+          type: boolean
+          readOnly: true
+        puede_borrar:
+          type: boolean
+          readOnly: true
+        id:
+          type: integer
+        nombre:
+          type: string
+        cue:
+          type: string
+        gestion:
+          type: string
+        sitio_web:
+          type: string
+        email_contacto:
+          type: string
+        telefono:
+          type: string
+        redes_sociales:
+          type: object
+          additionalProperties: {}
+          description: '`{red: url}`, como `{"instagram": "https://…"}`.'
+        convenio_activo:
+          type: boolean
+        verificado_en:
+          type: string
+          format: date-time
+          nullable: true
+        sedes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SedeInstituto'
+      required:
+      - convenio_activo
+      - cue
+      - email_contacto
+      - gestion
+      - id
+      - nombre
+      - puede_borrar
+      - puede_editar
+      - redes_sociales
+      - sedes
+      - sitio_web
+      - telefono
+      - verificado_en
     InstitutoFicha:
       type: object
       description: 'RF13 y RF10: datos que la vista agrega a las fichas.'
@@ -3488,6 +4230,16 @@ components:
       - pendiente_de_actualizacion
       - sedes
       - umbral
+    InstitutoGuardado:
+      type: object
+      properties:
+        mensaje:
+          type: string
+        instituto:
+          $ref: '#/components/schemas/InstitutoEditor'
+      required:
+      - instituto
+      - mensaje
     InstitutoLista:
       type: object
       properties:
@@ -3522,6 +4274,38 @@ components:
       - id
       - localidades
       - nombre
+    InstitutoPanel:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        cue:
+          type: string
+          description: Vacío si falta.
+        gestion:
+          type: string
+          description: '`privada` o `estatal`.'
+        gestion_nombre:
+          type: string
+        convenio_activo:
+          type: boolean
+        verificado_en:
+          type: string
+          format: date-time
+          nullable: true
+        cantidad_sedes:
+          type: integer
+      required:
+      - cantidad_sedes
+      - convenio_activo
+      - cue
+      - gestion
+      - gestion_nombre
+      - id
+      - nombre
+      - verificado_en
     InstitutoResumen:
       type: object
       properties:
@@ -3545,6 +4329,42 @@ components:
       - gestion_nombre
       - id
       - nombre
+    InstitutosPanel:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Con los filtros aplicados.
+        orden:
+          type: string
+          description: El que se aplicó.
+        ordenes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        puede_crear:
+          type: boolean
+        gestiones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        institutos:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstitutoPanel'
+      required:
+      - gestiones
+      - institutos
+      - orden
+      - ordenes
+      - pagina
+      - paginas
+      - puede_crear
+      - total
     LeadDetalle:
       type: object
       description: |-
@@ -4145,6 +4965,59 @@ components:
       - fuentes
       - modalidades
       - tipos_fuente
+    OpcionesEditorConvenio:
+      type: object
+      properties:
+        tipos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        estados:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        planes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        estados_suscripcion:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        institutos:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionId'
+      required:
+      - estados
+      - estados_suscripcion
+      - institutos
+      - planes
+      - tipos
+    OpcionesInstituto:
+      type: object
+      properties:
+        gestiones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        localidades:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionId'
+        fuentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionId'
+        tipos_fuente:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+      required:
+      - fuentes
+      - gestiones
+      - localidades
+      - tipos_fuente
     OpcionesPerfil:
       type: object
       description: Lo que necesita el formulario del perfil de la app.
@@ -4289,6 +5162,75 @@ components:
           items:
             $ref: '#/components/schemas/CambiosPeriodo'
           description: Igual que `ofertas`.
+    PatchedCambiosConvenio:
+      type: object
+      description: |-
+        Entrada del editor. Lo que no se manda no cambia; las reglas son
+        las de ``ConvenioEditorForm``.
+      properties:
+        instituto:
+          type: integer
+          nullable: true
+        tipo:
+          type: string
+        email_contacto:
+          type: string
+        fecha_inicio:
+          type: string
+          description: '`AAAA-MM-DD`.'
+        estado:
+          type: string
+        plan:
+          type: string
+        estado_suscripcion:
+          type: string
+        suscripcion_inicio:
+          type: string
+        suscripcion_vence:
+          type: string
+        cancelar_al_vencer:
+          type: boolean
+    PatchedCambiosInstituto:
+      type: object
+      description: |-
+        Entrada del editor. Lo que no se manda no cambia.
+
+        Acá solo se revisan los tipos; las reglas son las de
+        ``InstitutoEditorForm``. Hay que mandar ``fuente`` o una nueva.
+      properties:
+        nombre:
+          type: string
+        cue:
+          type: string
+        gestion:
+          type: string
+        sitio_web:
+          type: string
+        email_contacto:
+          type: string
+        telefono:
+          type: string
+        redes_sociales:
+          type: object
+          additionalProperties: {}
+        convenio_activo:
+          type: boolean
+        verificado_en:
+          type: string
+          description: '`AAAA-MM-DD`; vacío para borrarla.'
+        fuente:
+          type: integer
+          nullable: true
+        nueva_fuente_tipo:
+          type: string
+        nueva_fuente_url:
+          type: string
+        nueva_fuente_fecha:
+          type: string
+        sedes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CambiosSede'
     PatchedPerfil:
       type: object
       properties:
@@ -5240,6 +6182,40 @@ components:
       required:
       - etiqueta
       - id
+    SedeInstituto:
+      type: object
+      properties:
+        id:
+          type: integer
+        direccion:
+          type: string
+        localidad:
+          type: integer
+        lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        cueanexo:
+          type: string
+          nullable: true
+        cantidad_carreras:
+          type: integer
+          description: 'Carreras que se dictan ahí: si se quita la sede, pierden esa
+            oferta.'
+      required:
+      - cantidad_carreras
+      - cueanexo
+      - direccion
+      - id
+      - lat
+      - lng
+      - localidad
     Solicitud:
       type: object
       description: Una solicitud de información de «Mis favoritos».

@@ -61,4 +61,32 @@ urlpatterns = [
         name="reenviar-leads",
     ),
     path("leads/<int:pk>/", views.LeadView.as_view(), name="lead"),
+    path("institutos/", views.InstitutosView.as_view(), name="institutos"),
+    path(
+        "institutos/opciones/",
+        views.OpcionesInstitutoView.as_view(),
+        name="opciones-instituto",
+    ),
+    path(
+        "institutos/<int:pk>/", views.InstitutoView.as_view(), name="instituto"
+    ),
+    path(
+        "institutos/<int:pk>/borrado/",
+        views.BorradoInstitutoView.as_view(),
+        name="borrado-instituto",
+    ),
+    path("convenios/", views.ConveniosView.as_view(), name="convenios"),
+    path(
+        "convenios/opciones/",
+        views.OpcionesConvenioView.as_view(),
+        name="opciones-convenio",
+    ),
+    path(
+        "convenios/<int:pk>/", views.ConvenioView.as_view(), name="convenio"
+    ),
+    path(
+        "convenios/<int:pk>/borrado/",
+        views.BorradoConvenioView.as_view(),
+        name="borrado-convenio",
+    ),
 ]

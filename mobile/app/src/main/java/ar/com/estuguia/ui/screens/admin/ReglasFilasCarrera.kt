@@ -145,6 +145,11 @@ private val ETIQUETAS = mapOf(
     "ciclo_lectivo" to "Ciclo lectivo",
     "fecha_inicio" to "Fecha inicio",
     "fecha_fin" to "Fecha fin",
+    "direccion" to "Dirección",
+    "localidad" to "Localidad",
+    "lat" to "Latitud",
+    "lng" to "Longitud",
+    "cueanexo" to "CUE-anexo",
 )
 
 /** Los errores en la tarjeta de la fila, donde no se ven los campos: con su nombre. */

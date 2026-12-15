@@ -2,6 +2,7 @@ package ar.com.estuguia.data.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /** `GET admin/resumen/` (schema `ResumenPanel`): los contadores del panel del equipo. */
 @Serializable
@@ -385,3 +386,164 @@ data class EventoLead(
 
 @Serializable
 data class ReenviarLeadsRequest(val leads: List<Int>)
+
+/** Lo común a las listas de institutos y de convenios. */
+interface PaginaRegistros {
+    /** Con los filtros aplicados. */
+    val total: Int
+    val orden: String
+    val ordenes: List<Opcion>
+    val pagina: Int
+    val paginas: Int
+
+    /** La cuenta tiene permiso para agregar. */
+    val puedeCrear: Boolean
+}
+
+/** `GET admin/institutos/` (schema `InstitutosPanel`). */
+@Serializable
+data class InstitutosPanel(
+    override val total: Int,
+    override val orden: String,
+    override val ordenes: List<Opcion>,
+    override val pagina: Int,
+    override val paginas: Int,
+    @SerialName("puede_crear") override val puedeCrear: Boolean,
+    val gestiones: List<Opcion>,
+    val institutos: List<InstitutoPanel>,
+) : PaginaRegistros
+
+@Serializable
+data class InstitutoPanel(
+    val id: Int,
+    val nombre: String,
+    /** Vacío si falta. */
+    val cue: String,
+    val gestion: String,
+    @SerialName("gestion_nombre") val gestionNombre: String,
+    @SerialName("convenio_activo") val convenioActivo: Boolean,
+    @SerialName("verificado_en") val verificadoEn: String? = null,
+    @SerialName("cantidad_sedes") val cantidadSedes: Int,
+)
+
+/** `GET admin/institutos/{id}/` (schema `InstitutoEditor`). */
+@Serializable
+data class InstitutoEditor(
+    val id: Int,
+    val nombre: String,
+    val cue: String,
+    val gestion: String,
+    @SerialName("sitio_web") val sitioWeb: String,
+    @SerialName("email_contacto") val emailContacto: String,
+    val telefono: String,
+    /** Red → URL. */
+    @SerialName("redes_sociales") val redesSociales: JsonObject,
+    @SerialName("convenio_activo") val convenioActivo: Boolean,
+    @SerialName("verificado_en") val verificadoEn: String? = null,
+    val sedes: List<SedeInstituto>,
+    @SerialName("puede_editar") val puedeEditar: Boolean,
+    @SerialName("puede_borrar") val puedeBorrar: Boolean,
+)
+
+@Serializable
+data class SedeInstituto(
+    val id: Int,
+    val direccion: String,
+    val localidad: Int,
+    /** Decimal como texto, igual que [lng]. */
+    val lat: String? = null,
+    val lng: String? = null,
+    val cueanexo: String? = null,
+    /** Las carreras que se dictan ahí. */
+    @SerialName("cantidad_carreras") val cantidadCarreras: Int,
+)
+
+@Serializable
+data class OpcionesInstituto(
+    val gestiones: List<Opcion>,
+    val localidades: List<OpcionId>,
+    val fuentes: List<OpcionId>,
+    @SerialName("tipos_fuente") val tiposFuente: List<Opcion>,
+)
+
+@Serializable
+data class InstitutoGuardado(val mensaje: String, val instituto: InstitutoEditor)
+
+/** `GET admin/convenios/` (schema `ConveniosPanel`). */
+@Serializable
+data class ConveniosPanel(
+    override val total: Int,
+    override val orden: String,
+    override val ordenes: List<Opcion>,
+    override val pagina: Int,
+    override val paginas: Int,
+    @SerialName("puede_crear") override val puedeCrear: Boolean,
+    val tipos: List<Opcion>,
+    val estados: List<Opcion>,
+    val planes: List<Opcion>,
+    @SerialName("estados_suscripcion") val estadosSuscripcion: List<Opcion>,
+    val convenios: List<ConvenioPanel>,
+) : PaginaRegistros
+
+@Serializable
+data class ConvenioPanel(
+    val id: Int,
+    @SerialName("instituto_nombre") val institutoNombre: String,
+    @SerialName("tipo_nombre") val tipoNombre: String,
+    /** `AAAA-MM-DD`. */
+    @SerialName("fecha_inicio") val fechaInicio: String,
+    /** `vigente`, `vencido` o `rescindido`. */
+    val estado: String,
+    @SerialName("estado_nombre") val estadoNombre: String,
+    @SerialName("plan_nombre") val planNombre: String,
+    @SerialName("estado_suscripcion_nombre") val estadoSuscripcionNombre: String,
+    @SerialName("suscripcion_vence") val suscripcionVence: String? = null,
+)
+
+/** `GET admin/convenios/{id}/` (schema `ConvenioEditor`). */
+@Serializable
+data class ConvenioEditor(
+    val id: Int,
+    val instituto: Int,
+    @SerialName("instituto_nombre") val institutoNombre: String,
+    val tipo: String,
+    @SerialName("tipo_nombre") val tipoNombre: String,
+    @SerialName("email_contacto") val emailContacto: String,
+    @SerialName("fecha_inicio") val fechaInicio: String,
+    val estado: String,
+    val plan: String,
+    @SerialName("estado_suscripcion") val estadoSuscripcion: String,
+    @SerialName("suscripcion_inicio") val suscripcionInicio: String? = null,
+    @SerialName("suscripcion_vence") val suscripcionVence: String? = null,
+    @SerialName("cancelar_al_vencer") val cancelarAlVencer: Boolean,
+    @SerialName("cancelacion_solicitada_en") val cancelacionSolicitadaEn: String? = null,
+    /** Pagos con Mercado Pago registrados. */
+    val pagos: Int,
+    @SerialName("pagos_aprobados") val pagosAprobados: Int,
+    @SerialName("puede_editar") val puedeEditar: Boolean,
+    @SerialName("puede_borrar") val puedeBorrar: Boolean,
+)
+
+@Serializable
+data class OpcionesConvenio(
+    val institutos: List<OpcionId>,
+    val tipos: List<Opcion>,
+    val estados: List<Opcion>,
+    val planes: List<Opcion>,
+    @SerialName("estados_suscripcion") val estadosSuscripcion: List<Opcion>,
+)
+
+@Serializable
+data class ConvenioGuardado(val mensaje: String, val convenio: ConvenioEditor)
+
+/** Lo que se borraría con un registro, como la confirmación del Django Admin. */
+@Serializable
+data class BorradoPrevisto(
+    @SerialName("se_puede") val sePuede: Boolean,
+    /** Vacío si se puede. */
+    val motivo: String,
+    val detalle: List<CantidadBorrado>,
+)
+
+@Serializable
+data class CantidadBorrado(val nombre: String, val cantidad: Int)

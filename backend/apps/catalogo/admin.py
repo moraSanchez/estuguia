@@ -18,7 +18,8 @@ from apps.trazabilidad.admin_mixins import (
     FuenteCambioFormMixin,
 )
 
-from . import services
+from . import selectors, services
+from .forms import ReglasInstitutoMixin
 from .models import (
     AreaEstudio,
     Carrera,
@@ -65,15 +66,12 @@ class SedeInline(admin.StackedInline):
     fields = ("direccion", "localidad", ("lat", "lng"), "cueanexo")
 
 
-class InstitutoAdminForm(FuenteCambioFormMixin, forms.ModelForm):
+class InstitutoAdminForm(
+    ReglasInstitutoMixin, FuenteCambioFormMixin, forms.ModelForm
+):
     class Meta:
         model = Instituto
         fields = "__all__"
-
-    def clean_redes_sociales(self):
-        # Si se vacía el campo, el formulario devuelve None y la columna
-        # no admite nulos: se guarda como objeto vacío.
-        return self.cleaned_data.get("redes_sociales") or {}
 
 
 @admin.register(Instituto)
@@ -301,17 +299,14 @@ class ConvenioAdmin(AuditoriaAdminMixin, admin.ModelAdmin):
     def pagos_mercadopago(self, obj):
         if obj is None or obj.pk is None:
             return "—"
-        pagos = obj.pagos.all()
+        pagos, aprobados = selectors.pagos_de_convenio(obj)
         if not pagos:
             return "Sin pagos registrados."
-        aprobados = sum(
-            1 for pago in pagos if pago.estado == pago.Estado.APPROVED
-        )
         url = (
             reverse("admin:suscripciones_pagosuscripcion_changelist")
             + f"?convenio__id__exact={obj.pk}"
         )
         return format_html(
             '<a href="{}">Ver {} pago(s)</a> · {} aprobado(s)',
-            url, len(pagos), aprobados,
+            url, pagos, aprobados,
         )
