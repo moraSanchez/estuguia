@@ -13,6 +13,17 @@ urlpatterns = [
         views.PublicarCarrerasView.as_view(),
         name="publicar-carreras",
     ),
+    path(
+        "carreras/opciones/",
+        views.OpcionesEditorView.as_view(),
+        name="opciones-carrera",
+    ),
+    path("carreras/<int:pk>/", views.CarreraView.as_view(), name="carrera"),
+    path(
+        "carreras/<int:pk>/baja/",
+        views.BajaCarreraView.as_view(),
+        name="baja-carrera",
+    ),
     path("moderacion/", views.ModeracionView.as_view(), name="moderacion"),
     path(
         "moderacion/publicaciones/<int:pk>/",

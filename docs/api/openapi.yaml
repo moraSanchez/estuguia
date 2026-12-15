@@ -4,6 +4,112 @@ info:
   version: 1.0.0
   description: API REST de ESTUGUIA consumida por la app Android.
 paths:
+  /api/v1/admin/carreras/{id}/:
+    get:
+      operationId: admin_carreras_retrieve
+      description: Los datos del editor de `/panel/`, en cualquier estado.
+      summary: Carrera para editar
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarreraEditor'
+          description: ''
+        '404':
+          description: La carrera ya no existe.
+    patch:
+      operationId: admin_carreras_partial_update
+      description: 'Las reglas y los mensajes del editor de `/panel/`. Con `publicar`,
+        guarda y publica en una sola operación: si hay un error no cambia nada. Cada
+        cambio queda auditado. El 400 trae los mensajes por campo.'
+      summary: Guardar una carrera
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosCarrera'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosCarrera'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiosCarrera'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarreraGuardada'
+          description: ''
+        '400':
+          description: Errores por campo.
+        '404':
+          description: La carrera ya no existe.
+  /api/v1/admin/carreras/{id}/baja/:
+    post:
+      operationId: admin_carreras_baja_create
+      description: Deja de mostrarse en el sitio y en la app; no se borra.
+      summary: Dar de baja una carrera
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarreraGuardada'
+          description: ''
+        '404':
+          description: La carrera ya no existe.
+  /api/v1/admin/carreras/opciones/:
+    get:
+      operationId: admin_carreras_opciones_retrieve
+      description: Áreas, fuentes ya cargadas y tipos de fuente.
+      summary: Opciones del editor de carreras
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcionesEditor'
+          description: ''
   /api/v1/admin/catalogo/:
     get:
       operationId: admin_catalogo_retrieve
@@ -2019,6 +2125,57 @@ components:
       - instituto
       - nombre
       - publicada
+    CarreraEditor:
+      type: object
+      properties:
+        id:
+          type: integer
+        instituto:
+          type: string
+        nombre:
+          type: string
+        titulo:
+          type: string
+          description: Vacío si falta.
+        area:
+          type: integer
+          nullable: true
+        duracion_anios:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,1})?$
+          nullable: true
+        requisitos:
+          type: string
+        fuente:
+          $ref: '#/components/schemas/FuenteEditor'
+        estado:
+          type: string
+          description: '`borrador`, `publicada` o `dada_de_baja`.'
+        estado_nombre:
+          type: string
+        verificado_en:
+          type: string
+          format: date-time
+          nullable: true
+        faltan:
+          type: array
+          items:
+            type: string
+          description: Datos que faltan para publicarla.
+      required:
+      - area
+      - duracion_anios
+      - estado
+      - estado_nombre
+      - faltan
+      - fuente
+      - id
+      - instituto
+      - nombre
+      - requisitos
+      - titulo
+      - verificado_en
     CarreraEnInstituto:
       type: object
       properties:
@@ -2138,6 +2295,17 @@ components:
       - pendiente_de_actualizacion
       - periodos_inscripcion
       - umbral
+    CarreraGuardada:
+      type: object
+      properties:
+        mensaje:
+          type: string
+          description: El mismo texto que la web.
+        carrera:
+          $ref: '#/components/schemas/CarreraEditor'
+      required:
+      - carrera
+      - mensaje
     CarreraLista:
       type: object
       description: |-
@@ -2594,6 +2762,19 @@ components:
       - fecha_obtencion
       - tipo
       - tipo_nombre
+      - url_o_documento
+    FuenteEditor:
+      type: object
+      properties:
+        id:
+          type: integer
+        etiqueta:
+          type: string
+        url_o_documento:
+          type: string
+      required:
+      - etiqueta
+      - id
       - url_o_documento
     GestionEnum:
       enum:
@@ -3103,6 +3284,16 @@ components:
       required:
       - etiqueta
       - valor
+    OpcionId:
+      type: object
+      properties:
+        id:
+          type: integer
+        etiqueta:
+          type: string
+      required:
+      - etiqueta
+      - id
     OpcionTest:
       type: object
       properties:
@@ -3158,6 +3349,26 @@ components:
       - relaciones
       - temas_populares
       - tipos
+    OpcionesEditor:
+      type: object
+      description: Las listas del editor, con los textos y el orden de la web.
+      properties:
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionId'
+        fuentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionId'
+        tipos_fuente:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+      required:
+      - areas
+      - fuentes
+      - tipos_fuente
     OpcionesPerfil:
       type: object
       description: Lo que necesita el formulario del perfil de la app.
@@ -3255,6 +3466,42 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InstitutoLista'
+    PatchedCambiosCarrera:
+      type: object
+      description: |-
+        Entrada del editor. Lo que no se manda no cambia.
+
+        Acá solo se revisan los tipos; las reglas son las de
+        ``CarreraEditorForm``, las mismas que las de la web.
+      properties:
+        nombre:
+          type: string
+        titulo:
+          type: string
+        area:
+          type: integer
+          nullable: true
+        duracion_anios:
+          type: string
+          nullable: true
+          description: 'Ej.: `3` o `2.5`.'
+        requisitos:
+          type: string
+        fuente:
+          type: integer
+          nullable: true
+        nueva_fuente_tipo:
+          type: string
+          description: Con una fuente nueva, reemplaza a `fuente`.
+        nueva_fuente_url:
+          type: string
+        nueva_fuente_fecha:
+          type: string
+          nullable: true
+          description: '`AAAA-MM-DD`.'
+        publicar:
+          type: boolean
+          description: Además de guardar, publicarla y verificarla hoy.
     PatchedPerfil:
       type: object
       properties:

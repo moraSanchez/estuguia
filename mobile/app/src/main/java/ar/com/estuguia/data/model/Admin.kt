@@ -151,3 +151,46 @@ data class MensajePanel(
     val nivel: String,
     val texto: String,
 )
+
+/** `GET admin/carreras/opciones/` (schema `OpcionesEditor`): las listas del editor. */
+@Serializable
+data class OpcionesEditor(
+    val areas: List<OpcionId>,
+    val fuentes: List<OpcionId>,
+    @SerialName("tipos_fuente") val tiposFuente: List<Opcion>,
+)
+
+@Serializable
+data class OpcionId(val id: Int, val etiqueta: String)
+
+/** `GET admin/carreras/{id}/` (schema `CarreraEditor`). */
+@Serializable
+data class CarreraEditor(
+    val id: Int,
+    val instituto: String,
+    val nombre: String,
+    /** Vacío si falta. */
+    val titulo: String,
+    val area: Int? = null,
+    /** Decimal como texto: `"2.5"`. */
+    @SerialName("duracion_anios") val duracionAnios: String? = null,
+    val requisitos: String,
+    val fuente: FuenteEditor,
+    /** `borrador`, `publicada` o `dada_de_baja`. */
+    val estado: String,
+    @SerialName("estado_nombre") val estadoNombre: String,
+    @SerialName("verificado_en") val verificadoEn: String? = null,
+    /** Datos que faltan para publicarla. */
+    val faltan: List<String>,
+)
+
+@Serializable
+data class FuenteEditor(
+    val id: Int,
+    val etiqueta: String,
+    @SerialName("url_o_documento") val urlODocumento: String,
+)
+
+/** Respuesta de guardar, publicar y dar de baja, con el mensaje de la web. */
+@Serializable
+data class CarreraGuardada(val mensaje: String, val carrera: CarreraEditor)

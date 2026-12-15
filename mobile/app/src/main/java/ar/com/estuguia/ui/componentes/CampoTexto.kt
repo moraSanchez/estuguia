@@ -62,6 +62,8 @@ fun CampoTexto(
     transformacion: VisualTransformation = VisualTransformation.None,
     opcionesTeclado: KeyboardOptions = KeyboardOptions.Default,
     accionesTeclado: KeyboardActions = KeyboardActions.Default,
+    /** Más de una: un `<textarea>` con ese alto mínimo. */
+    lineas: Int = 1,
     /** A la derecha de la etiqueta (ej.: «¿Olvidaste tu contraseña?»). */
     accionEtiqueta: (@Composable () -> Unit)? = null,
 ) {
@@ -87,7 +89,8 @@ fun CampoTexto(
             trailingIcon = iconoFin,
             isError = error != null,
             enabled = habilitado,
-            singleLine = true,
+            singleLine = lineas == 1,
+            minLines = lineas,
             visualTransformation = transformacion,
             keyboardOptions = opcionesTeclado,
             keyboardActions = accionesTeclado,

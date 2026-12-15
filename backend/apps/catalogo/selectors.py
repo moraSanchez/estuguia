@@ -176,6 +176,14 @@ def pagina_revision(
     }
 
 
+def carrera_para_editar(pk):
+    """La carrera del editor del panel, en cualquier estado, o None."""
+    return (
+        Carrera.objects.select_related("instituto", "area", "fuente")
+        .filter(pk=pk).first()
+    )
+
+
 def institutos_para_resenas():
     """Institutos que se pueden reseñar en la comunidad."""
     return Instituto.objects.only("id", "nombre").order_by("nombre")

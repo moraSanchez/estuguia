@@ -2,12 +2,16 @@ package ar.com.estuguia.data.repository
 
 import ar.com.estuguia.data.api.EstuGuiaApi
 import ar.com.estuguia.data.model.AccionModeracionRequest
+import ar.com.estuguia.data.model.CarreraEditor
+import ar.com.estuguia.data.model.CarreraGuardada
 import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.Moderacion
+import ar.com.estuguia.data.model.OpcionesEditor
 import ar.com.estuguia.data.model.PublicarCarrerasRequest
 import ar.com.estuguia.data.model.ResumenPanel
 import ar.com.estuguia.data.model.RevisionCatalogo
 import ar.com.estuguia.ui.screens.admin.FiltrosCatalogo
+import kotlinx.serialization.json.JsonObject
 import retrofit2.HttpException
 
 /**
@@ -35,6 +39,15 @@ class AdminRepository(
     /** Devuelve los mensajes para mostrar, también si alguna no se publicó. */
     suspend fun publicarCarreras(ids: List<Int>): List<MensajePanel> =
         conPermiso { api.publicarCarreras(PublicarCarrerasRequest(ids)).mensajes }
+
+    suspend fun opcionesEditor(): OpcionesEditor = conPermiso { api.opcionesEditor() }
+
+    suspend fun carrera(id: Int): CarreraEditor = conPermiso { api.carreraParaEditar(id) }
+
+    suspend fun guardarCarrera(id: Int, cambios: JsonObject): CarreraGuardada =
+        conPermiso { api.guardarCarrera(id, cambios) }
+
+    suspend fun darDeBajaCarrera(id: Int): CarreraGuardada = conPermiso { api.darDeBajaCarrera(id) }
 
     suspend fun moderacion(filtro: String, pagina: Int): Moderacion =
         conPermiso { api.moderacion(filtro, pagina) }

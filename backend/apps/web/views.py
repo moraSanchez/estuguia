@@ -20,7 +20,6 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db import transaction
 from django.db.models import Count, Prefetch, Q
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -55,11 +54,6 @@ from apps.estadisticas import selectors as estadisticas_selectors
 from apps.estadisticas import services as estadisticas_services
 from apps.interacciones import services as interacciones_services
 from apps.monitoreo import selectors as monitoreo_selectors
-from apps.trazabilidad.services import (
-    guardar_formset_auditado,
-    instantanea_desde_db,
-    registrar_cambios,
-)
 from apps.vocacional import selectors as vocacional_selectors
 from apps.vocacional.ia.devolucion import Devolucion
 
@@ -537,34 +531,6 @@ def panel(request):
 # ---------------------------------------------------------------------
 # Editor de carreras del panel (mismas reglas y auditoría que el admin)
 # ---------------------------------------------------------------------
-def _guardar_carrera(request, form, ofertas, periodos):
-    """Guarda carrera, ofertas y períodos auditando cada cambio (RF15)."""
-    with transaction.atomic():
-        carrera = form.save(commit=False)
-        fuente_nueva = form.nueva_fuente()
-        if fuente_nueva is not None:
-            fuente_nueva.save()
-            carrera.fuente = fuente_nueva
-        anteriores = instantanea_desde_db(carrera)
-        carrera.save()
-        registrar_cambios(
-            carrera, anteriores, admin=request.user, fuente=carrera.fuente
-        )
-        guardar_formset_auditado(
-            ofertas, admin=request.user, fuente_padre=carrera.fuente
-        )
-
-        def completar_fuente(periodo):
-            if periodo.fuente_id is None:
-                periodo.fuente = carrera.fuente
-
-        guardar_formset_auditado(
-            periodos, admin=request.user, fuente_padre=carrera.fuente,
-            antes_de_guardar=completar_fuente,
-        )
-    return carrera
-
-
 @solo_equipo
 def panel_carrera(request, pk):
     carrera = get_object_or_404(
@@ -574,40 +540,23 @@ def panel_carrera(request, pk):
     accion = request.POST.get("accion", "guardar")
 
     if request.method == "POST" and accion == "baja":
-        catalogo_services.dar_de_baja_carreras(
-            Carrera.objects.filter(pk=carrera.pk), admin=request.user
-        )
-        messages.success(
-            request,
-            f"«{carrera.nombre}» quedó dada de baja: ya no se muestra.",
-        )
+        messages.success(request, catalogo_services.dar_de_baja_desde_editor(
+            carrera, admin=request.user
+        ))
         return redirect(volver)
 
     datos = request.POST if request.method == "POST" else None
-    quiere_publicar = accion == "publicar"
     form = CarreraPanelForm(
-        datos, instance=carrera, quiere_publicar=quiere_publicar
+        datos, instance=carrera, quiere_publicar=accion == "publicar"
     )
     ofertas = OfertasFormSet(datos, instance=carrera, prefix="ofertas")
     periodos = PeriodosFormSet(datos, instance=carrera, prefix="periodos")
 
     if datos is not None:
         if form.is_valid() and ofertas.is_valid() and periodos.is_valid():
-            carrera = _guardar_carrera(request, form, ofertas, periodos)
-            if quiere_publicar:
-                ya_publicada = carrera.estado == Carrera.Estado.PUBLICADA
-                catalogo_services.publicar_carreras(
-                    Carrera.objects.filter(pk=carrera.pk), admin=request.user
-                )
-                messages.success(
-                    request,
-                    f"«{carrera.nombre}» guardada y verificada hoy."
-                    if ya_publicada else
-                    f"«{carrera.nombre}» guardada, publicada y verificada "
-                    "hoy. Ya se ve en el buscador.",
-                )
-            else:
-                messages.success(request, "Cambios guardados y auditados.")
+            messages.success(request, catalogo_services.guardar_desde_editor(
+                form, admin=request.user, ofertas=ofertas, periodos=periodos
+            ))
             destino = reverse("web:panel_carrera", args=[carrera.pk])
             return redirect(f"{destino}?next={quote(volver)}")
         messages.error(request, "Revisá los campos marcados.")

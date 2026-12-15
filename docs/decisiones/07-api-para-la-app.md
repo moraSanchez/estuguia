@@ -73,6 +73,9 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 11 | `moderacion/respuestas/{id}/` | `EsEquipo` | `{accion}`: publicar, rechazar o eliminar |
 | 12 | `catalogo/` | `EsEquipo` | La pestaña Catálogo: contadores y carreras en borrador o publicadas, con filtros, búsqueda y orden (25 por página) |
 | 12 | `catalogo/publicar/` | `EsEquipo` | `{carreras: [ids]}`: publica las completas, las verifica hoy y avisa cuáles no se publicaron |
+| 13 | `carreras/opciones/` | `EsEquipo` | Las listas del editor: áreas, fuentes y tipos de fuente |
+| 13 | `carreras/{id}/` | `EsEquipo` | `GET`: datos y fuente de la carrera. `PATCH`: guardar y, con `publicar`, también publicar |
+| 13 | `carreras/{id}/baja/` | `EsEquipo` | Dar de baja la carrera (no se borra) |
 
 **`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
 `/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
@@ -96,11 +99,19 @@ mensajes, en `catalogo/services.py` (`publicar_desde_panel`); la web y la
 app llaman a las mismas funciones. Las carreras incompletas no se publican
 aunque se pidan, las dadas de baja se ignoran y todo queda auditado. El
 servidor manda el botón de cada carrera (`accion`) y una prueba lo compara
-con la página. Hasta que el editor esté en la app (Bloques 13 y 14),
-«Revisar» y «Completar datos» abren el de la web en el navegador.
+con la página.
 
-Plan: editor de carreras (13 y 14), monitoreo (15 y 16), leads (17),
-institutos y convenios (18 y 19) y cierre (20).
+**Editor de carreras: datos y fuente** (Bloque 13). Las reglas y los
+mensajes de error están en `catalogo/forms.py` (`CarreraEditorForm`); el
+formulario de la web hereda de ahí y solo agrega los estilos. El guardado,
+antes en la vista, es `guardar_desde_editor` en `catalogo/services.py`:
+guarda, publica y audita en una sola transacción. En el `PATCH`, lo que no
+se manda no cambia, y los errores vuelven por campo con los textos de la
+web (una prueba los compara). Hasta el Bloque 14, las sedes y las fechas
+de inscripción se editan en la web, con un enlace desde la app.
+
+Plan: editor de carreras, sedes e inscripción (14), monitoreo (15 y 16),
+leads (17), institutos y convenios (18 y 19) y cierre (20).
 
 ## Endpoints que cambiaron
 

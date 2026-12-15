@@ -44,8 +44,9 @@ import ar.com.estuguia.ui.screens.acceso.RevisarCorreoScreen
 import ar.com.estuguia.ui.screens.acceso.UnPasoMasScreen
 import ar.com.estuguia.ui.screens.acceso.VALIDEZ_ENLACE_HORAS
 import ar.com.estuguia.ui.screens.admin.AdminScreen
-import ar.com.estuguia.ui.screens.admin.FILTRO_MODERACION_INICIAL
 import ar.com.estuguia.ui.screens.admin.CatalogoScreen
+import ar.com.estuguia.ui.screens.admin.EditorCarreraScreen
+import ar.com.estuguia.ui.screens.admin.FILTRO_MODERACION_INICIAL
 import ar.com.estuguia.ui.screens.admin.ModeracionScreen
 import ar.com.estuguia.ui.screens.admin.SeccionPanel
 import ar.com.estuguia.ui.screens.buscar.BuscarScreen
@@ -135,6 +136,10 @@ object RutaAdmin
 /** `panel/?estado=…&incompletas=1`. */
 @Serializable
 data class RutaCatalogo(val estado: String = "", val incompletas: Boolean = false)
+
+/** `panel/carreras/<id>/`. */
+@Serializable
+data class RutaEditorCarrera(val id: Int)
 
 /** `panel/moderacion/?filtro=…`; con `respuestas`, como el ancla `#respuestas`. */
 @Serializable
@@ -384,7 +389,20 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                         },
                     )
                 }
-                composable<RutaCatalogo> { CatalogoScreen(onSeccion = navController::irASeccion) }
+                composable<RutaCatalogo> {
+                    CatalogoScreen(
+                        onSeccion = navController::irASeccion,
+                        onEditar = { id ->
+                            navController.navigate(RutaEditorCarrera(id)) { launchSingleTop = true }
+                        },
+                    )
+                }
+                composable<RutaEditorCarrera> {
+                    EditorCarreraScreen(
+                        onSalir = { navController.popBackStack<RutaEditorCarrera>(inclusive = true) },
+                        onFicha = navegacion::fichaCarrera,
+                    )
+                }
                 composable<RutaModeracion> { entrada ->
                     ModeracionScreen(
                         onSeccion = navController::irASeccion,
@@ -453,7 +471,8 @@ private fun NavDestination.pestana(): Pestana? = when {
         esRuta(RutaFichaInstituto::class) -> Pestana.Buscar
     esRuta(RutaTest::class) || esRuta(RutaResultadoTest::class) -> Pestana.Test
     esRuta(RutaComunidad::class) -> Pestana.Comunidad
-    esRuta(RutaAdmin::class) || esRuta(RutaCatalogo::class) || esRuta(RutaModeracion::class) -> Pestana.Admin
+    esRuta(RutaAdmin::class) || esRuta(RutaCatalogo::class) || esRuta(RutaEditorCarrera::class) ||
+        esRuta(RutaModeracion::class) -> Pestana.Admin
     else -> null
 }
 

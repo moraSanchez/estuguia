@@ -72,7 +72,7 @@ class CatalogoViewModel(
         pedir()
     }
 
-    /** Al volver a la pantalla, por ejemplo desde el editor de la web. */
+    /** Al volver a la pantalla, por ejemplo desde el editor. */
     fun alVolver() {
         if (vistaUnaVez) pedir() else vistaUnaVez = true
     }

@@ -2,7 +2,9 @@ package ar.com.estuguia.data.api
 
 import ar.com.estuguia.data.model.AccionModeracionRequest
 import ar.com.estuguia.data.model.AporteEnviado
+import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraFicha
+import ar.com.estuguia.data.model.CarreraGuardada
 import ar.com.estuguia.data.model.CarreraLista
 import ar.com.estuguia.data.model.ConsultaCerrada
 import ar.com.estuguia.data.model.ConsultaDetalle
@@ -27,6 +29,7 @@ import ar.com.estuguia.data.model.NuevaPublicacion
 import ar.com.estuguia.data.model.NuevaRespuesta
 import ar.com.estuguia.data.model.OpcionesBuscador
 import ar.com.estuguia.data.model.OpcionesComunidad
+import ar.com.estuguia.data.model.OpcionesEditor
 import ar.com.estuguia.data.model.OpcionesPerfil
 import ar.com.estuguia.data.model.Paginado
 import ar.com.estuguia.data.model.PerfilResumen
@@ -91,6 +94,20 @@ interface EstuGuiaApi {
 
     @POST("admin/catalogo/publicar/")
     suspend fun publicarCarreras(@Body cuerpo: PublicarCarrerasRequest): PublicacionCarreras
+
+    @GET("admin/carreras/opciones/")
+    suspend fun opcionesEditor(): OpcionesEditor
+
+    /** 404 si ya no existe. */
+    @GET("admin/carreras/{id}/")
+    suspend fun carreraParaEditar(@Path("id") id: Int): CarreraEditor
+
+    /** 400 con los mensajes por campo. */
+    @PATCH("admin/carreras/{id}/")
+    suspend fun guardarCarrera(@Path("id") id: Int, @Body cambios: JsonObject): CarreraGuardada
+
+    @POST("admin/carreras/{id}/baja/")
+    suspend fun darDeBajaCarrera(@Path("id") id: Int): CarreraGuardada
 
     /** 15 publicaciones por página y las respuestas en moderación. */
     @GET("admin/moderacion/")

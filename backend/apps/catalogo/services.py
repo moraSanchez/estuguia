@@ -9,7 +9,12 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from django.utils import timezone
 
-from apps.trazabilidad.services import instantanea, registrar_cambios
+from apps.trazabilidad.services import (
+    guardar_formset_auditado,
+    instantanea,
+    instantanea_desde_db,
+    registrar_cambios,
+)
 
 from . import selectors
 from .models import Carrera
@@ -126,3 +131,58 @@ def dar_de_baja_carreras(carreras, *, admin):
         admin=admin, estado=Carrera.Estado.DADA_DE_BAJA, verificar=False,
     )
     return actualizadas
+
+
+def guardar_desde_editor(form, *, admin, ofertas=None, periodos=None):
+    """Guarda lo cargado en el editor del panel (web y app).
+
+    ``form`` es un ``CarreraEditorForm`` ya validado; si pide publicar, la
+    carrera también se publica y se verifica. ``ofertas`` y ``periodos``
+    son sus formsets, también validados; sin ellos no se tocan. Es una
+    sola operación y cada cambio queda auditado (RF15). Devuelve el
+    mensaje para el equipo.
+    """
+    with transaction.atomic():
+        carrera = form.save(commit=False)
+        fuente_nueva = form.nueva_fuente()
+        if fuente_nueva is not None:
+            fuente_nueva.save()
+            carrera.fuente = fuente_nueva
+        anteriores = instantanea_desde_db(carrera)
+        carrera.save()
+        registrar_cambios(
+            carrera, anteriores, admin=admin, fuente=carrera.fuente
+        )
+        if ofertas is not None:
+            guardar_formset_auditado(
+                ofertas, admin=admin, fuente_padre=carrera.fuente
+            )
+        if periodos is not None:
+            def completar_fuente(periodo):
+                if periodo.fuente_id is None:
+                    periodo.fuente = carrera.fuente
+
+            guardar_formset_auditado(
+                periodos, admin=admin, fuente_padre=carrera.fuente,
+                antes_de_guardar=completar_fuente,
+            )
+        if not form.quiere_publicar:
+            return "Cambios guardados y auditados."
+        ya_publicada = carrera.estado == Carrera.Estado.PUBLICADA
+        publicar_carreras(
+            Carrera.objects.filter(pk=carrera.pk), admin=admin
+        )
+    if ya_publicada:
+        return f"«{carrera.nombre}» guardada y verificada hoy."
+    return (
+        f"«{carrera.nombre}» guardada, publicada y verificada hoy. "
+        "Ya se ve en el buscador."
+    )
+
+
+def dar_de_baja_desde_editor(carrera, *, admin):
+    """Da de baja una carrera desde el editor. Devuelve el mensaje."""
+    dar_de_baja_carreras(
+        Carrera.objects.filter(pk=carrera.pk), admin=admin
+    )
+    return f"«{carrera.nombre}» quedó dada de baja: ya no se muestra."

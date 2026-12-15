@@ -204,3 +204,79 @@ class MensajePanelSerializer(serializers.Serializer):
 
 class PublicacionCarrerasSerializer(serializers.Serializer):
     mensajes = MensajePanelSerializer(many=True)
+
+
+# ---------------------------------------------------------------------
+# Editor de carreras
+# ---------------------------------------------------------------------
+class OpcionIdSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    etiqueta = serializers.CharField(source="__str__")
+
+
+class FuenteEditorSerializer(OpcionIdSerializer):
+    url_o_documento = serializers.CharField()
+
+
+class OpcionesEditorSerializer(serializers.Serializer):
+    """Las listas del editor, con los textos y el orden de la web."""
+
+    areas = OpcionIdSerializer(many=True)
+    fuentes = OpcionIdSerializer(many=True)
+    tipos_fuente = OpcionSerializer(many=True)
+
+
+class CarreraEditorSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    instituto = serializers.CharField(source="instituto.nombre")
+    nombre = serializers.CharField()
+    titulo = serializers.CharField(help_text="Vacío si falta.")
+    area = serializers.IntegerField(source="area_id", allow_null=True)
+    duracion_anios = serializers.DecimalField(
+        max_digits=3, decimal_places=1, allow_null=True
+    )
+    requisitos = serializers.CharField()
+    fuente = FuenteEditorSerializer()
+    estado = serializers.CharField(
+        help_text="`borrador`, `publicada` o `dada_de_baja`."
+    )
+    estado_nombre = serializers.CharField(source="get_estado_display")
+    verificado_en = serializers.DateTimeField(allow_null=True)
+    faltan = serializers.ListField(
+        child=serializers.CharField(),
+        source="campos_faltantes_para_publicar",
+        help_text="Datos que faltan para publicarla.",
+    )
+
+
+class CambiosCarreraSerializer(serializers.Serializer):
+    """Entrada del editor. Lo que no se manda no cambia.
+
+    Acá solo se revisan los tipos; las reglas son las de
+    ``CarreraEditorForm``, las mismas que las de la web.
+    """
+
+    nombre = serializers.CharField(allow_blank=True)
+    titulo = serializers.CharField(allow_blank=True)
+    area = serializers.IntegerField(allow_null=True)
+    duracion_anios = serializers.CharField(
+        allow_blank=True, allow_null=True, help_text="Ej.: `3` o `2.5`."
+    )
+    requisitos = serializers.CharField(allow_blank=True)
+    fuente = serializers.IntegerField(allow_null=True)
+    nueva_fuente_tipo = serializers.CharField(
+        allow_blank=True,
+        help_text="Con una fuente nueva, reemplaza a `fuente`.",
+    )
+    nueva_fuente_url = serializers.CharField(allow_blank=True)
+    nueva_fuente_fecha = serializers.CharField(
+        allow_blank=True, allow_null=True, help_text="`AAAA-MM-DD`."
+    )
+    publicar = serializers.BooleanField(
+        help_text="Además de guardar, publicarla y verificarla hoy."
+    )
+
+
+class CarreraGuardadaSerializer(serializers.Serializer):
+    mensaje = serializers.CharField(help_text="El mismo texto que la web.")
+    carrera = CarreraEditorSerializer()

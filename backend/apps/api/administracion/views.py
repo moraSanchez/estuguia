@@ -13,11 +13,13 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.forms.models import model_to_dict
 
 from apps.api.permisos import EsEquipo
 from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo import services as catalogo_services
+from apps.catalogo.forms import CarreraEditorForm
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
 from apps.monitoreo import selectors as monitoreo_selectors
@@ -25,8 +27,12 @@ from apps.monitoreo import selectors as monitoreo_selectors
 from .serializers import (
     AccionPublicacionSerializer,
     AccionRespuestaSerializer,
+    CambiosCarreraSerializer,
+    CarreraEditorSerializer,
+    CarreraGuardadaSerializer,
     ModeracionHechaSerializer,
     ModeracionSerializer,
+    OpcionesEditorSerializer,
     PublicacionCarrerasSerializer,
     PublicarCarrerasSerializer,
     ResumenPanelSerializer,
@@ -147,6 +153,111 @@ class PublicarCarrerasView(_EquipoView):
                 {"nivel": nivel, "texto": texto} for nivel, texto in mensajes
             ],
         }).data)
+
+
+CARRERA_INEXISTENTE = OpenApiResponse(
+    description="La carrera ya no existe."
+)
+
+
+class _CarreraEquipoView(_EquipoView):
+    def carrera(self, pk):
+        carrera = catalogo_selectors.carrera_para_editar(pk)
+        if carrera is None:
+            raise NotFound("Esa carrera ya no existe.")
+        return carrera
+
+    def guardada(self, pk, mensaje):
+        return Response(CarreraGuardadaSerializer({
+            "mensaje": mensaje, "carrera": self.carrera(pk),
+        }).data)
+
+
+class OpcionesEditorView(_EquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Opciones del editor de carreras",
+        description="Áreas, fuentes ya cargadas y tipos de fuente.",
+        responses=OpcionesEditorSerializer,
+    )
+    def get(self, request):
+        campos = CarreraEditorForm().fields
+        return Response(OpcionesEditorSerializer({
+            "areas": campos["area"].queryset,
+            "fuentes": campos["fuente"].queryset,
+            "tipos_fuente": [
+                {"valor": valor, "etiqueta": etiqueta}
+                for valor, etiqueta in campos["nueva_fuente_tipo"].choices
+                if valor
+            ],
+        }).data)
+
+
+class CarreraView(_CarreraEquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Carrera para editar",
+        description="Los datos del editor de `/panel/`, en cualquier estado.",
+        responses={200: CarreraEditorSerializer, 404: CARRERA_INEXISTENTE},
+    )
+    def get(self, request, pk):
+        return Response(CarreraEditorSerializer(self.carrera(pk)).data)
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Guardar una carrera",
+        description="Las reglas y los mensajes del editor de `/panel/`. Con "
+                    "`publicar`, guarda y publica en una sola operación: si "
+                    "hay un error no cambia nada. Cada cambio queda "
+                    "auditado. El 400 trae los mensajes por campo.",
+        request=CambiosCarreraSerializer(partial=True),
+        responses={
+            200: CarreraGuardadaSerializer,
+            400: OpenApiResponse(description="Errores por campo."),
+            404: CARRERA_INEXISTENTE,
+        },
+    )
+    def patch(self, request, pk):
+        carrera = self.carrera(pk)
+        entrada = CambiosCarreraSerializer(data=request.data, partial=True)
+        entrada.is_valid(raise_exception=True)
+        cambios = entrada.validated_data
+        form = CarreraEditorForm(
+            {
+                **model_to_dict(carrera, CarreraEditorForm.Meta.fields),
+                **cambios,
+            },
+            instance=carrera,
+            quiere_publicar=cambios.get("publicar", False),
+        )
+        if not form.is_valid():
+            return Response(
+                {
+                    "non_field_errors" if campo == NON_FIELD_ERRORS
+                    else campo: errores
+                    for campo, errores in form.errors.items()
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        mensaje = catalogo_services.guardar_desde_editor(
+            form, admin=request.user
+        )
+        return self.guardada(pk, mensaje)
+
+
+class BajaCarreraView(_CarreraEquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Dar de baja una carrera",
+        description="Deja de mostrarse en el sitio y en la app; no se borra.",
+        request=None,
+        responses={200: CarreraGuardadaSerializer, 404: CARRERA_INEXISTENTE},
+    )
+    def post(self, request, pk):
+        mensaje = catalogo_services.dar_de_baja_desde_editor(
+            self.carrera(pk), admin=request.user
+        )
+        return self.guardada(pk, mensaje)
 
 
 class ModeracionView(_EquipoView):

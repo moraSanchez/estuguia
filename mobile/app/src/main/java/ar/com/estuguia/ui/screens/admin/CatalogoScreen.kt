@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ar.com.estuguia.data.api.UrlsWeb
 import ar.com.estuguia.data.model.CarreraRevision
 import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.RevisionCatalogo
@@ -82,13 +81,13 @@ private const val INDICE_FILTROS = 2
 
 /**
  * `/panel/`: borradores y publicadas, con los mismos filtros, textos y
- * reglas que la web. El editor de cada carrera se abre en la web hasta
- * que esté en la app.
+ * reglas que la web.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogoScreen(
     onSeccion: (SeccionPanel) -> Unit,
+    onEditar: (Int) -> Unit,
     viewModel: CatalogoViewModel = viewModel(factory = CatalogoViewModel.Factory),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -165,7 +164,7 @@ fun CatalogoScreen(
                         estado = estado,
                         onMarcar = { viewModel.marcar(carrera.id, it) },
                         onPublicar = { viewModel.publicarUna(carrera.id) },
-                        onEditar = { abrir(UrlsWeb.editorCarrera(carrera.id)) },
+                        onEditar = { onEditar(carrera.id) },
                         onFuente = { abrir(carrera.fuente) },
                     )
                 }
