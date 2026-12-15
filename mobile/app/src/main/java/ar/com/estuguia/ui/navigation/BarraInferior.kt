@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Home
@@ -31,15 +32,20 @@ import ar.com.estuguia.ui.theme.EstuColores
 import ar.com.estuguia.ui.theme.Inter
 
 /**
- * Pestañas de `parciales/menu_movil.html`, en orden. El panel del
- * instituto y el de administración quedan solo en la web.
+ * Pestañas de `parciales/menu_movil.html`, en orden. «Admin» la ve solo el
+ * equipo ([pestanasVisibles]); el panel del instituto queda en la web.
  */
 enum class Pestana(val etiqueta: String, val icono: ImageVector) {
     Inicio("Inicio", Icons.Outlined.Home),
     Buscar("Buscar", Icons.Outlined.Search),
     Test("Test", Icons.Outlined.Explore),
     Comunidad("Comunidad", Icons.Outlined.Forum),
+    Admin("Admin", Icons.Outlined.Dashboard),
 }
+
+/** Como `{% if es_equipo %}` de la web: sin ser del equipo, no hay Admin. */
+fun pestanasVisibles(esEquipo: Boolean): List<Pestana> =
+    if (esEquipo) Pestana.entries else Pestana.entries - Pestana.Admin
 
 /**
  * Barra inferior "de vidrio" (`.barra-vidrio`, `.nav-movil`): ícono y
@@ -47,12 +53,12 @@ enum class Pestana(val etiqueta: String, val icono: ImageVector) {
  * Con `elegida` nula (perfil, favoritos, consultas) no se marca ninguna.
  */
 @Composable
-fun BarraInferior(elegida: Pestana?, onElegir: (Pestana) -> Unit) {
+fun BarraInferior(pestanas: List<Pestana>, elegida: Pestana?, onElegir: (Pestana) -> Unit) {
     Column(Modifier.background(Color.White.copy(alpha = 0.94f))) {
         HorizontalDivider(color = Color.White.copy(alpha = 0.7f))
         HorizontalDivider(color = EstuColores.Slate200.copy(alpha = 0.5f))
         Row(Modifier.fillMaxWidth().navigationBarsPadding()) {
-            Pestana.entries.forEach { pestana ->
+            pestanas.forEach { pestana ->
                 val activa = pestana == elegida
                 val color = if (activa) EstuColores.Brand600 else EstuColores.Slate500
                 Column(

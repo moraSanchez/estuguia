@@ -9,6 +9,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 
+from apps.api.permisos import es_equipo
 from apps.cuentas import servicios
 from apps.cuentas.correo import validar_correo_real
 from apps.cuentas.models import Usuario
@@ -40,6 +41,10 @@ def tokens_para(usuario):
 class UsuarioResumenSerializer(serializers.ModelSerializer):
     """Datos del usuario que se devuelven al iniciar sesión."""
 
+    es_equipo = serializers.SerializerMethodField(
+        help_text="Equipo de EstuGuía: la app muestra la pestaña Admin."
+    )
+
     class Meta:
         model = Usuario
         fields = [
@@ -47,11 +52,15 @@ class UsuarioResumenSerializer(serializers.ModelSerializer):
             "email",
             "nombre",
             "rol",
+            "es_equipo",
             "declara_mayor_18",
             "acepta_terminos_en",
             "fecha_alta",
         ]
         read_only_fields = fields
+
+    def get_es_equipo(self, usuario) -> bool:
+        return es_equipo(usuario)
 
 
 class TokensSerializer(serializers.Serializer):

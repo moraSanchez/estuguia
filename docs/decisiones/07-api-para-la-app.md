@@ -2,19 +2,28 @@
 
 La app Android tiene que hacer lo mismo que la web para estudiantes e
 invitadas: mismas pantallas, flujos, textos y reglas. Para eso la API
-`/api/v1/` creció entre los Bloques 3 y 8 de la rama `agus`.
+`/api/v1/` creció entre los Bloques 3 y 8 de la rama `agus`. Desde el
+Bloque 10 suma el panel del equipo en `/api/v1/admin/`.
 
 `backend/apps/api/` es de Mora según `CLAUDE.md`. Mora autorizó que estos
 cambios se hicieran desde `agus`; este registro los junta para revisarlos
-en el PR `agus` → `main`. El contrato completo está en
+en el PR `agus` → `main`.
+
+**Ampliación (2026-12-15).** Mora autorizó a Agustina a seguir trabajando
+desde `agus` sobre `backend/apps/api/`, `backend/apps/web/` y `mobile/`
+para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
+`/api/v1/admin/`. El contrato completo está en
 `docs/api/openapi.yaml`.
 
 ## Alcance
 
-- **En la app:** todo lo que ve una estudiante o una invitada en la web.
-- **Solo en la web:** el panel de administración, la moderación, el
-  monitoreo, el panel institucional, los planes con Mercado Pago y la
-  página que usa el instituto para responder una consulta.
+- **En la app:** todo lo que ve una estudiante o una invitada en la web
+  y, desde el Bloque 10, el panel del equipo (en etapas, ver «Panel del
+  equipo»).
+- **Solo en la web:** el panel institucional, los planes con Mercado Pago
+  y la página que usa el instituto para responder una consulta.
+- **Fuera de alcance:** la gestión de usuarios, que tampoco existe en el
+  panel de la web.
 - **Enlaces de los correos** (activar la cuenta y restablecer la
   contraseña): abren la página de la web en el navegador, sin App Links.
   Después la persona inicia sesión en la app.
@@ -54,6 +63,22 @@ en el PR `agus` → `main`. El contrato completo está en
 | 7 | `comunidad/publicaciones/{id}/voto/`, `…/respuestas/`, `…/denuncia/` | Votar, responder y denunciar |
 | 8 | `auth/activacion/reenviar/` | Reenviar el correo de activación (60 s de espera, 5 por hora) |
 
+## Panel del equipo (`/api/v1/admin/`)
+
+| Bloque | Ruta (`/api/v1/admin/…`) | Permiso | Para qué |
+|---|---|---|---|
+| 10 | `resumen/` | `EsEquipo` | Contadores de las tarjetas: catálogo, alertas y moderación |
+
+**`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
+`/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
+solo no da acceso. Es la misma que `es_equipo` de la web, y
+una prueba compara las dos. Sin sesión responde 401 y, con otra cuenta, 403 con el texto de la
+web. Se valida en cada pedido, así que quitar el acceso vale aunque el
+token siga vigente.
+
+Plan: moderación (11), catálogo y editor de carreras (12 a 14), monitoreo
+(15 y 16), leads (17), institutos y convenios (18 y 19) y cierre (20).
+
 ## Endpoints que cambiaron
 
 - **`catalogo/carreras/` y `catalogo/institutos/`** (Bloque 3): más
@@ -72,6 +97,8 @@ en el PR `agus` → `main`. El contrato completo está en
   correcta responde 403 `{detail, code: "cuenta_pendiente", email}`. Con
   datos incorrectos, 401 con el mensaje de la web («El email o la
   contraseña no son válidos…»).
+- **`auth/login/` y `auth/google/`** (Bloque 10): `usuario` suma
+  `es_equipo`, para mostrar la pestaña Admin apenas se ingresa.
 - **`auth/contrasena/recuperar/`** (Bloque 8): el mensaje de respuesta es
   el de la web.
 
@@ -96,3 +123,7 @@ en el PR `agus` → `main`. El contrato completo está en
    teléfono. Desmarcada, queda solo en memoria hasta cerrar la app.
 5. **Comunidad.** El autor se muestra con el alias («Nombre I.»), nunca
    con el nombre completo ni el correo, igual que en la web.
+6. **Pestaña Admin.** La ve solo el equipo, como el menú móvil de la web.
+   Al ingresar, el equipo va a Admin; si pidió ingresar desde otra página
+   (por ejemplo, una ficha), vuelve a ella. Ocultar la pestaña es una
+   comodidad: el control real es el permiso del servidor.

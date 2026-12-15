@@ -38,6 +38,8 @@ data class UsuarioResumen(
     val email: String,
     val nombre: String,
     val rol: String,
+    /** Equipo de EstuGuía: ve la pestaña Admin. El `rol` solo no alcanza. */
+    @SerialName("es_equipo") val esEquipo: Boolean = false,
     @SerialName("declara_mayor_18") val declaraMayor18: Boolean,
     @SerialName("acepta_terminos_en") val aceptaTerminosEn: String? = null,
 )

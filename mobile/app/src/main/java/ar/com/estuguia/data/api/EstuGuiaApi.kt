@@ -35,6 +35,7 @@ import ar.com.estuguia.data.model.RegistroRequest
 import ar.com.estuguia.data.model.RespuestasTest
 import ar.com.estuguia.data.model.ResultadoHistorial
 import ar.com.estuguia.data.model.ResultadoTest
+import ar.com.estuguia.data.model.ResumenPanel
 import ar.com.estuguia.data.model.Solicitud
 import ar.com.estuguia.data.model.SolicitudCreada
 import ar.com.estuguia.data.model.SolicitudInformacionRequest
@@ -66,6 +67,11 @@ import retrofit2.http.Query
  * Las rutas son relativas a `BuildConfig.API_BASE_URL`.
  */
 interface EstuGuiaApi {
+
+    // --- Panel del equipo (solo `es_equipo`; si no, 403) ----------------
+
+    @GET("admin/resumen/")
+    suspend fun resumenAdmin(): ResumenPanel
 
     // --- Autenticación ------------------------------------------------
 

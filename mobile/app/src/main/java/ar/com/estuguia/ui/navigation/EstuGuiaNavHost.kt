@@ -35,6 +35,7 @@ import ar.com.estuguia.data.repository.Acceso
 import ar.com.estuguia.ui.componentes.AvisoMensaje
 import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.Mensajero
+import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.screens.acceso.AvisoActivacion
 import ar.com.estuguia.ui.screens.acceso.ESPERA_REENVIO_SEGUNDOS
 import ar.com.estuguia.ui.screens.acceso.MENSAJE_CUENTA_GOOGLE_CREADA
@@ -42,6 +43,7 @@ import ar.com.estuguia.ui.screens.acceso.RecuperarContrasenaScreen
 import ar.com.estuguia.ui.screens.acceso.RevisarCorreoScreen
 import ar.com.estuguia.ui.screens.acceso.UnPasoMasScreen
 import ar.com.estuguia.ui.screens.acceso.VALIDEZ_ENLACE_HORAS
+import ar.com.estuguia.ui.screens.admin.AdminScreen
 import ar.com.estuguia.ui.screens.buscar.BuscarScreen
 import ar.com.estuguia.ui.screens.comunidad.ComunidadScreen
 import ar.com.estuguia.ui.screens.consultas.ConsultasScreen
@@ -122,6 +124,20 @@ data class RutaConsulta(val id: Int)
 @Serializable
 object RutaPerfil
 
+/** `panel/`: portada del panel del equipo (pestaña Admin). */
+@Serializable
+object RutaAdmin
+
+/** El mismo texto que `solo_equipo` de `web/views.py`. */
+const val MENSAJE_SOLO_EQUIPO = "Esa sección es solo para el equipo de EstuGuía."
+
+/**
+ * Como `_inicio_de` de la web: al ingresar, el equipo va a Admin. Si pidió
+ * ingresar desde otra página (una ficha, por ejemplo) vuelve a ella.
+ */
+fun vaAlPanelAlIngresar(esEquipo: Boolean, vieneDeOtraPagina: Boolean): Boolean =
+    esEquipo && !vieneDeOtraPagina
+
 /**
  * El [Acceso] guardado en DataStore decide la navegación:
  * - **SinElegir**: login o registro, sin barras.
@@ -156,6 +172,8 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
     val fotoPerfil by perfilRepository.foto.collectAsStateWithLifecycle()
     val contactoEmail by contenedor.catalogoRepository.contactoEmail.collectAsStateWithLifecycle()
     val contactoActual = rememberUpdatedState(contactoEmail)
+    // Manda el perfil; hasta que llega (o sin conexión), lo guardado al ingresar.
+    val esEquipo = acceso == Acceso.Logueada && (perfil?.esEquipo ?: sesion?.esEquipo ?: false)
 
     val entrada by navController.currentBackStackEntryAsState()
     val destino = entrada?.destination
@@ -281,6 +299,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
             bottomBar = {
                 if (!enAcceso && !enHilo) {
                     BarraInferior(
+                        pestanas = pestanasVisibles(esEquipo),
                         elegida = destino?.pestana(),
                         onElegir = { navController.irAPestana(it) },
                     )
@@ -337,10 +356,24 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 composable<RutaFavoritos> { FavoritosScreen() }
                 composable<RutaConsultas> { ConsultasScreen() }
                 composable<RutaConsulta> { HiloScreen() }
+                composable<RutaAdmin> { AdminScreen() }
                 composable<RutaPerfil> {
                     PerfilScreen(onIniciarSesion = navegacion::ingresar, onCrearCuenta = navegacion::registrarse)
                 }
             }
+        }
+    }
+
+    // Recuerda si es del equipo. Si le quitaron el acceso con el panel
+    // abierto, sale al inicio con el aviso de la web.
+    val equipoSegunPerfil = perfil?.esEquipo
+    val enAdmin = destino?.pestana() == Pestana.Admin
+    LaunchedEffect(equipoSegunPerfil, enAdmin) {
+        if (equipoSegunPerfil == null) return@LaunchedEffect
+        authRepository.actualizarEsEquipo(equipoSegunPerfil)
+        if (!equipoSegunPerfil && enAdmin) {
+            navController.irAlInicio()
+            mensajero.mostrar(MENSAJE_SOLO_EQUIPO, TipoMensaje.Error)
         }
     }
 
@@ -360,7 +393,10 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
             }
             // Como `?next=` de la web: vuelve a la página desde la que se
             // pidió ingresar (por ejemplo, la ficha); si no hay, al inicio.
+            // El equipo va a Admin, salvo que venga de otra página.
+            val alPanel = vaAlPanelAlIngresar(authRepository.esEquipo(), navController.vieneDeOtraPagina())
             if (!navController.volverDesdeAcceso()) navController.irAlInicio()
+            if (alPanel) navController.irAPestana(Pestana.Admin)
         } else if (acceso == Acceso.SinElegir && !actual.esAcceso()) {
             navController.navigate(RutaLogin) {
                 popUpTo(navController.graph.id) { inclusive = true }
@@ -383,6 +419,7 @@ private fun NavDestination.pestana(): Pestana? = when {
         esRuta(RutaFichaInstituto::class) -> Pestana.Buscar
     esRuta(RutaTest::class) || esRuta(RutaResultadoTest::class) -> Pestana.Test
     esRuta(RutaComunidad::class) -> Pestana.Comunidad
+    esRuta(RutaAdmin::class) -> Pestana.Admin
     else -> null
 }
 
@@ -406,12 +443,17 @@ private fun NavHostController.irAlInicio() {
  * `false` si no había adónde volver.
  */
 private fun NavHostController.volverDesdeAcceso(): Boolean {
-    val anterior = currentBackStack.value
-        .map { it.destination }
-        .lastOrNull { it !is NavGraph && !it.esAcceso() }
-        ?: return false
+    val anterior = paginaAntesDelAcceso() ?: return false
     return popBackStack(anterior.id, inclusive = false)
 }
+
+/** La página que quedó debajo del login y el registro, o null. */
+private fun NavHostController.paginaAntesDelAcceso(): NavDestination? =
+    currentBackStack.value.map { it.destination }.lastOrNull { it !is NavGraph && !it.esAcceso() }
+
+/** El inicio no cuenta: es donde queda la app después de «Salir». */
+private fun NavHostController.vieneDeOtraPagina(): Boolean =
+    paginaAntesDelAcceso()?.esRuta(RutaInicio::class) == false
 
 /**
  * Login y registro se reemplazan entre sí, así "Atrás" no alterna entre
@@ -432,6 +474,7 @@ private fun NavHostController.irAPestana(pestana: Pestana) {
         Pestana.Buscar -> RutaBuscar()
         Pestana.Test -> RutaTest
         Pestana.Comunidad -> RutaComunidad
+        Pestana.Admin -> RutaAdmin
     }
     navigate(ruta) {
         popUpTo<RutaInicio> { saveState = true }

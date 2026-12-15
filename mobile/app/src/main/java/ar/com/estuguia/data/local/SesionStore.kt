@@ -20,6 +20,8 @@ data class Sesion(
     val refresh: String,
     val nombre: String,
     val email: String,
+    /** Equipo de EstuGuía, hasta que llega el perfil (pestaña Admin). */
+    val esEquipo: Boolean = false,
 )
 
 private val Context.dataStoreSesion: DataStore<Preferences>
@@ -65,11 +67,13 @@ class SesionStore(context: Context) {
                 it[REFRESH] = sesion.refresh
                 it[NOMBRE] = sesion.nombre
                 it[EMAIL] = sesion.email
+                it[ES_EQUIPO] = sesion.esEquipo
             } else {
                 it.remove(ACCESS)
                 it.remove(REFRESH)
                 it.remove(NOMBRE)
                 it.remove(EMAIL)
+                it.remove(ES_EQUIPO)
             }
             it.remove(MODO_INVITADO)
         }
@@ -86,6 +90,17 @@ class SesionStore(context: Context) {
             it[ACCESS] = access
             it[REFRESH] = refresh
         }
+    }
+
+    /** Guarda si la cuenta sigue siendo del equipo, según el último perfil. */
+    suspend fun actualizarEsEquipo(esEquipo: Boolean) {
+        if (sesionActual()?.esEquipo in listOf(null, esEquipo)) return
+        val memoria = enMemoria.value
+        if (memoria != null) {
+            enMemoria.value = memoria.copy(esEquipo = esEquipo)
+            return
+        }
+        dataStore.edit { if (it[ACCESS] != null) it[ES_EQUIPO] = esEquipo }
     }
 
     suspend fun activarModoInvitado() {
@@ -108,7 +123,7 @@ class SesionStore(context: Context) {
     private fun Preferences.aSesion(): Sesion? {
         val access = this[ACCESS] ?: return null
         val refresh = this[REFRESH] ?: return null
-        return Sesion(access, refresh, this[NOMBRE].orEmpty(), this[EMAIL].orEmpty())
+        return Sesion(access, refresh, this[NOMBRE].orEmpty(), this[EMAIL].orEmpty(), this[ES_EQUIPO] == true)
     }
 
     private companion object {
@@ -116,6 +131,7 @@ class SesionStore(context: Context) {
         val REFRESH = stringPreferencesKey("refresh")
         val NOMBRE = stringPreferencesKey("nombre")
         val EMAIL = stringPreferencesKey("email")
+        val ES_EQUIPO = booleanPreferencesKey("es_equipo")
         val MODO_INVITADO = booleanPreferencesKey("modo_invitado")
     }
 }

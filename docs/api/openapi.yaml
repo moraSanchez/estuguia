@@ -4,6 +4,24 @@ info:
   version: 1.0.0
   description: API REST de ESTUGUIA consumida por la app Android.
 paths:
+  /api/v1/admin/resumen/:
+    get:
+      operationId: admin_resumen_retrieve
+      description: 'Contadores de las tarjetas del panel. Solo para el equipo (`es_equipo`):
+        401 sin sesión y 403 con otra cuenta.'
+      summary: Resumen del panel
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenPanel'
+          description: ''
   /api/v1/auth/activacion/reenviar/:
     post:
       operationId: auth_activacion_reenviar_create
@@ -3526,6 +3544,69 @@ components:
       - puede_regenerar
       - resultado
       - whatsapp_orientacion
+    ResumenAlertas:
+      type: object
+      properties:
+        abiertas:
+          type: integer
+          description: Pendientes o con error de fuente.
+        altas:
+          type: integer
+          description: De las abiertas, las de prioridad alta.
+      required:
+      - abiertas
+      - altas
+    ResumenCatalogo:
+      type: object
+      properties:
+        borradores:
+          type: integer
+        publicadas:
+          type: integer
+        incompletas:
+          type: integer
+          description: Borradores sin área, título o duración.
+        listas_para_publicar:
+          type: integer
+          description: Borradores con los datos completos.
+      required:
+      - borradores
+      - incompletas
+      - listas_para_publicar
+      - publicadas
+    ResumenModeracion:
+      type: object
+      properties:
+        pendientes:
+          type: integer
+        denunciadas:
+          type: integer
+        ocultas:
+          type: integer
+        respuestas:
+          type: integer
+        por_revisar:
+          type: integer
+          description: Pendientes + denunciadas + respuestas, como la web.
+      required:
+      - denunciadas
+      - ocultas
+      - pendientes
+      - por_revisar
+      - respuestas
+    ResumenPanel:
+      type: object
+      properties:
+        catalogo:
+          $ref: '#/components/schemas/ResumenCatalogo'
+        alertas:
+          $ref: '#/components/schemas/ResumenAlertas'
+        moderacion:
+          $ref: '#/components/schemas/ResumenModeracion'
+      required:
+      - alertas
+      - catalogo
+      - moderacion
     RolEnum:
       enum:
       - estudiante
@@ -3737,6 +3818,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/RolEnum'
           readOnly: true
+        es_equipo:
+          type: boolean
+          readOnly: true
+          description: 'Equipo de EstuGuía: la app muestra la pestaña Admin.'
         declara_mayor_18:
           type: boolean
           readOnly: true
@@ -3755,6 +3840,7 @@ components:
       - acepta_terminos_en
       - declara_mayor_18
       - email
+      - es_equipo
       - fecha_alta
       - id
       - nombre

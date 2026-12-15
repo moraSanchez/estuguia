@@ -10,6 +10,7 @@ from apps.api.catalogo.serializers import (
     LocalidadSerializer,
     OpcionSerializer,
 )
+from apps.api.permisos import es_equipo
 from apps.catalogo.models import AreaEstudio, Localidad
 from apps.cuentas import derechos
 from apps.cuentas.models import RangoEtario, Usuario
@@ -108,8 +109,7 @@ class PerfilSerializer(serializers.ModelSerializer):
         return interacciones_services.consultas_sin_leer(usuario)
 
     def get_es_equipo(self, usuario) -> bool:
-        return bool(usuario.is_active
-                    and (usuario.is_staff or usuario.is_superuser))
+        return es_equipo(usuario)
 
     def get_puede_eliminarse(self, usuario) -> bool:
         return derechos.puede_eliminarse(usuario)
