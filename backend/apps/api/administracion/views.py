@@ -13,13 +13,20 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.core.exceptions import ValidationError
 from django.forms.models import model_to_dict
 
 from apps.api.permisos import EsEquipo
 from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo import services as catalogo_services
-from apps.catalogo.forms import CarreraEditorForm
+from apps.catalogo.forms import (
+    CarreraEditorForm,
+    errores_de_filas,
+    errores_por_campo,
+    ofertas_desde_filas,
+    periodos_desde_filas,
+)
+from apps.catalogo.models import OfertaSede
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
 from apps.monitoreo import selectors as monitoreo_selectors
@@ -177,7 +184,8 @@ class OpcionesEditorView(_EquipoView):
     @extend_schema(
         tags=ETIQUETA,
         summary="Opciones del editor de carreras",
-        description="Áreas, fuentes ya cargadas y tipos de fuente.",
+        description="Áreas, fuentes ya cargadas, tipos de fuente y "
+                    "modalidades.",
         responses=OpcionesEditorSerializer,
     )
     def get(self, request):
@@ -189,6 +197,10 @@ class OpcionesEditorView(_EquipoView):
                 {"valor": valor, "etiqueta": etiqueta}
                 for valor, etiqueta in campos["nueva_fuente_tipo"].choices
                 if valor
+            ],
+            "modalidades": [
+                {"valor": valor, "etiqueta": etiqueta}
+                for valor, etiqueta in OfertaSede.Modalidad.choices
             ],
         }).data)
 
@@ -209,7 +221,9 @@ class CarreraView(_CarreraEquipoView):
         description="Las reglas y los mensajes del editor de `/panel/`. Con "
                     "`publicar`, guarda y publica en una sola operación: si "
                     "hay un error no cambia nada. Cada cambio queda "
-                    "auditado. El 400 trae los mensajes por campo.",
+                    "auditado. El 400 trae los mensajes por campo; en "
+                    "`ofertas` y `periodos`, `{non_field_errors, filas}`, "
+                    "con las filas en el orden en que se mandaron.",
         request=CambiosCarreraSerializer(partial=True),
         responses={
             200: CarreraGuardadaSerializer,
@@ -230,17 +244,22 @@ class CarreraView(_CarreraEquipoView):
             instance=carrera,
             quiere_publicar=cambios.get("publicar", False),
         )
-        if not form.is_valid():
-            return Response(
-                {
-                    "non_field_errors" if campo == NON_FIELD_ERRORS
-                    else campo: errores
-                    for campo, errores in form.errors.items()
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+        formsets = {
+            clave: armar(carrera, cambios[clave])
+            for clave, armar in (
+                ("ofertas", ofertas_desde_filas),
+                ("periodos", periodos_desde_filas),
             )
+            if clave in cambios
+        }
+        errores = errores_por_campo(form)
+        for clave, formset in formsets.items():
+            if not formset.is_valid():
+                errores[clave] = errores_de_filas(formset)
+        if errores:
+            return Response(errores, status=status.HTTP_400_BAD_REQUEST)
         mensaje = catalogo_services.guardar_desde_editor(
-            form, admin=request.user
+            form, admin=request.user, **formsets
         )
         return self.guardada(pk, mensaje)
 

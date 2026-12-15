@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ar.com.estuguia.data.api.UrlsWeb
 import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.OpcionesEditor
 import ar.com.estuguia.ui.componentes.CampoFecha
@@ -83,9 +82,8 @@ import ar.com.estuguia.ui.screens.favoritos.estiloDisplay
 import ar.com.estuguia.ui.theme.EstuColores
 
 /**
- * `/panel/carreras/<id>/`: datos y fuente de una carrera, con los textos,
- * las reglas y la auditoría de la web. Las sedes y la inscripción se
- * editan en la web hasta que estén en la app.
+ * `/panel/carreras/<id>/`: datos, fuente, sedes e inscripción de una
+ * carrera, con los textos, las reglas y la auditoría de la web.
  */
 @Composable
 fun EditorCarreraScreen(
@@ -131,6 +129,28 @@ fun EditorCarreraScreen(
     if (estado.confirmarBaja && carrera != null) {
         DialogoConfirmar(textoConfirmarBaja(carrera), viewModel::confirmarBaja, viewModel::cancelarBaja)
     }
+    estado.oferta?.let { fila ->
+        HojaOferta(
+            fila = fila,
+            sedes = carrera?.sedes.orEmpty(),
+            modalidades = opciones?.modalidades.orEmpty(),
+            errores = estado.erroresOfertas.trasCambio(estado.formulario.ofertas, listOf(fila))
+                .filas[fila.clave].orEmpty(),
+            onCambiar = viewModel::editarOferta,
+            onListo = viewModel::aceptarOferta,
+            onCerrar = viewModel::cerrarHoja,
+        )
+    }
+    estado.periodo?.let { fila ->
+        HojaPeriodo(
+            fila = fila,
+            errores = estado.erroresPeriodos.trasCambio(estado.formulario.periodos, listOf(fila))
+                .filas[fila.clave].orEmpty(),
+            onCambiar = viewModel::editarPeriodo,
+            onListo = viewModel::aceptarPeriodo,
+            onCerrar = viewModel::cerrarHoja,
+        )
+    }
     if (estado.confirmarSalir) {
         DialogoConfirmar(SALIR_SIN_GUARDAR, viewModel::confirmarSalir, viewModel::cancelarSalir)
     }
@@ -151,6 +171,8 @@ private fun Contenido(
 ) {
     val anclas = remember { CampoCarrera.entries.associateWith { BringIntoViewRequester() } }
     val anclaGeneral = remember { BringIntoViewRequester() }
+    val anclaOfertas = remember { BringIntoViewRequester() }
+    val anclaPeriodos = remember { BringIntoViewRequester() }
     // Cada rechazo lleva una sola vez al primer campo marcado.
     var rechazosVistos by remember { mutableIntStateOf(estado.rechazos) }
     LaunchedEffect(estado.rechazos) {
@@ -160,6 +182,8 @@ private fun Contenido(
         when {
             estado.errorGeneral != null -> anclaGeneral.bringIntoView()
             primero != null -> anclas.getValue(primero).bringIntoView()
+            estado.erroresOfertas.hay -> anclaOfertas.bringIntoView()
+            estado.erroresPeriodos.hay -> anclaPeriodos.bringIntoView()
         }
     }
     val ancla: (CampoCarrera) -> Modifier = { campo ->
@@ -264,13 +288,47 @@ private fun Contenido(
         }
 
         Seccion(
-            "Dónde se dicta e inscripción",
-            "Por ahora, las sedes, los turnos y las fechas de inscripción se editan en la web. Antes de ir, guardá " +
-                "los cambios de esta pantalla.",
+            "Dónde se dicta",
+            "Sede, modalidad y turnos. Solo se pueden elegir sedes de ${carrera.instituto}.",
+            Modifier.bringIntoViewRequester(anclaOfertas),
         ) {
-            Enlace("Editar sedes e inscripción en la web", Icons.AutoMirrored.Outlined.OpenInNew) {
-                abrir(UrlsWeb.editorCarrera(carrera.id))
+            if (carrera.sedes.isEmpty()) {
+                Text(SIN_SEDES, style = estilo(14), color = EstuColores.Slate500)
+            } else {
+                ListaFilas(
+                    filas = formulario.ofertas,
+                    errores = estado.erroresOfertas,
+                    textoAgregar = "Agregar sede",
+                    habilitado = habilitado,
+                    onAgregar = viewModel::agregarOferta,
+                    onEditar = viewModel::editarOferta,
+                    onQuitar = viewModel::quitarOferta,
+                    titulo = { textoSede(it, carrera.sedes) },
+                    detalle = { fila ->
+                        val modalidad = opciones.modalidades.firstOrNull { it.valor == fila.modalidad }?.etiqueta
+                        listOf(modalidad ?: "Sin modalidad", fila.turnos).filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                    },
+                )
             }
+        }
+
+        Seccion(
+            "Inscripción",
+            "Fechas por ciclo lectivo. Se guardan con la fuente de la carrera.",
+            Modifier.bringIntoViewRequester(anclaPeriodos),
+        ) {
+            ListaFilas(
+                filas = formulario.periodos,
+                errores = estado.erroresPeriodos,
+                textoAgregar = "Agregar período",
+                habilitado = habilitado,
+                onAgregar = viewModel::agregarPeriodo,
+                onEditar = viewModel::editarPeriodo,
+                onQuitar = viewModel::quitarPeriodo,
+                titulo = { if (it.ciclo.isBlank()) "Sin ciclo lectivo" else "Ciclo lectivo ${it.ciclo}" },
+                detalle = ::textoPeriodo,
+            )
         }
 
         if (carrera.estado != "dada_de_baja") {
@@ -447,8 +505,13 @@ private fun BarraAcciones(carrera: CarreraEditor, estado: EditorCarreraUiState, 
 }
 
 @Composable
-private fun Seccion(titulo: String, texto: String? = null, contenido: @Composable ColumnScope.() -> Unit) {
-    TarjetaFicha(Modifier.fillMaxWidth(), bordeBlanco = true, relleno = 20.dp) {
+private fun Seccion(
+    titulo: String,
+    texto: String? = null,
+    modifier: Modifier = Modifier,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    TarjetaFicha(modifier.fillMaxWidth(), bordeBlanco = true, relleno = 20.dp) {
         Text(
             titulo,
             style = estiloDisplay(18, FontWeight.Bold),

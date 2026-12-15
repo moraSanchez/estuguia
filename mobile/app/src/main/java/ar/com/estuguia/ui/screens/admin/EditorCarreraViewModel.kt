@@ -8,8 +8,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
 import ar.com.estuguia.EstuGuiaApp
-import ar.com.estuguia.data.api.erroresDeCampo
+import ar.com.estuguia.data.api.cuerpoDeError
 import ar.com.estuguia.data.api.mensajeParaUsuario
+import ar.com.estuguia.data.api.parsearErroresDeCampo
+import ar.com.estuguia.data.api.parsearErroresDeFilas
 import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraGuardada
 import ar.com.estuguia.data.model.OpcionId
@@ -41,7 +43,12 @@ data class EditorCarreraUiState(
     /** El formulario sin cambios, para saber si hay algo sin guardar. */
     val original: FormularioCarrera = FormularioCarrera(),
     val errores: Map<CampoCarrera, String> = emptyMap(),
+    val erroresOfertas: ErroresLista = ErroresLista(),
+    val erroresPeriodos: ErroresLista = ErroresLista(),
     val errorGeneral: String? = null,
+    /** La fila abierta en la hoja inferior; pasa al formulario con «Listo». */
+    val oferta: FilaOferta? = null,
+    val periodo: FilaPeriodo? = null,
     /** Sube con cada rechazo: la pantalla va al primer campo con error. */
     val rechazos: Int = 0,
     val fuenteNuevaAbierta: Boolean = false,
@@ -97,7 +104,7 @@ class EditorCarreraViewModel(
     }
 
     /**
-     * Al volver (por ejemplo, del editor de la web) se trae lo guardado,
+     * Al volver (por ejemplo, de la ficha pública) se trae lo guardado,
      * salvo que haya cambios sin guardar: esos no se pisan.
      */
     fun alVolver() {
@@ -119,7 +126,9 @@ class EditorCarreraViewModel(
         }
     }
 
-    private fun sePuedeRefrescar() = _estado.value.run { carrera != null && !hayCambios && enviando == null }
+    private fun sePuedeRefrescar() = _estado.value.run {
+        carrera != null && !hayCambios && enviando == null && oferta == null && periodo == null
+    }
 
     private fun recibir(carrera: CarreraEditor, opciones: OpcionesEditor? = null) {
         val formulario = FormularioCarrera.de(carrera)
@@ -131,6 +140,8 @@ class EditorCarreraViewModel(
                 formulario = formulario,
                 original = formulario,
                 errores = emptyMap(),
+                erroresOfertas = ErroresLista(),
+                erroresPeriodos = ErroresLista(),
                 errorGeneral = null,
                 fuenteNuevaAbierta = false,
             )
@@ -141,14 +152,57 @@ class EditorCarreraViewModel(
         // Mientras se guarda, la respuesta reemplaza al formulario.
         if (it.enviando != null) return@update it
         val nuevo = cambio(it.formulario)
-        it.copy(formulario = nuevo, errores = it.errores - camposDistintos(it.formulario, nuevo))
+        it.copy(
+            formulario = nuevo,
+            errores = it.errores - camposDistintos(it.formulario, nuevo),
+            erroresOfertas = it.erroresOfertas.trasCambio(it.formulario.ofertas, nuevo.ofertas),
+            erroresPeriodos = it.erroresPeriodos.trasCambio(it.formulario.periodos, nuevo.periodos),
+        )
     }
+
+    fun agregarOferta() = editarOferta(FilaOferta(claveNueva(_estado.value.formulario.ofertas)))
+
+    /** Abre la hoja o actualiza lo que se está escribiendo en ella. */
+    fun editarOferta(fila: FilaOferta) = _estado.update { it.copy(oferta = fila) }
+
+    fun aceptarOferta() {
+        val fila = _estado.value.oferta ?: return
+        cerrarHoja()
+        cambiar { it.copy(ofertas = conFila(it.ofertas, fila)) }
+    }
+
+    /** Una fila guardada se marca para quitar (o se desmarca); una nueva se saca. */
+    fun quitarOferta(fila: FilaOferta) = cambiar {
+        it.copy(
+            ofertas = if (fila.esNueva) it.ofertas - fila else conFila(it.ofertas, fila.copy(quitar = !fila.quitar)),
+        )
+    }
+
+    fun agregarPeriodo() = editarPeriodo(FilaPeriodo(claveNueva(_estado.value.formulario.periodos)))
+
+    fun editarPeriodo(fila: FilaPeriodo) = _estado.update { it.copy(periodo = fila) }
+
+    fun aceptarPeriodo() {
+        val fila = _estado.value.periodo ?: return
+        cerrarHoja()
+        cambiar { it.copy(periodos = conFila(it.periodos, fila)) }
+    }
+
+    fun quitarPeriodo(fila: FilaPeriodo) = cambiar {
+        it.copy(
+            periodos = if (fila.esNueva) it.periodos - fila else conFila(it.periodos, fila.copy(quitar = !fila.quitar)),
+        )
+    }
+
+    fun cerrarHoja() = _estado.update { it.copy(oferta = null, periodo = null) }
 
     fun alternarFuenteNueva() = _estado.update { it.copy(fuenteNuevaAbierta = !it.fuenteNuevaAbierta) }
 
-    fun guardar() = enviar(AccionEditor.Guardar) { admin.guardarCarrera(id, _estado.value.formulario.aCambios(false)) }
+    fun guardar() = enviar(AccionEditor.Guardar) { admin.guardarCarrera(id, cambios(publicar = false)) }
 
-    fun publicar() = enviar(AccionEditor.Publicar) { admin.guardarCarrera(id, _estado.value.formulario.aCambios(true)) }
+    fun publicar() = enviar(AccionEditor.Publicar) { admin.guardarCarrera(id, cambios(publicar = true)) }
+
+    private fun cambios(publicar: Boolean) = _estado.value.run { formulario.aCambios(publicar, original) }
 
     fun pedirBaja() = _estado.update { if (it.enviando == null) it.copy(confirmarBaja = true) else it }
 
@@ -184,10 +238,16 @@ class EditorCarreraViewModel(
     }
 
     private suspend fun rechazar(error: HttpException) {
-        val (porCampo, general) = erroresDelEditor(error.erroresDeCampo())
+        val cuerpo = error.cuerpoDeError()
+        val (porCampo, general) = erroresDelEditor(parsearErroresDeCampo(cuerpo))
         _estado.update {
+            // Mientras se guarda no se puede editar: son las filas que se mandaron.
+            val ofertas = filasCambiadas(it.formulario.ofertas, it.original.ofertas)
+            val periodos = filasCambiadas(it.formulario.periodos, it.original.periodos)
             it.copy(
                 errores = porCampo,
+                erroresOfertas = ErroresLista.de(parsearErroresDeFilas(cuerpo, "ofertas"), ofertas),
+                erroresPeriodos = ErroresLista.de(parsearErroresDeFilas(cuerpo, "periodos"), periodos),
                 errorGeneral = general,
                 rechazos = it.rechazos + 1,
                 fuenteNuevaAbierta = it.fuenteNuevaAbierta || abreFuenteNueva(porCampo.keys),

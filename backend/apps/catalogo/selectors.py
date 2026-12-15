@@ -1,8 +1,15 @@
 """Lecturas de la app catalogo para el sitio web y el panel."""
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 
-from .models import AreaEstudio, Carrera, Instituto, Localidad
+from .models import (
+    AreaEstudio,
+    Carrera,
+    Instituto,
+    Localidad,
+    OfertaSede,
+    Sede,
+)
 
 PUBLICADA = Carrera.Estado.PUBLICADA
 BORRADOR = Carrera.Estado.BORRADOR
@@ -180,8 +187,23 @@ def carrera_para_editar(pk):
     """La carrera del editor del panel, en cualquier estado, o None."""
     return (
         Carrera.objects.select_related("instituto", "area", "fuente")
+        .prefetch_related(
+            Prefetch("ofertas", OfertaSede.objects.order_by("pk")),
+            "periodos_inscripcion",
+        )
         .filter(pk=pk).first()
     )
+
+
+def sedes_de_instituto(instituto_id):
+    """Las sedes que se pueden elegir para una carrera del instituto."""
+    return Sede.objects.filter(
+        instituto_id=instituto_id
+    ).select_related("localidad").order_by("direccion")
+
+
+def etiqueta_sede(sede):
+    return f"{sede.direccion} ({sede.localidad})"
 
 
 def institutos_para_resenas():

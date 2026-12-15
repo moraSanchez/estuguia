@@ -29,8 +29,4 @@ object UrlsWeb {
     /** Ficha de instituto en la web, para "Compartir". */
     fun fichaInstituto(id: Int, apiBaseUrl: String = BuildConfig.API_BASE_URL): String =
         raizWeb(apiBaseUrl) + "institutos/$id/"
-
-    /** Editor del panel del equipo; la web pide iniciar sesión. */
-    fun editorCarrera(id: Int, apiBaseUrl: String = BuildConfig.API_BASE_URL): String =
-        raizWeb(apiBaseUrl) + "panel/carreras/$id/"
 }

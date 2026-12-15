@@ -158,6 +158,7 @@ data class OpcionesEditor(
     val areas: List<OpcionId>,
     val fuentes: List<OpcionId>,
     @SerialName("tipos_fuente") val tiposFuente: List<Opcion>,
+    val modalidades: List<Opcion>,
 )
 
 @Serializable
@@ -182,6 +183,22 @@ data class CarreraEditor(
     @SerialName("verificado_en") val verificadoEn: String? = null,
     /** Datos que faltan para publicarla. */
     val faltan: List<String>,
+    /** Las del instituto: las únicas que se pueden elegir. */
+    val sedes: List<OpcionId>,
+    val ofertas: List<OfertaEditor>,
+    val periodos: List<PeriodoEditor>,
+)
+
+@Serializable
+data class OfertaEditor(val id: Int, val sede: Int, val modalidad: String, val turnos: String)
+
+@Serializable
+data class PeriodoEditor(
+    val id: Int,
+    @SerialName("ciclo_lectivo") val cicloLectivo: Int,
+    /** `AAAA-MM-DD`. */
+    @SerialName("fecha_inicio") val fechaInicio: String,
+    @SerialName("fecha_fin") val fechaFin: String,
 )
 
 @Serializable

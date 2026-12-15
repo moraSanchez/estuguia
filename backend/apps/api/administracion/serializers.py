@@ -1,8 +1,10 @@
 """Serializers del panel del equipo (app Android)."""
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.api.catalogo.serializers import OpcionSerializer
 from apps.catalogo import selectors as catalogo_selectors
+from apps.catalogo.selectors import etiqueta_sede, sedes_de_instituto
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad.models import alias
 
@@ -224,6 +226,29 @@ class OpcionesEditorSerializer(serializers.Serializer):
     areas = OpcionIdSerializer(many=True)
     fuentes = OpcionIdSerializer(many=True)
     tipos_fuente = OpcionSerializer(many=True)
+    modalidades = OpcionSerializer(many=True)
+
+
+class SedeEditorSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    etiqueta = serializers.SerializerMethodField()
+
+    def get_etiqueta(self, sede) -> str:
+        return etiqueta_sede(sede)
+
+
+class OfertaEditorSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    sede = serializers.IntegerField(source="sede_id")
+    modalidad = serializers.CharField()
+    turnos = serializers.CharField(help_text="Vacío si falta.")
+
+
+class PeriodoEditorSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    ciclo_lectivo = serializers.IntegerField()
+    fecha_inicio = serializers.DateField()
+    fecha_fin = serializers.DateField()
 
 
 class CarreraEditorSerializer(serializers.Serializer):
@@ -246,6 +271,42 @@ class CarreraEditorSerializer(serializers.Serializer):
         child=serializers.CharField(),
         source="campos_faltantes_para_publicar",
         help_text="Datos que faltan para publicarla.",
+    )
+    sedes = serializers.SerializerMethodField(
+        help_text="Las del instituto: las únicas que se pueden elegir."
+    )
+    ofertas = OfertaEditorSerializer(many=True)
+    periodos = PeriodoEditorSerializer(
+        many=True, source="periodos_inscripcion"
+    )
+
+    @extend_schema_field(SedeEditorSerializer(many=True))
+    def get_sedes(self, carrera):
+        return SedeEditorSerializer(
+            sedes_de_instituto(carrera.instituto_id), many=True
+        ).data
+
+
+class _CambiosFilaSerializer(serializers.Serializer):
+    id = serializers.IntegerField(
+        required=False, allow_null=True, help_text="Sin `id`, es nueva."
+    )
+    quitar = serializers.BooleanField(required=False)
+
+
+class CambiosOfertaSerializer(_CambiosFilaSerializer):
+    sede = serializers.IntegerField(allow_null=True)
+    modalidad = serializers.CharField(allow_blank=True)
+    turnos = serializers.CharField(allow_blank=True)
+
+
+class CambiosPeriodoSerializer(_CambiosFilaSerializer):
+    ciclo_lectivo = serializers.CharField(allow_blank=True)
+    fecha_inicio = serializers.CharField(
+        allow_blank=True, help_text="`AAAA-MM-DD`."
+    )
+    fecha_fin = serializers.CharField(
+        allow_blank=True, help_text="`AAAA-MM-DD`."
     )
 
 
@@ -274,6 +335,14 @@ class CambiosCarreraSerializer(serializers.Serializer):
     )
     publicar = serializers.BooleanField(
         help_text="Además de guardar, publicarla y verificarla hoy."
+    )
+    ofertas = CambiosOfertaSerializer(
+        many=True,
+        help_text="Solo las filas nuevas, cambiadas o a quitar, con todos "
+                  "sus datos. Las demás no se tocan.",
+    )
+    periodos = CambiosPeriodoSerializer(
+        many=True, help_text="Igual que `ofertas`."
     )
 
 

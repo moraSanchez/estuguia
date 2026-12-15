@@ -3,16 +3,23 @@
 Las comparten la web (``/panel/``, que les agrega los estilos) y la API
 de la app, así validan igual y con los mismos mensajes. Son las del
 Django Admin: una carrera publicada no puede quedar sin área, título o
-duración (decisión 03).
+duración (decisión 03) y las sedes de las ofertas tienen que ser del
+instituto de la carrera.
 """
 from django import forms
+from django.core.exceptions import NON_FIELD_ERRORS
+from django.forms import BaseInlineFormSet, inlineformset_factory
+from django.forms.formsets import DELETION_FIELD_NAME
 from django.utils import timezone
 
 from apps.trazabilidad.models import FuenteDato
 
-from .models import AreaEstudio, Carrera
+from .models import AreaEstudio, Carrera, OfertaSede, PeriodoInscripcion
+from .selectors import etiqueta_sede, sedes_de_instituto
 
 SIN_AREA = "Sin área (no se puede publicar)"
+FILA_INEXISTENTE = "Ya no existe: alguien la quitó. Volvé a abrir la carrera."
+SEDE_REPETIDA = "Esa sede ya está cargada en otra fila."
 
 
 class CarreraEditorForm(forms.ModelForm):
@@ -102,3 +109,140 @@ class CarreraEditorForm(forms.ModelForm):
             url_o_documento=datos["nueva_fuente_url"].strip(),
             fecha_obtencion=datos["nueva_fuente_fecha"],
         )
+
+
+# ---------------------------------------------------------------------
+# Sedes e inscripción
+# ---------------------------------------------------------------------
+class FilasFormSet(BaseInlineFormSet):
+    def add_fields(self, form, index):
+        # Corre para cada fila y para la fila vacía (empty_form).
+        super().add_fields(form, index)
+        form.fields[self._pk_field.name].error_messages["invalid_choice"] = (
+            FILA_INEXISTENTE
+        )
+
+
+class OfertaFormSet(FilasFormSet):
+    """Ofertas por sede: solo sedes del instituto de la carrera."""
+
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        form.fields["sede"].queryset = sedes_de_instituto(
+            self.instance.instituto_id
+        )
+        form.fields["sede"].label_from_instance = etiqueta_sede
+
+    def clean(self):
+        # Una oferta por sede. También cuenta lo guardado: puede haber
+        # filas que no se mandaron, y dos filas no pueden intercambiar sus
+        # sedes porque se guardan de a una.
+        conservadas = [
+            form for form in self.forms
+            if not form.cleaned_data.get(DELETION_FIELD_NAME)
+        ]
+        quitadas = {
+            form.instance.pk for form in self.forms
+            if form not in conservadas
+        }
+        guardadas = {
+            sede: pk
+            for pk, sede in self.instance.ofertas.order_by().values_list(
+                "pk", "sede_id"
+            )
+            if pk not in quitadas
+        }
+        vistas = set()
+        for form in conservadas:
+            sede = form.cleaned_data.get("sede")
+            if sede is None:
+                continue
+            duenia = guardadas.get(sede.pk, form.instance.pk)
+            if sede.pk in vistas or duenia != form.instance.pk:
+                form.add_error("sede", SEDE_REPETIDA)
+            vistas.add(sede.pk)
+        super().clean()
+
+
+class PeriodoEditorForm(forms.ModelForm):
+    class Meta:
+        model = PeriodoInscripcion
+        fields = ["ciclo_lectivo", "fecha_inicio", "fecha_fin"]
+
+    def clean(self):
+        datos = super().clean()
+        inicio, fin = datos.get("fecha_inicio"), datos.get("fecha_fin")
+        if inicio and fin and fin < inicio:
+            self.add_error(
+                "fecha_fin", "Tiene que ser igual o posterior al inicio."
+            )
+        return datos
+
+
+CAMPOS_OFERTA = ["sede", "modalidad", "turnos"]
+
+_OfertasFilas = inlineformset_factory(
+    Carrera, OfertaSede, formset=OfertaFormSet, fields=CAMPOS_OFERTA,
+    extra=0,
+)
+_PeriodosFilas = inlineformset_factory(
+    Carrera, PeriodoInscripcion, form=PeriodoEditorForm,
+    formset=FilasFormSet, extra=0,
+)
+
+
+def ofertas_desde_filas(carrera, filas):
+    """Formset de ofertas con las filas que manda la app.
+
+    Cada fila es un dict con los campos del formulario, ``id`` si ya
+    existe y ``quitar`` para borrarla. Las que no se mandan no se tocan.
+    """
+    return _formset_desde_filas(_OfertasFilas, "ofertas", carrera, filas)
+
+
+def periodos_desde_filas(carrera, filas):
+    """Igual que ``ofertas_desde_filas``, con los períodos."""
+    return _formset_desde_filas(_PeriodosFilas, "periodos", carrera, filas)
+
+
+def _formset_desde_filas(clase, prefijo, carrera, filas):
+    # Un formset espera primero las filas que ya existen.
+    orden = sorted(
+        range(len(filas)), key=lambda i: filas[i].get("id") is None
+    )
+    datos = {
+        f"{prefijo}-TOTAL_FORMS": len(filas),
+        f"{prefijo}-INITIAL_FORMS": sum(
+            fila.get("id") is not None for fila in filas
+        ),
+    }
+    for posicion, indice in enumerate(orden):
+        for campo, valor in filas[indice].items():
+            if campo == "quitar":
+                campo = DELETION_FIELD_NAME
+            datos[f"{prefijo}-{posicion}-{campo}"] = (
+                "" if valor is None else valor
+            )
+    formset = clase(datos, instance=carrera, prefix=prefijo)
+    formset.orden_filas = orden
+    return formset
+
+
+def errores_de_filas(formset):
+    """Errores generales y de cada fila, en el orden en que se mandaron."""
+    filas = [{} for _ in formset.orden_filas]
+    for form, indice in zip(formset.forms, formset.orden_filas):
+        # Los datos de una fila que se quita no importan.
+        if not form.cleaned_data.get(DELETION_FIELD_NAME):
+            filas[indice] = errores_por_campo(form)
+    return {
+        "non_field_errors": list(formset.non_form_errors()), "filas": filas,
+    }
+
+
+def errores_por_campo(form):
+    return {
+        "non_field_errors" if campo == NON_FIELD_ERRORS else campo:
+            list(errores)
+        for campo, errores in form.errors.items()
+    }

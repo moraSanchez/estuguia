@@ -33,7 +33,9 @@ paths:
       operationId: admin_carreras_partial_update
       description: 'Las reglas y los mensajes del editor de `/panel/`. Con `publicar`,
         guarda y publica en una sola operación: si hay un error no cambia nada. Cada
-        cambio queda auditado. El 400 trae los mensajes por campo.'
+        cambio queda auditado. El 400 trae los mensajes por campo; en `ofertas` y
+        `periodos`, `{non_field_errors, filas}`, con las filas en el orden en que
+        se mandaron.'
       summary: Guardar una carrera
       parameters:
       - in: path
@@ -96,7 +98,7 @@ paths:
   /api/v1/admin/carreras/opciones/:
     get:
       operationId: admin_carreras_opciones_retrieve
-      description: Áreas, fuentes ya cargadas y tipos de fuente.
+      description: Áreas, fuentes ya cargadas, tipos de fuente y modalidades.
       summary: Opciones del editor de carreras
       tags:
       - Administración
@@ -2068,6 +2070,47 @@ components:
       - etiqueta
       - texto
       - tono
+    CambiosOferta:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+          description: Sin `id`, es nueva.
+        quitar:
+          type: boolean
+        sede:
+          type: integer
+          nullable: true
+        modalidad:
+          type: string
+        turnos:
+          type: string
+      required:
+      - modalidad
+      - sede
+      - turnos
+    CambiosPeriodo:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+          description: Sin `id`, es nueva.
+        quitar:
+          type: boolean
+        ciclo_lectivo:
+          type: string
+        fecha_inicio:
+          type: string
+          description: '`AAAA-MM-DD`.'
+        fecha_fin:
+          type: string
+          description: '`AAAA-MM-DD`.'
+      required:
+      - ciclo_lectivo
+      - fecha_fin
+      - fecha_inicio
     CarreraBreve:
       type: object
       description: Carrera en las listas del inicio (destacadas y popularidad).
@@ -2163,6 +2206,20 @@ components:
           items:
             type: string
           description: Datos que faltan para publicarla.
+        sedes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SedeEditor'
+          readOnly: true
+          description: 'Las del instituto: las únicas que se pueden elegir.'
+        ofertas:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfertaEditor'
+        periodos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PeriodoEditor'
       required:
       - area
       - duracion_anios
@@ -2173,7 +2230,10 @@ components:
       - id
       - instituto
       - nombre
+      - ofertas
+      - periodos
       - requisitos
+      - sedes
       - titulo
       - verificado_en
     CarreraEnInstituto:
@@ -3242,6 +3302,23 @@ components:
       required:
       - relacion
       - texto
+    OfertaEditor:
+      type: object
+      properties:
+        id:
+          type: integer
+        sede:
+          type: integer
+        modalidad:
+          type: string
+        turnos:
+          type: string
+          description: Vacío si falta.
+      required:
+      - id
+      - modalidad
+      - sede
+      - turnos
     OfertaSede:
       type: object
       properties:
@@ -3365,9 +3442,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Opcion'
+        modalidades:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
       required:
       - areas
       - fuentes
+      - modalidades
       - tipos_fuente
     OpcionesPerfil:
       type: object
@@ -3502,6 +3584,17 @@ components:
         publicar:
           type: boolean
           description: Además de guardar, publicarla y verificarla hoy.
+        ofertas:
+          type: array
+          items:
+            $ref: '#/components/schemas/CambiosOferta'
+          description: Solo las filas nuevas, cambiadas o a quitar, con todos sus
+            datos. Las demás no se tocan.
+        periodos:
+          type: array
+          items:
+            $ref: '#/components/schemas/CambiosPeriodo'
+          description: Igual que `ofertas`.
     PatchedPerfil:
       type: object
       properties:
@@ -3719,6 +3812,24 @@ components:
       - tiene_avatar
       - tiene_contrasena
       - tiene_google
+    PeriodoEditor:
+      type: object
+      properties:
+        id:
+          type: integer
+        ciclo_lectivo:
+          type: integer
+        fecha_inicio:
+          type: string
+          format: date
+        fecha_fin:
+          type: string
+          format: date
+      required:
+      - ciclo_lectivo
+      - fecha_fin
+      - fecha_inicio
+      - id
     PeriodoInscripcion:
       type: object
       properties:
@@ -4395,6 +4506,17 @@ components:
       - direccion
       - id
       - localidad
+    SedeEditor:
+      type: object
+      properties:
+        id:
+          type: integer
+        etiqueta:
+          type: string
+          readOnly: true
+      required:
+      - etiqueta
+      - id
     Solicitud:
       type: object
       description: Una solicitud de información de «Mis favoritos».

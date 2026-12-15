@@ -25,7 +25,11 @@ class EditorCarreraReglasTest {
            "duracion_anios": "2.5", "requisitos": "",
            "fuente": {"id": 9, "etiqueta": "Datos abiertos oficiales: Padrón", "url_o_documento": "Padrón"},
            "estado": "borrador", "estado_nombre": "Borrador (sin publicar)", "verificado_en": null,
-           "faltan": ["área de estudio", "título"]}}
+           "faltan": ["área de estudio", "título"],
+           "sedes": [{"id": 2, "etiqueta": "Corrientes 1 (Palermo)"}],
+           "ofertas": [{"id": 7, "sede": 2, "modalidad": "presencial", "turnos": "Noche"}],
+           "periodos": [{"id": 8, "ciclo_lectivo": 2027, "fecha_inicio": "2026-11-01",
+                         "fecha_fin": "2027-03-01"}]}}
         """,
     ).carrera
     private val publicada = borrador.copy(estado = "publicada", area = 2, faltan = emptyList())
@@ -35,13 +39,15 @@ class EditorCarreraReglasTest {
     fun `el formulario arranca con lo guardado y la fecha de hoy`() = assertEquals(
         FormularioCarrera(
             nombre = "Enfermería", duracion = "2,5", fuente = 9, nuevaFuenteFecha = "2027-03-05",
+            ofertas = listOf(FilaOferta(7, 2, "presencial", "Noche")),
+            periodos = listOf(FilaPeriodo(8, "2027", "2026-11-01", "2027-03-01")),
         ),
         formulario,
     )
 
     @Test
     fun `manda todos los datos, tambien los vacios`() {
-        val cuerpo = formulario.aCambios(publicar = true)
+        val cuerpo = formulario.aCambios(publicar = true, original = formulario)
         assertEquals(CampoCarrera.entries.map { it.clave }.toSet() + "publicar", cuerpo.keys)
         assertEquals(JsonNull, cuerpo["area"])
         assertEquals(JsonPrimitive(""), cuerpo["titulo"])
@@ -94,7 +100,7 @@ class EditorCarreraReglasTest {
     @Test
     fun `buscar una fuente sin acentos y por palabras`() {
         val opciones = json.decodeFromString<OpcionesEditor>(
-            """{"areas": [], "tipos_fuente": [{"valor": "datos_abiertos", "etiqueta": "Datos abiertos"}],
+            """{"areas": [], "tipos_fuente": [{"valor": "datos_abiertos", "etiqueta": "Datos abiertos"}], "modalidades": [],
                 "fuentes": [{"id": 1, "etiqueta": "Datos abiertos: Padrón 2027"},
                             {"id": 2, "etiqueta": "Sitio web: https://x.edu.ar"}]}""",
         ).fuentes.map { it.id to it.etiqueta }

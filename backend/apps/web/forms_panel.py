@@ -5,15 +5,16 @@ sin área, título o duración (decisión 03), las sedes de las ofertas tienen
 que ser del instituto de la carrera y cada cambio queda auditado (RF15).
 """
 from django import forms
-from django.forms import BaseInlineFormSet, inlineformset_factory
+from django.forms import inlineformset_factory
 
-from apps.catalogo.forms import CarreraEditorForm
-from apps.catalogo.models import (
-    Carrera,
-    OfertaSede,
-    PeriodoInscripcion,
-    Sede,
+from apps.catalogo.forms import (
+    CAMPOS_OFERTA,
+    CarreraEditorForm,
+    FilasFormSet,
+    OfertaFormSet,
+    PeriodoEditorForm,
 )
+from apps.catalogo.models import Carrera, OfertaSede, PeriodoInscripcion
 
 from .forms import INPUT, _input
 
@@ -52,25 +53,11 @@ class CarreraPanelForm(CarreraEditorForm):
             self.fields[campo].widget.attrs.update(attrs)
 
 
-class OfertaFormSet(BaseInlineFormSet):
-    """Ofertas por sede: solo sedes del instituto de la carrera."""
-
-    def add_fields(self, form, index):
-        # Corre para cada fila y para la fila vacía (empty_form).
-        super().add_fields(form, index)
-        form.fields["sede"].queryset = Sede.objects.filter(
-            instituto_id=self.instance.instituto_id
-        ).select_related("localidad").order_by("direccion")
-        form.fields["sede"].label_from_instance = (
-            lambda sede: f"{sede.direccion} ({sede.localidad})"
-        )
-
-
 OfertasFormSet = inlineformset_factory(
     Carrera,
     OfertaSede,
     formset=OfertaFormSet,
-    fields=["sede", "modalidad", "turnos"],
+    fields=CAMPOS_OFERTA,
     extra=1,
     can_delete=True,
     widgets={
@@ -81,10 +68,10 @@ OfertasFormSet = inlineformset_factory(
 )
 
 
-class PeriodoForm(forms.ModelForm):
-    class Meta:
-        model = PeriodoInscripcion
-        fields = ["ciclo_lectivo", "fecha_inicio", "fecha_fin"]
+class PeriodoPanelForm(PeriodoEditorForm):
+    """``PeriodoEditorForm`` con el estilo de la web."""
+
+    class Meta(PeriodoEditorForm.Meta):
         widgets = {
             "ciclo_lectivo": forms.NumberInput(
                 attrs=_input("Ej.: 2027", min="2020", max="2100")
@@ -97,20 +84,12 @@ class PeriodoForm(forms.ModelForm):
             ),
         }
 
-    def clean(self):
-        datos = super().clean()
-        inicio, fin = datos.get("fecha_inicio"), datos.get("fecha_fin")
-        if inicio and fin and fin < inicio:
-            self.add_error(
-                "fecha_fin", "Tiene que ser igual o posterior al inicio."
-            )
-        return datos
-
 
 PeriodosFormSet = inlineformset_factory(
     Carrera,
     PeriodoInscripcion,
-    form=PeriodoForm,
+    form=PeriodoPanelForm,
+    formset=FilasFormSet,
     extra=1,
     can_delete=True,
 )

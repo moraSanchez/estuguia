@@ -73,9 +73,10 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 11 | `moderacion/respuestas/{id}/` | `EsEquipo` | `{accion}`: publicar, rechazar o eliminar |
 | 12 | `catalogo/` | `EsEquipo` | La pestaña Catálogo: contadores y carreras en borrador o publicadas, con filtros, búsqueda y orden (25 por página) |
 | 12 | `catalogo/publicar/` | `EsEquipo` | `{carreras: [ids]}`: publica las completas, las verifica hoy y avisa cuáles no se publicaron |
-| 13 | `carreras/opciones/` | `EsEquipo` | Las listas del editor: áreas, fuentes y tipos de fuente |
+| 13 | `carreras/opciones/` | `EsEquipo` | Las listas del editor: áreas, fuentes, tipos de fuente y modalidades |
 | 13 | `carreras/{id}/` | `EsEquipo` | `GET`: datos y fuente de la carrera. `PATCH`: guardar y, con `publicar`, también publicar |
 | 13 | `carreras/{id}/baja/` | `EsEquipo` | Dar de baja la carrera (no se borra) |
+| 14 | `carreras/{id}/` | `EsEquipo` | Suma `sedes`, `ofertas` y `periodos`; el `PATCH` acepta las dos últimas |
 
 **`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
 `/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
@@ -101,17 +102,24 @@ aunque se pidan, las dadas de baja se ignoran y todo queda auditado. El
 servidor manda el botón de cada carrera (`accion`) y una prueba lo compara
 con la página.
 
-**Editor de carreras: datos y fuente** (Bloque 13). Las reglas y los
+**Editor de carreras** (Bloques 13 y 14). Las reglas y los
 mensajes de error están en `catalogo/forms.py` (`CarreraEditorForm`); el
 formulario de la web hereda de ahí y solo agrega los estilos. El guardado,
 antes en la vista, es `guardar_desde_editor` en `catalogo/services.py`:
 guarda, publica y audita en una sola transacción. En el `PATCH`, lo que no
 se manda no cambia, y los errores vuelven por campo con los textos de la
-web (una prueba los compara). Hasta el Bloque 14, las sedes y las fechas
-de inscripción se editan en la web, con un enlace desde la app.
+web (una prueba los compara).
 
-Plan: editor de carreras, sedes e inscripción (14), monitoreo (15 y 16),
-leads (17), institutos y convenios (18 y 19) y cierre (20).
+En `ofertas` y `periodos` van solo las filas nuevas (sin `id`), cambiadas
+o a quitar (`quitar`): las demás no se tocan, para no pisar lo que otra
+persona cambie en la web. Usan los formsets de la web, que también
+pasaron a `catalogo/forms.py`. Sus errores vuelven como
+`{non_field_errors, filas}`, con las filas en el orden en que se mandaron.
+Una sede repetida ahora da un error en su fila, también en la web; antes,
+intercambiar dos sedes terminaba en un error de la base.
+
+Plan: monitoreo (15 y 16), leads (17), institutos y convenios (18 y 19) y
+cierre (20).
 
 ## Endpoints que cambiaron
 

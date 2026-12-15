@@ -34,8 +34,10 @@ fun mensajeHttp(codigo: Int, cuerpo: String?): String = when (codigo) {
  * Errores de validación de un 400 de DRF, por campo. El cuerpo de error
  * se puede leer una sola vez: llamar a esta función una vez por error.
  */
-fun HttpException.erroresDeCampo(): Map<String, String> =
-    parsearErroresDeCampo(runCatching { response()?.errorBody()?.string() }.getOrNull())
+fun HttpException.erroresDeCampo(): Map<String, String> = parsearErroresDeCampo(cuerpoDeError())
+
+/** El cuerpo del error, o null. También se puede leer una sola vez. */
+fun HttpException.cuerpoDeError(): String? = runCatching { response()?.errorBody()?.string() }.getOrNull()
 
 private val jsonErrores = Json { ignoreUnknownKeys = true }
 
@@ -83,4 +85,18 @@ fun parsearTextoDeError(cuerpo: String?, clave: String): String? {
     if (cuerpo.isNullOrBlank()) return null
     val raiz = runCatching { jsonErrores.parseToJsonElement(cuerpo) }.getOrNull() as? JsonObject
     return raiz?.get(clave)?.let(::textoDeError)
+}
+
+/** Errores de una lista del 400 (schema `{non_field_errors, filas}`), en el orden en que se mandó. */
+data class ErroresFilas(val general: String?, val filas: List<Map<String, String>>)
+
+/** Los errores de la lista [clave], o null si no tiene. */
+fun parsearErroresDeFilas(cuerpo: String?, clave: String): ErroresFilas? {
+    if (cuerpo.isNullOrBlank()) return null
+    val raiz = runCatching { jsonErrores.parseToJsonElement(cuerpo) }.getOrNull() as? JsonObject
+    val lista = raiz?.get(clave) as? JsonObject ?: return null
+    return ErroresFilas(
+        general = lista["non_field_errors"]?.let(::textoDeError),
+        filas = (lista["filas"] as? JsonArray).orEmpty().map { parsearErroresDeCampo(it.toString()) },
+    )
 }

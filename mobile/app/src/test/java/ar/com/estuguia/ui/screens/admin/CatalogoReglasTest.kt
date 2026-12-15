@@ -1,6 +1,5 @@
 package ar.com.estuguia.ui.screens.admin
 
-import ar.com.estuguia.data.api.UrlsWeb
 import ar.com.estuguia.data.model.PublicacionCarreras
 import ar.com.estuguia.data.model.RevisionCatalogo
 import ar.com.estuguia.ui.componentes.TipoMensaje
@@ -76,10 +75,4 @@ class CatalogoReglasTest {
         )
         assertEquals(listOf(TipoMensaje.Exito, TipoMensaje.Aviso), hecha.mensajes.map(::tipoDe))
     }
-
-    @Test
-    fun `el editor se abre en la web`() = assertEquals(
-        "http://127.0.0.1:8000/panel/carreras/12/",
-        UrlsWeb.editorCarrera(12, "http://127.0.0.1:8000/api/v1/"),
-    )
 }

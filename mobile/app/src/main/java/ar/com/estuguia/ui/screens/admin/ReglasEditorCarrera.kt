@@ -44,6 +44,8 @@ data class FormularioCarrera(
     val nuevaFuenteUrl: String = "",
     /** `AAAA-MM-DD`. */
     val nuevaFuenteFecha: String = "",
+    val ofertas: List<FilaOferta> = emptyList(),
+    val periodos: List<FilaPeriodo> = emptyList(),
 ) {
     fun valorDe(campo: CampoCarrera): Any? = when (campo) {
         CampoCarrera.Nombre -> nombre
@@ -57,8 +59,11 @@ data class FormularioCarrera(
         CampoCarrera.NuevaFuenteFecha -> nuevaFuenteFecha
     }
 
-    /** El cuerpo del `PATCH`: un dato vacío se manda igual, para poder borrarlo. */
-    fun aCambios(publicar: Boolean): JsonObject = buildJsonObject {
+    /**
+     * El cuerpo del `PATCH`: un dato vacío se manda igual, para poder
+     * borrarlo. De las listas van solo las filas distintas de [original].
+     */
+    fun aCambios(publicar: Boolean, original: FormularioCarrera): JsonObject = buildJsonObject {
         put("nombre", JsonPrimitive(nombre))
         put("titulo", JsonPrimitive(titulo))
         put("area", area?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -69,6 +74,8 @@ data class FormularioCarrera(
         put("nueva_fuente_url", JsonPrimitive(nuevaFuenteUrl))
         put("nueva_fuente_fecha", JsonPrimitive(nuevaFuenteFecha))
         put("publicar", JsonPrimitive(publicar))
+        filasCambiadas(ofertas, original.ofertas).let { if (it.isNotEmpty()) put("ofertas", cuerpoDeFilas(it)) }
+        filasCambiadas(periodos, original.periodos).let { if (it.isNotEmpty()) put("periodos", cuerpoDeFilas(it)) }
     }
 
     companion object {
@@ -81,6 +88,8 @@ data class FormularioCarrera(
             requisitos = carrera.requisitos,
             fuente = carrera.fuente.id,
             nuevaFuenteFecha = hoy.toString(),
+            ofertas = carrera.ofertas.map(FilaOferta::de),
+            periodos = carrera.periodos.map(FilaPeriodo::de),
         )
     }
 }
