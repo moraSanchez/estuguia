@@ -42,7 +42,7 @@ data class Moderacion(
     val resumen: ResumenModeracion,
     /** El que aplicó el servidor. */
     val filtro: String,
-    val filtros: List<FiltroModeracion>,
+    val filtros: List<FiltroPanel>,
     val pagina: Int,
     val paginas: Int,
     val publicaciones: List<PublicacionModeracion>,
@@ -50,7 +50,7 @@ data class Moderacion(
 )
 
 @Serializable
-data class FiltroModeracion(
+data class FiltroPanel(
     val valor: String,
     val etiqueta: String,
     /** Null en «Publicadas» y «Rechazadas», como la web. */
@@ -105,3 +105,49 @@ data class AccionModeracionRequest(val accion: String)
 /** El mensaje de confirmación, el mismo que muestra la web. */
 @Serializable
 data class ModeracionHecha(val mensaje: String)
+
+/** `GET admin/catalogo/` (schema `RevisionCatalogo`): la pestaña Catálogo completa. */
+@Serializable
+data class RevisionCatalogo(
+    val resumen: ResumenCatalogo,
+    val alertas: ResumenAlertas,
+    @SerialName("moderacion_por_revisar") val moderacionPorRevisar: Int,
+    val estados: List<FiltroPanel>,
+    val ordenes: List<Opcion>,
+    /** El que aplicó el servidor. */
+    val orden: String,
+    val pagina: Int,
+    val paginas: Int,
+    val carreras: List<CarreraRevision>,
+)
+
+@Serializable
+data class CarreraRevision(
+    val id: Int,
+    val nombre: String,
+    /** Vacío si falta. */
+    val titulo: String,
+    val instituto: String,
+    /** URL o nombre del documento. */
+    val fuente: String,
+    /** `borrador` o `publicada`. */
+    val estado: String,
+    /** Datos que faltan para publicarla. */
+    val faltan: List<String>,
+    /** El botón de la fila: `publicar`, `completar` o `revisar` (lo decide el servidor). */
+    val accion: String,
+)
+
+@Serializable
+data class PublicarCarrerasRequest(val carreras: List<Int>)
+
+/** Uno o más mensajes, los mismos que muestra la web. */
+@Serializable
+data class PublicacionCarreras(val mensajes: List<MensajePanel>)
+
+@Serializable
+data class MensajePanel(
+    /** `exito` o `aviso`. */
+    val nivel: String,
+    val texto: String,
+)

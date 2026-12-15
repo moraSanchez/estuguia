@@ -71,6 +71,8 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 11 | `moderacion/` | `EsEquipo` | La pestaña Moderación: contadores, publicaciones por filtro (15 por página) y respuestas en moderación |
 | 11 | `moderacion/publicaciones/{id}/` | `EsEquipo` | `{accion}`: publicar, rechazar, ocultar, desestimar las denuncias o eliminar |
 | 11 | `moderacion/respuestas/{id}/` | `EsEquipo` | `{accion}`: publicar, rechazar o eliminar |
+| 12 | `catalogo/` | `EsEquipo` | La pestaña Catálogo: contadores y carreras en borrador o publicadas, con filtros, búsqueda y orden (25 por página) |
+| 12 | `catalogo/publicar/` | `EsEquipo` | `{carreras: [ids]}`: publica las completas, las verifica hoy y avisa cuáles no se publicaron |
 
 **`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
 `/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
@@ -88,8 +90,17 @@ página. Igual que en la web, el equipo ve el correo del autor y solo
 «Eliminar» pide confirmación. Si el elemento ya no existe, responde 404
 con «Ese elemento ya no existe.».
 
-Plan: catálogo y editor de carreras (12 a 14), monitoreo
-(15 y 16), leads (17), institutos y convenios (18 y 19) y cierre (20).
+**Revisión del catálogo** (Bloque 12). La lista está en
+`catalogo/selectors.py` (`pagina_revision`) y la publicación, con sus
+mensajes, en `catalogo/services.py` (`publicar_desde_panel`); la web y la
+app llaman a las mismas funciones. Las carreras incompletas no se publican
+aunque se pidan, las dadas de baja se ignoran y todo queda auditado. El
+servidor manda el botón de cada carrera (`accion`) y una prueba lo compara
+con la página. Hasta que el editor esté en la app (Bloques 13 y 14),
+«Revisar» y «Completar datos» abren el de la web en el navegador.
+
+Plan: editor de carreras (13 y 14), monitoreo (15 y 16), leads (17),
+institutos y convenios (18 y 19) y cierre (20).
 
 ## Endpoints que cambiaron
 

@@ -45,7 +45,9 @@ import ar.com.estuguia.ui.screens.acceso.UnPasoMasScreen
 import ar.com.estuguia.ui.screens.acceso.VALIDEZ_ENLACE_HORAS
 import ar.com.estuguia.ui.screens.admin.AdminScreen
 import ar.com.estuguia.ui.screens.admin.FILTRO_MODERACION_INICIAL
+import ar.com.estuguia.ui.screens.admin.CatalogoScreen
 import ar.com.estuguia.ui.screens.admin.ModeracionScreen
+import ar.com.estuguia.ui.screens.admin.SeccionPanel
 import ar.com.estuguia.ui.screens.buscar.BuscarScreen
 import ar.com.estuguia.ui.screens.comunidad.ComunidadScreen
 import ar.com.estuguia.ui.screens.consultas.ConsultasScreen
@@ -129,6 +131,10 @@ object RutaPerfil
 /** `panel/`: portada del panel del equipo (pestaña Admin). */
 @Serializable
 object RutaAdmin
+
+/** `panel/?estado=…&incompletas=1`. */
+@Serializable
+data class RutaCatalogo(val estado: String = "", val incompletas: Boolean = false)
 
 /** `panel/moderacion/?filtro=…`; con `respuestas`, como el ancla `#respuestas`. */
 @Serializable
@@ -367,14 +373,21 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 composable<RutaConsulta> { HiloScreen() }
                 composable<RutaAdmin> {
                     AdminScreen(
+                        onSeccion = navController::irASeccion,
+                        onCatalogo = { filtros ->
+                            navController.navigate(RutaCatalogo(filtros.estado, filtros.incompletas)) {
+                                launchSingleTop = true
+                            }
+                        },
                         onModeracion = { filtro, respuestas ->
                             navController.navigate(RutaModeracion(filtro, respuestas)) { launchSingleTop = true }
                         },
                     )
                 }
+                composable<RutaCatalogo> { CatalogoScreen(onSeccion = navController::irASeccion) }
                 composable<RutaModeracion> { entrada ->
                     ModeracionScreen(
-                        onResumen = { navController.popBackStack<RutaAdmin>(inclusive = false) },
+                        onSeccion = navController::irASeccion,
                         irARespuestas = entrada.toRoute<RutaModeracion>().respuestas,
                     )
                 }
@@ -440,7 +453,7 @@ private fun NavDestination.pestana(): Pestana? = when {
         esRuta(RutaFichaInstituto::class) -> Pestana.Buscar
     esRuta(RutaTest::class) || esRuta(RutaResultadoTest::class) -> Pestana.Test
     esRuta(RutaComunidad::class) -> Pestana.Comunidad
-    esRuta(RutaAdmin::class) || esRuta(RutaModeracion::class) -> Pestana.Admin
+    esRuta(RutaAdmin::class) || esRuta(RutaCatalogo::class) || esRuta(RutaModeracion::class) -> Pestana.Admin
     else -> null
 }
 
@@ -507,4 +520,20 @@ private fun NavHostController.irAPestana(pestana: Pestana) {
 /** Mis consultas, Mis favoritos y Perfil: se abren sobre la pestaña actual. */
 private fun NavHostController.irASeccion(ruta: Any) {
     navigate(ruta) { launchSingleTop = true }
+}
+
+/** Las pestañas del panel: «Atrás» vuelve siempre al resumen. */
+private fun NavHostController.irASeccion(seccion: SeccionPanel) {
+    val ruta: Any = when (seccion) {
+        SeccionPanel.Resumen -> {
+            popBackStack<RutaAdmin>(inclusive = false)
+            return
+        }
+        SeccionPanel.Catalogo -> RutaCatalogo()
+        SeccionPanel.Moderacion -> RutaModeracion()
+    }
+    navigate(ruta) {
+        popUpTo<RutaAdmin>()
+        launchSingleTop = true
+    }
 }

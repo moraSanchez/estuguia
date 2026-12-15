@@ -4,6 +4,91 @@ info:
   version: 1.0.0
   description: API REST de ESTUGUIA consumida por la app Android.
 paths:
+  /api/v1/admin/catalogo/:
+    get:
+      operationId: admin_catalogo_retrieve
+      description: 'Lo mismo que `/panel/`: contadores y carreras en borrador o publicadas
+        (25 por página). Un orden desconocido usa `recientes` y una página inexistente,
+        la más cercana.'
+      summary: Revisión del catálogo
+      parameters:
+      - in: query
+        name: estado
+        schema:
+          type: string
+          enum:
+          - borrador
+          - publicada
+        description: Sin este parámetro, todas.
+      - in: query
+        name: incompletas
+        schema:
+          type: string
+          enum:
+          - '1'
+        description: '`1`: solo las que tienen datos faltantes.'
+      - in: query
+        name: orden
+        schema:
+          type: string
+          enum:
+          - -instituto
+          - -nombre
+          - instituto
+          - nombre
+          - recientes
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Carrera o instituto.
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionCatalogo'
+          description: ''
+  /api/v1/admin/catalogo/publicar/:
+    post:
+      operationId: admin_catalogo_publicar_create
+      description: Las publica y las marca como verificadas hoy; cada cambio queda
+        auditado a nombre de la cuenta. Las que tienen datos faltantes no se publican
+        y se avisa cuáles son. Con una carrera ya publicada, renueva la fecha de verificación.
+      summary: Publicar carreras revisadas
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicarCarreras'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublicarCarreras'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublicarCarreras'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicacionCarreras'
+          description: ''
   /api/v1/admin/moderacion/:
     get:
       operationId: admin_moderacion_retrieve
@@ -2150,6 +2235,43 @@ components:
       - motivo
       - publicada
       - turnos
+    CarreraRevision:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        titulo:
+          type: string
+          description: Vacío si falta.
+        instituto:
+          type: string
+        fuente:
+          type: string
+          description: URL o nombre del documento.
+        estado:
+          type: string
+          description: '`borrador` o `publicada`.'
+        faltan:
+          type: array
+          items:
+            type: string
+          description: Datos que faltan para publicarla; vacía si está completa.
+        accion:
+          type: string
+          readOnly: true
+          description: 'Botón de la fila: `publicar`, `completar` o `revisar`. Solo
+            se seleccionan las de `publicar`.'
+      required:
+      - accion
+      - estado
+      - faltan
+      - fuente
+      - id
+      - instituto
+      - nombre
+      - titulo
     ConsultaCerrada:
       type: object
       properties:
@@ -2408,7 +2530,7 @@ components:
           description: La `ficha` firmada que devolvió el resultado.
       required:
       - ficha
-    FiltroModeracion:
+    FiltroPanel:
       type: object
       properties:
         valor:
@@ -2834,6 +2956,18 @@ components:
           type: string
       required:
       - cuerpo
+    MensajePanel:
+      type: object
+      properties:
+        nivel:
+          type: string
+          description: '`exito` o `aviso`.'
+        texto:
+          type: string
+          description: El mismo texto que la web.
+      required:
+      - nivel
+      - texto
     ModalidadEnum:
       enum:
       - presencial
@@ -2856,7 +2990,7 @@ components:
         filtros:
           type: array
           items:
-            $ref: '#/components/schemas/FiltroModeracion'
+            $ref: '#/components/schemas/FiltroPanel'
         pagina:
           type: integer
         paginas:
@@ -3446,6 +3580,15 @@ components:
       - tipo
       - titulo
       - votada
+    PublicacionCarreras:
+      type: object
+      properties:
+        mensajes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MensajePanel'
+      required:
+      - mensajes
     PublicacionModeracion:
       type: object
       description: Lo común a publicaciones y respuestas en el panel.
@@ -3521,6 +3664,18 @@ components:
       - tipo
       - tipo_nombre
       - titulo
+    PublicarCarreras:
+      type: object
+      properties:
+        carreras:
+          type: array
+          items:
+            type: integer
+            maximum: 2147483647
+            minimum: 1
+          description: Ids de las carreras elegidas.
+      required:
+      - carreras
     RangoEtarioEnum:
       enum:
       - 18-20
@@ -3915,6 +4070,46 @@ components:
       - alertas
       - catalogo
       - moderacion
+    RevisionCatalogo:
+      type: object
+      description: La revisión del catálogo completa, como `/panel/`.
+      properties:
+        resumen:
+          $ref: '#/components/schemas/ResumenCatalogo'
+        alertas:
+          $ref: '#/components/schemas/ResumenAlertas'
+        moderacion_por_revisar:
+          type: integer
+          description: Contador de la pestaña Moderación.
+        estados:
+          type: array
+          items:
+            $ref: '#/components/schemas/FiltroPanel'
+        ordenes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        orden:
+          type: string
+          description: El que se aplicó.
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        carreras:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarreraRevision'
+      required:
+      - alertas
+      - carreras
+      - estados
+      - moderacion_por_revisar
+      - orden
+      - ordenes
+      - pagina
+      - paginas
+      - resumen
     RolEnum:
       enum:
       - estudiante

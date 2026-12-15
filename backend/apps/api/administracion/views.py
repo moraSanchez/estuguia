@@ -17,6 +17,7 @@ from django.core.exceptions import ValidationError
 
 from apps.api.permisos import EsEquipo
 from apps.catalogo import selectors as catalogo_selectors
+from apps.catalogo import services as catalogo_services
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
 from apps.monitoreo import selectors as monitoreo_selectors
@@ -26,7 +27,10 @@ from .serializers import (
     AccionRespuestaSerializer,
     ModeracionHechaSerializer,
     ModeracionSerializer,
+    PublicacionCarrerasSerializer,
+    PublicarCarrerasSerializer,
     ResumenPanelSerializer,
+    RevisionCatalogoSerializer,
 )
 
 ETIQUETA = ["Administración"]
@@ -58,6 +62,93 @@ class ResumenView(_EquipoView):
         return Response(ResumenPanelSerializer(datos).data)
 
 
+def _filtros(opciones):
+    return [
+        {"valor": valor, "etiqueta": etiqueta, "cantidad": cantidad}
+        for valor, etiqueta, cantidad in opciones
+    ]
+
+
+class CatalogoView(_EquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Revisión del catálogo",
+        description="Lo mismo que `/panel/`: contadores y carreras en "
+                    "borrador o publicadas (25 por página). Un orden "
+                    "desconocido usa `recientes` y una página inexistente, "
+                    "la más cercana.",
+        parameters=[
+            OpenApiParameter(
+                "estado", str, enum=list(catalogo_selectors.ESTADOS_PANEL),
+                description="Sin este parámetro, todas.",
+            ),
+            OpenApiParameter("q", str, description="Carrera o instituto."),
+            OpenApiParameter(
+                "incompletas", str, enum=["1"],
+                description="`1`: solo las que tienen datos faltantes.",
+            ),
+            OpenApiParameter(
+                "orden", str, enum=list(catalogo_selectors.ORDEN_PANEL),
+            ),
+            OpenApiParameter("page", int),
+        ],
+        responses=RevisionCatalogoSerializer,
+    )
+    def get(self, request):
+        parametros = request.query_params
+        datos = catalogo_selectors.pagina_revision(
+            estado=parametros.get("estado", ""),
+            texto=parametros.get("q", ""),
+            solo_incompletas=parametros.get("incompletas") == "1",
+            orden=parametros.get("orden", ""),
+            pagina=parametros.get("page"),
+        )
+        pagina = datos["pagina"]
+        moderacion = comunidad_selectors.resumen_moderacion()
+        return Response(RevisionCatalogoSerializer({
+            "resumen": {
+                **datos["resumen"],
+                "listas_para_publicar": datos["listas_para_publicar"],
+            },
+            "alertas": monitoreo_selectors.resumen_alertas(),
+            "moderacion_por_revisar": moderacion["por_revisar"],
+            "estados": _filtros(datos["estados"]),
+            "ordenes": [
+                {"valor": valor, "etiqueta": etiqueta}
+                for valor, etiqueta in catalogo_selectors.OPCIONES_ORDEN_PANEL
+            ],
+            "orden": datos["orden"],
+            "pagina": pagina.number,
+            "paginas": pagina.paginator.num_pages,
+            "carreras": pagina.object_list,
+        }).data)
+
+
+class PublicarCarrerasView(_EquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Publicar carreras revisadas",
+        description="Las publica y las marca como verificadas hoy; cada "
+                    "cambio queda auditado a nombre de la cuenta. Las que "
+                    "tienen datos faltantes no se publican y se avisa cuáles "
+                    "son. Con una carrera ya publicada, renueva la fecha de "
+                    "verificación.",
+        request=PublicarCarrerasSerializer,
+        responses=PublicacionCarrerasSerializer,
+    )
+    def post(self, request):
+        entrada = PublicarCarrerasSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        mensajes = catalogo_services.publicar_desde_panel(
+            entrada.validated_data["carreras"], admin=request.user
+        )
+        return Response(PublicacionCarrerasSerializer({
+            "mensajes": [
+                {"nivel": nivel, "texto": texto} for nivel, texto in mensajes
+            ],
+        }).data)
+
+
 class ModeracionView(_EquipoView):
     @extend_schema(
         tags=ETIQUETA,
@@ -85,10 +176,7 @@ class ModeracionView(_EquipoView):
         return Response(ModeracionSerializer({
             "resumen": datos["resumen"],
             "filtro": datos["filtro"],
-            "filtros": [
-                {"valor": valor, "etiqueta": etiqueta, "cantidad": cantidad}
-                for valor, etiqueta, cantidad in datos["filtros"]
-            ],
+            "filtros": _filtros(datos["filtros"]),
             "pagina": pagina.number,
             "paginas": pagina.paginator.num_pages,
             "publicaciones": pagina.object_list,

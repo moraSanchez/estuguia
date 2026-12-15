@@ -1,7 +1,8 @@
 package ar.com.estuguia.ui.screens.admin
 
+import ar.com.estuguia.data.model.ResumenAlertas
+import ar.com.estuguia.data.model.ResumenCatalogo
 import ar.com.estuguia.data.model.ResumenModeracion
-import ar.com.estuguia.data.model.ResumenPanel
 
 /** Una tarjeta del resumen: los textos de `web/panel.html` y `web/panel_moderacion.html`. */
 data class TarjetaResumen(
@@ -18,22 +19,22 @@ enum class TipoTarjeta {
 }
 
 /** Las cuatro tarjetas de la revisión del catálogo, en el orden de la web. */
-fun tarjetasCatalogo(resumen: ResumenPanel): List<TarjetaResumen> = listOf(
+fun tarjetasCatalogo(resumen: ResumenCatalogo, alertas: ResumenAlertas): List<TarjetaResumen> = listOf(
     TarjetaResumen(
         TipoTarjeta.Borradores, "Borradores por revisar",
-        resumen.catalogo.borradores, "detectados por la ingesta",
+        resumen.borradores, "detectados por la ingesta",
     ),
     TarjetaResumen(
         TipoTarjeta.Publicadas, "Carreras publicadas",
-        resumen.catalogo.publicadas, "visibles en el sitio y la app",
+        resumen.publicadas, "visibles en el sitio y la app",
     ),
     TarjetaResumen(
         TipoTarjeta.Incompletas, "Faltan datos",
-        resumen.catalogo.incompletas, "sin área, título o duración",
+        resumen.incompletas, "sin área, título o duración",
     ),
     TarjetaResumen(
         TipoTarjeta.Alertas, "Alertas de cambio",
-        resumen.alertas.abiertas, "${resumen.alertas.altas} de prioridad alta",
+        alertas.abiertas, "${alertas.altas} de prioridad alta",
     ),
 )
 

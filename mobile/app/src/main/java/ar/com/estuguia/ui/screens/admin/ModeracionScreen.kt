@@ -2,7 +2,6 @@ package ar.com.estuguia.ui.screens.admin
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,14 +11,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Celebration
@@ -44,30 +41,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ar.com.estuguia.data.model.DenunciaPendiente
-import ar.com.estuguia.data.model.FiltroModeracion
+import ar.com.estuguia.data.model.FiltroPanel
 import ar.com.estuguia.data.model.PublicacionModeracion
 import ar.com.estuguia.data.model.RespuestaModeracion
 import ar.com.estuguia.ui.componentes.CargandoPantalla
 import ar.com.estuguia.ui.componentes.ChipFiltro
-import ar.com.estuguia.ui.componentes.DegradePrincipal
 import ar.com.estuguia.ui.componentes.DialogoConfirmar
 import ar.com.estuguia.ui.componentes.ErrorCarga
 import ar.com.estuguia.ui.componentes.LocalMensajero
@@ -85,7 +76,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModeracionScreen(
-    onResumen: () -> Unit,
+    onSeccion: (SeccionPanel) -> Unit,
     irARespuestas: Boolean,
     viewModel: ModeracionViewModel = viewModel(factory = ModeracionViewModel.Factory),
 ) {
@@ -136,7 +127,7 @@ fun ModeracionScreen(
                         PestanasPanel(
                             elegida = SeccionPanel.Moderacion,
                             porRevisar = datos.resumen.porRevisar,
-                            onElegir = { if (it == SeccionPanel.Resumen) onResumen() },
+                            onElegir = onSeccion,
                             modifier = Modifier.padding(top = 16.dp, bottom = 12.dp),
                         )
                     }
@@ -204,7 +195,7 @@ private fun TituloSeccion(texto: String) {
 
 @Composable
 private fun TituloPublicaciones(
-    filtros: List<FiltroModeracion>,
+    filtros: List<FiltroPanel>,
     elegido: String,
     cargando: Boolean,
     onElegir: (String) -> Unit,
@@ -229,17 +220,6 @@ private fun TituloPublicaciones(
             }
         }
     }
-}
-
-@Composable
-private fun TextoVacio(texto: String) {
-    Text(
-        texto,
-        style = estilo(14),
-        color = EstuColores.Slate500,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-    )
 }
 
 @Composable
@@ -376,70 +356,15 @@ private fun Botones(
     ) {
         acciones.forEach { accion ->
             val pedido = PedidoModeracion(objeto, id, accion)
-            BotonModerar(
-                accion = accion,
+            BotonPanel(
+                texto = accion.etiqueta,
+                icono = iconoDe(accion),
+                variante = accion.variante,
                 habilitado = estado.enviando == null,
                 enviando = estado.enviando == pedido,
                 onClick = { onModerar(pedido) },
             )
         }
-    }
-}
-
-/** `parciales/boton_moderar.html`. */
-@Composable
-private fun BotonModerar(accion: AccionModeracion, habilitado: Boolean, enviando: Boolean, onClick: () -> Unit) {
-    val fondo: Brush
-    val borde: Color
-    val color: Color
-    when (accion.variante) {
-        VarianteAccion.Ok -> {
-            fondo = DegradePrincipal
-            borde = Color.Transparent
-            color = Color.White
-        }
-        VarianteAccion.Neutro -> {
-            fondo = SolidColor(Color.White)
-            borde = EstuColores.Slate200
-            color = EstuColores.Slate600
-        }
-        VarianteAccion.Peligro -> {
-            fondo = SolidColor(EstuColores.Rose50)
-            borde = EstuColores.Rose200
-            color = EstuColores.Rose700
-        }
-    }
-    Row(
-        Modifier
-            .alpha(if (habilitado || enviando) 1f else 0.5f)
-            .clip(CircleShape)
-            .background(fondo, CircleShape)
-            .border(1.dp, borde, CircleShape)
-            .clickable(enabled = habilitado, role = Role.Button, onClick = onClick)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (enviando) {
-            CircularProgressIndicator(Modifier.size(16.dp), color = color, strokeWidth = 2.dp)
-        } else {
-            Icon(iconoDe(accion), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-        }
-        Text(accion.etiqueta, style = estilo(13, FontWeight.SemiBold), color = color)
-    }
-}
-
-@Composable
-private fun Paginacion(pagina: Int, paginas: Int, onIr: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (pagina > 1) ChipFiltro("← Anterior", activo = false, onClick = { onIr(pagina - 1) })
-        Text("Página $pagina de $paginas", style = estilo(12), color = EstuColores.Slate500)
-        if (pagina < paginas) ChipFiltro("Siguiente →", activo = false, onClick = { onIr(pagina + 1) })
     }
 }
 

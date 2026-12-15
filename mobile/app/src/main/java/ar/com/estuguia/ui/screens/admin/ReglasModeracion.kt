@@ -19,8 +19,8 @@ const val LARGO_INSTITUTO = 40
 /** Qué se modera: define la ruta de la API. */
 enum class ObjetoModeracion { Publicacion, Respuesta }
 
-/** Estilo del botón: degradé, blanco con borde o rosa (`boton_moderar.html`). */
-enum class VarianteAccion { Ok, Neutro, Peligro }
+/** Estilo del botón: degradé, blanco con borde, ámbar o rosa. */
+enum class VarianteAccion { Ok, Neutro, Aviso, Peligro }
 
 enum class AccionModeracion(val clave: String, val etiqueta: String, val variante: VarianteAccion) {
     Publicar("publicar", "Publicar", VarianteAccion.Ok),

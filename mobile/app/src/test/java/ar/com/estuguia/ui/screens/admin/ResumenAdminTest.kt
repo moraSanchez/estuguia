@@ -23,7 +23,7 @@ class ResumenAdminTest {
 
     @Test
     fun `las tarjetas del catalogo siguen el orden de la web`() {
-        val tarjetas = tarjetasCatalogo(resumen)
+        val tarjetas = tarjetasCatalogo(resumen.catalogo, resumen.alertas)
         assertEquals(
             listOf("Borradores por revisar" to 7, "Carreras publicadas" to 12, "Faltan datos" to 4, "Alertas de cambio" to 5),
             tarjetas.map { it.titulo to it.cantidad },

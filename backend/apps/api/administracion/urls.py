@@ -7,6 +7,12 @@ app_name = "administracion"
 
 urlpatterns = [
     path("resumen/", views.ResumenView.as_view(), name="resumen"),
+    path("catalogo/", views.CatalogoView.as_view(), name="catalogo"),
+    path(
+        "catalogo/publicar/",
+        views.PublicarCarrerasView.as_view(),
+        name="publicar-carreras",
+    ),
     path("moderacion/", views.ModeracionView.as_view(), name="moderacion"),
     path(
         "moderacion/publicaciones/<int:pk>/",

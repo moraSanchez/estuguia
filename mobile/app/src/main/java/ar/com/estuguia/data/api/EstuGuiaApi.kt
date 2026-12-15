@@ -31,6 +31,8 @@ import ar.com.estuguia.data.model.OpcionesPerfil
 import ar.com.estuguia.data.model.Paginado
 import ar.com.estuguia.data.model.PerfilResumen
 import ar.com.estuguia.data.model.Publicacion
+import ar.com.estuguia.data.model.PublicacionCarreras
+import ar.com.estuguia.data.model.PublicarCarrerasRequest
 import ar.com.estuguia.data.model.Reenvio
 import ar.com.estuguia.data.model.Regeneracion
 import ar.com.estuguia.data.model.RegistroPendiente
@@ -39,6 +41,7 @@ import ar.com.estuguia.data.model.RespuestasTest
 import ar.com.estuguia.data.model.ResultadoHistorial
 import ar.com.estuguia.data.model.ResultadoTest
 import ar.com.estuguia.data.model.ResumenPanel
+import ar.com.estuguia.data.model.RevisionCatalogo
 import ar.com.estuguia.data.model.Solicitud
 import ar.com.estuguia.data.model.SolicitudCreada
 import ar.com.estuguia.data.model.SolicitudInformacionRequest
@@ -75,6 +78,19 @@ interface EstuGuiaApi {
 
     @GET("admin/resumen/")
     suspend fun resumenAdmin(): ResumenPanel
+
+    /** 25 por página. Los filtros vacíos no se mandan. */
+    @GET("admin/catalogo/")
+    suspend fun revisionCatalogo(
+        @Query("estado") estado: String?,
+        @Query("q") texto: String?,
+        @Query("incompletas") incompletas: String?,
+        @Query("orden") orden: String,
+        @Query("page") pagina: Int,
+    ): RevisionCatalogo
+
+    @POST("admin/catalogo/publicar/")
+    suspend fun publicarCarreras(@Body cuerpo: PublicarCarrerasRequest): PublicacionCarreras
 
     /** 15 publicaciones por página y las respuestas en moderación. */
     @GET("admin/moderacion/")

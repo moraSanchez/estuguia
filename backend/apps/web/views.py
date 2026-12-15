@@ -101,14 +101,6 @@ OPCIONES_ORDEN = [
     ("duracion", "Duración (más corta)"),
     ("-duracion", "Duración (más larga)"),
 ]
-# Orden del listado del panel de revisión.
-OPCIONES_ORDEN_PANEL = [
-    ("recientes", "Más recientes"),
-    ("nombre", "Carrera (A – Z)"),
-    ("-nombre", "Carrera (Z – A)"),
-    ("instituto", "Instituto (A – Z)"),
-    ("-instituto", "Instituto (Z – A)"),
-]
 
 
 # Grupos de casillas del buscador: (parámetro, título, opciones).
@@ -498,37 +490,18 @@ def solo_equipo(vista):
     return envoltura
 
 
+NIVEL_MENSAJE = {"exito": messages.SUCCESS, "aviso": messages.WARNING}
+
+
 def _publicar_desde_panel(request):
     # "Publicar" de una fila publica solo esa carrera, aunque haya otras
     # casillas marcadas; el botón general publica las marcadas.
     elegida = request.POST.get("publicar_una", "")
     valores = [elegida] if elegida else request.POST.getlist("carreras")
-    ids = [int(i) for i in valores if i.isdigit()]
-    if not ids:
-        messages.warning(request, "Seleccioná al menos una carrera.")
-        return
-    resultado = catalogo_services.publicar_carreras(
-        catalogo_selectors.carreras_para_revisar().filter(pk__in=ids),
-        admin=request.user,
-    )
-    if resultado.publicadas:
-        messages.success(
-            request,
-            f"{resultado.publicadas} carrera(s) publicada(s) y "
-            "verificada(s) hoy. Ya se ven en el buscador.",
-        )
-    for carrera, faltantes in resultado.incompletas[:5]:
-        messages.warning(
-            request,
-            f"No se publicó «{carrera.nombre}»: falta {', '.join(faltantes)}."
-            " Completalo con «Completar datos».",
-        )
-    if len(resultado.incompletas) > 5:
-        messages.warning(
-            request,
-            f"Y {len(resultado.incompletas) - 5} carrera(s) más sin "
-            "publicar por falta de datos.",
-        )
+    for nivel, texto in catalogo_services.publicar_desde_panel(
+        [int(i) for i in valores if i.isdigit()], admin=request.user
+    ):
+        messages.add_message(request, NIVEL_MENSAJE[nivel], texto)
 
 
 @solo_equipo
@@ -537,41 +510,24 @@ def panel(request):
         _publicar_desde_panel(request)
         return redirect(_destino_seguro(request, reverse("web:panel")))
 
-    estado = request.GET.get("estado", "")
-    texto = request.GET.get("q", "")
-    solo_incompletas = request.GET.get("incompletas") == "1"
-    orden = request.GET.get("orden", "recientes")
-    if orden not in dict(OPCIONES_ORDEN_PANEL):
-        orden = "recientes"
-    carreras = catalogo_selectors.carreras_para_revisar(
-        estado=estado, texto=texto, solo_incompletas=solo_incompletas,
-        orden=orden,
+    datos = catalogo_selectors.pagina_revision(
+        estado=request.GET.get("estado", ""),
+        texto=request.GET.get("q", ""),
+        solo_incompletas=request.GET.get("incompletas") == "1",
+        orden=request.GET.get("orden", ""),
+        pagina=request.GET.get("page"),
     )
-    pagina = Paginator(carreras, 25).get_page(request.GET.get("page"))
-    resumen = catalogo_selectors.resumen_catalogo()
     sin_pagina = request.GET.copy()
     sin_pagina.pop("page", None)
     return render(
         request,
         "web/panel.html",
         {
-            "pagina": pagina,
-            "resumen": resumen,
+            **datos,
+            "q": datos["texto"],
+            "opciones_orden": catalogo_selectors.OPCIONES_ORDEN_PANEL,
             "alertas": monitoreo_selectors.resumen_alertas(),
-            "estado": estado,
-            "estados": [
-                ("", "Todas", resumen["borradores"] + resumen["publicadas"]),
-                ("borrador", "Borrador", resumen["borradores"]),
-                ("publicada", "Publicada", resumen["publicadas"]),
-            ],
-            "q": texto,
-            "solo_incompletas": solo_incompletas,
-            "orden": orden,
-            "opciones_orden": OPCIONES_ORDEN_PANEL,
             "resumen_moderacion": comunidad_selectors.resumen_moderacion(),
-            "listas_para_publicar": (
-                resumen["borradores"] - resumen["incompletas"]
-            ),
             "querystring": sin_pagina.urlencode(),
             "volver": request.get_full_path(),
         },

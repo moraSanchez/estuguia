@@ -1,6 +1,8 @@
 """Serializers del panel del equipo (app Android)."""
 from rest_framework import serializers
 
+from apps.api.catalogo.serializers import OpcionSerializer
+from apps.catalogo import selectors as catalogo_selectors
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad.models import alias
 
@@ -105,7 +107,7 @@ class RespuestaModeracionSerializer(_AporteModeracionSerializer):
     publicacion_titulo = serializers.CharField(source="publicacion.titulo")
 
 
-class FiltroModeracionSerializer(serializers.Serializer):
+class FiltroPanelSerializer(serializers.Serializer):
     valor = serializers.CharField()
     etiqueta = serializers.CharField()
     cantidad = serializers.IntegerField(
@@ -119,7 +121,7 @@ class ModeracionSerializer(serializers.Serializer):
 
     resumen = ResumenModeracionSerializer()
     filtro = serializers.CharField(help_text="El que se aplicó.")
-    filtros = FiltroModeracionSerializer(many=True)
+    filtros = FiltroPanelSerializer(many=True)
     pagina = serializers.IntegerField()
     paginas = serializers.IntegerField()
     publicaciones = PublicacionModeracionSerializer(many=True)
@@ -143,3 +145,62 @@ class AccionRespuestaSerializer(serializers.Serializer):
 
 class ModeracionHechaSerializer(serializers.Serializer):
     mensaje = serializers.CharField(help_text="El mismo texto que la web.")
+
+
+# ---------------------------------------------------------------------
+# Revisión del catálogo
+# ---------------------------------------------------------------------
+class CarreraRevisionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    nombre = serializers.CharField()
+    titulo = serializers.CharField(help_text="Vacío si falta.")
+    instituto = serializers.CharField(source="instituto.nombre")
+    fuente = serializers.CharField(
+        source="fuente.url_o_documento",
+        help_text="URL o nombre del documento.",
+    )
+    estado = serializers.CharField(help_text="`borrador` o `publicada`.")
+    faltan = serializers.ListField(
+        child=serializers.CharField(),
+        source="campos_faltantes_para_publicar",
+        help_text="Datos que faltan para publicarla; vacía si está completa.",
+    )
+    accion = serializers.SerializerMethodField(
+        help_text="Botón de la fila: `publicar`, `completar` o `revisar`. "
+                  "Solo se seleccionan las de `publicar`."
+    )
+
+    def get_accion(self, carrera) -> str:
+        return catalogo_selectors.accion_de_revision(carrera)
+
+
+class RevisionCatalogoSerializer(serializers.Serializer):
+    """La revisión del catálogo completa, como `/panel/`."""
+
+    resumen = ResumenCatalogoSerializer()
+    alertas = ResumenAlertasSerializer()
+    moderacion_por_revisar = serializers.IntegerField(
+        help_text="Contador de la pestaña Moderación."
+    )
+    estados = FiltroPanelSerializer(many=True)
+    ordenes = OpcionSerializer(many=True)
+    orden = serializers.CharField(help_text="El que se aplicó.")
+    pagina = serializers.IntegerField()
+    paginas = serializers.IntegerField()
+    carreras = CarreraRevisionSerializer(many=True)
+
+
+class PublicarCarrerasSerializer(serializers.Serializer):
+    carreras = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=2147483647),
+        help_text="Ids de las carreras elegidas.",
+    )
+
+
+class MensajePanelSerializer(serializers.Serializer):
+    nivel = serializers.CharField(help_text="`exito` o `aviso`.")
+    texto = serializers.CharField(help_text="El mismo texto que la web.")
+
+
+class PublicacionCarrerasSerializer(serializers.Serializer):
+    mensajes = MensajePanelSerializer(many=True)

@@ -102,6 +102,7 @@ import ar.com.estuguia.ui.componentes.ChipFiltro
 import ar.com.estuguia.ui.componentes.ErrorCarga
 import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.PiePagina
+import ar.com.estuguia.ui.componentes.SelectorPildora
 import ar.com.estuguia.ui.componentes.coloresCampo
 import ar.com.estuguia.ui.componentes.fondoCielo
 import ar.com.estuguia.ui.formato.tiempoDesde
@@ -297,52 +298,6 @@ private fun Buscador(estado: ComunidadUiState, viewModel: ComunidadViewModel) {
                     elegida = estado.filtros.orden,
                     descripcion = "Ordenar",
                     onElegir = viewModel::elegirOrden,
-                )
-            }
-        }
-    }
-}
-
-/** El `<select>` redondeado de la web (orden y relación de la respuesta). */
-@Composable
-private fun SelectorPildora(
-    opciones: List<Pair<String, String>>,
-    elegida: String,
-    descripcion: String,
-    onElegir: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var abierto by remember { mutableStateOf(false) }
-    val texto = opciones.firstOrNull { it.first == elegida }?.second ?: opciones.firstOrNull()?.second.orEmpty()
-    Box(modifier) {
-        Row(
-            Modifier
-                .clip(CircleShape)
-                .background(Color.White, CircleShape)
-                .border(1.dp, EstuColores.Slate200, CircleShape)
-                .clickable(role = Role.DropdownList) { abierto = true }
-                .semantics { contentDescription = "$descripcion: $texto" }
-                .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(texto, style = estilo(13), color = EstuColores.Slate700, maxLines = 1)
-            Icon(Icons.Outlined.ExpandMore, null, tint = EstuColores.Slate500, modifier = Modifier.size(16.dp))
-        }
-        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }, containerColor = Color.White) {
-            opciones.forEach { (valor, nombre) ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            nombre,
-                            style = estilo(14, if (valor == elegida) FontWeight.SemiBold else FontWeight.Normal),
-                            color = if (valor == elegida) EstuColores.Brand600 else EstuColores.Slate800,
-                        )
-                    },
-                    onClick = {
-                        abierto = false
-                        if (valor != elegida) onElegir(valor)
-                    },
                 )
             }
         }

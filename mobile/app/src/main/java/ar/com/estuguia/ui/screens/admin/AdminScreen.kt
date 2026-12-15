@@ -3,6 +3,7 @@ package ar.com.estuguia.ui.screens.admin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.QuestionAnswer
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -70,6 +72,8 @@ import ar.com.estuguia.ui.theme.EstuColores
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminScreen(
+    onSeccion: (SeccionPanel) -> Unit,
+    onCatalogo: (FiltrosCatalogo) -> Unit,
     onModeracion: (filtro: String, respuestas: Boolean) -> Unit,
     viewModel: AdminViewModel = viewModel(factory = AdminViewModel.Factory),
 ) {
@@ -90,7 +94,7 @@ fun AdminScreen(
             onRefresh = viewModel::actualizar,
             modifier = Modifier.fillMaxSize().background(EstuColores.Slate50),
         ) {
-            Contenido(resumen, onModeracion)
+            Contenido(resumen, onSeccion, onCatalogo, onModeracion)
         }
         estado.error -> ErrorCarga(onReintentar = viewModel::cargar)
         else -> CargandoPantalla()
@@ -98,7 +102,12 @@ fun AdminScreen(
 }
 
 @Composable
-private fun Contenido(resumen: ResumenPanel, onModeracion: (String, Boolean) -> Unit) {
+private fun Contenido(
+    resumen: ResumenPanel,
+    onSeccion: (SeccionPanel) -> Unit,
+    onCatalogo: (FiltrosCatalogo) -> Unit,
+    onModeracion: (String, Boolean) -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -112,21 +121,15 @@ private fun Contenido(resumen: ResumenPanel, onModeracion: (String, Boolean) -> 
         PestanasPanel(
             elegida = SeccionPanel.Resumen,
             porRevisar = resumen.moderacion.porRevisar,
-            onElegir = { if (it == SeccionPanel.Moderacion) onModeracion(FILTRO_MODERACION_INICIAL, false) },
+            onElegir = onSeccion,
             modifier = Modifier.padding(top = 16.dp),
         )
         TituloGrupo("Revisión del catálogo")
-        GrillaTarjetas(tarjetasCatalogo(resumen))
-        textoListasParaPublicar(resumen.catalogo.listasParaPublicar)?.let { texto ->
-            Row(
-                Modifier.padding(top = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(Modifier.size(8.dp).background(EstuColores.Emerald500, CircleShape))
-                Text(texto, style = estilo(13, FontWeight.Medium), color = EstuColores.Slate600)
-            }
-        }
+        GrillaTarjetas(
+            tarjetasCatalogo(resumen.catalogo, resumen.alertas),
+            esEnlace = { filtrosDe(it) != null },
+        ) { tipo -> filtrosDe(tipo)?.let(onCatalogo) }
+        ListasParaPublicar(resumen.catalogo.listasParaPublicar)
         TituloGrupo("Moderación de la comunidad")
         GrillaTarjetas(tarjetasModeracion(resumen.moderacion)) { tipo ->
             onModeracion(filtroDe(tipo) ?: FILTRO_MODERACION_INICIAL, tipo == TipoTarjeta.Respuestas)
@@ -169,8 +172,9 @@ private fun TituloGrupo(texto: String) {
 }
 
 /** Las secciones del panel (`parciales/panel_pestanas.html`) que ya están en la app. */
-internal enum class SeccionPanel(val etiqueta: String, val icono: ImageVector) {
+enum class SeccionPanel(val etiqueta: String, val icono: ImageVector) {
     Resumen("Resumen", Icons.Outlined.Dashboard),
+    Catalogo("Catálogo", Icons.Outlined.School),
     Moderacion("Moderación", Icons.Outlined.VerifiedUser),
 }
 
@@ -181,10 +185,14 @@ internal fun PestanasPanel(
     onElegir: (SeccionPanel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Si no entran todas, se deslizan; la última arranca a la vista.
+    val alFinal = elegida == SeccionPanel.entries.last()
     Row(
         modifier
+            .clip(CircleShape)
             .background(Color.White, CircleShape)
             .border(1.dp, EstuColores.Slate200, CircleShape)
+            .horizontalScroll(rememberScrollState(if (alFinal) Int.MAX_VALUE else 0))
             .padding(4.dp),
     ) {
         SeccionPanel.entries.forEach { seccion ->
@@ -196,9 +204,9 @@ internal fun PestanasPanel(
                     .background(if (activa) EstuColores.Indigo50 else Color.Transparent)
                     .selectable(selected = activa, role = Role.Tab, onClick = { if (!activa) onElegir(seccion) })
                     .heightIn(min = 40.dp)
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(seccion.icono, null, tint = color, modifier = Modifier.size(16.dp))
                 Text(seccion.etiqueta, style = estilo(14, FontWeight.SemiBold), color = color)
@@ -219,11 +227,15 @@ internal fun PestanasPanel(
 }
 
 /**
- * Dos tarjetas por fila, de la misma altura (`grid-cols-2`). Con
- * `onElegir` son enlaces, como las de moderación de la web.
+ * Dos tarjetas por fila, de la misma altura (`grid-cols-2`). Son enlaces,
+ * como en la web, salvo las que `esEnlace` descarta.
  */
 @Composable
-internal fun GrillaTarjetas(tarjetas: List<TarjetaResumen>, onElegir: ((TipoTarjeta) -> Unit)? = null) {
+internal fun GrillaTarjetas(
+    tarjetas: List<TarjetaResumen>,
+    esEnlace: (TipoTarjeta) -> Boolean = { true },
+    onElegir: (TipoTarjeta) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         tarjetas.chunked(2).forEach { fila ->
             Row(
@@ -231,10 +243,10 @@ internal fun GrillaTarjetas(tarjetas: List<TarjetaResumen>, onElegir: ((TipoTarj
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 fila.forEach { tarjeta ->
-                    val enlace = if (onElegir == null) {
-                        Modifier
-                    } else {
+                    val enlace = if (esEnlace(tarjeta.tipo)) {
                         Modifier.clickable(role = Role.Button) { onElegir(tarjeta.tipo) }
+                    } else {
+                        Modifier
                     }
                     Tarjeta(tarjeta, Modifier.weight(1f).fillMaxHeight().then(enlace))
                 }

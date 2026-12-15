@@ -1,4 +1,5 @@
 """Lecturas de la app catalogo para el sitio web y el panel."""
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 
 from .models import AreaEstudio, Carrera, Instituto, Localidad
@@ -35,6 +36,15 @@ ORDEN_PANEL = {
     "instituto": ["instituto__nombre", "nombre", "pk"],
     "-instituto": ["-instituto__nombre", "nombre", "pk"],
 }
+ORDEN_PANEL_INICIAL = "recientes"
+OPCIONES_ORDEN_PANEL = [
+    ("recientes", "Más recientes"),
+    ("nombre", "Carrera (A – Z)"),
+    ("-nombre", "Carrera (Z – A)"),
+    ("instituto", "Instituto (A – Z)"),
+    ("-instituto", "Instituto (Z – A)"),
+]
+REVISION_POR_PAGINA = 25
 
 
 def areas_con_publicadas():
@@ -117,6 +127,53 @@ def carreras_para_revisar(
     return queryset.select_related("instituto", "area", "fuente").order_by(
         *ORDEN_PANEL.get(orden, ORDEN_PANEL["recientes"])
     )
+
+
+def accion_de_revision(carrera):
+    """El botón de una carrera en el panel (``web/panel.html``).
+
+    Solo las que dan ``publicar`` se pueden seleccionar.
+    """
+    if carrera.estado == PUBLICADA:
+        return "revisar"
+    if carrera.campos_faltantes_para_publicar():
+        return "completar"
+    return "publicar"
+
+
+def pagina_revision(
+    *, estado="", texto="", solo_incompletas=False, orden="", pagina=1
+):
+    """Todo lo que muestra la revisión del catálogo (web y app).
+
+    Un orden desconocido usa el inicial y una página que no existe, la más
+    cercana.
+    """
+    if orden not in ORDEN_PANEL:
+        orden = ORDEN_PANEL_INICIAL
+    resumen = resumen_catalogo()
+    return {
+        "resumen": resumen,
+        "listas_para_publicar": (
+            resumen["borradores"] - resumen["incompletas"]
+        ),
+        "estado": estado,
+        "estados": [
+            ("", "Todas", resumen["borradores"] + resumen["publicadas"]),
+            ("borrador", "Borrador", resumen["borradores"]),
+            ("publicada", "Publicada", resumen["publicadas"]),
+        ],
+        "texto": texto,
+        "solo_incompletas": solo_incompletas,
+        "orden": orden,
+        "pagina": Paginator(
+            carreras_para_revisar(
+                estado=estado, texto=texto,
+                solo_incompletas=solo_incompletas, orden=orden,
+            ),
+            REVISION_POR_PAGINA,
+        ).get_page(pagina),
+    }
 
 
 def institutos_para_resenas():

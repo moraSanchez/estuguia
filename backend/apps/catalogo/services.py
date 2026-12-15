@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.trazabilidad.services import instantanea, registrar_cambios
 
+from . import selectors
 from .models import Carrera
 
 
@@ -71,6 +72,48 @@ def publicar_carreras(carreras, *, admin):
         filtro=lambda carrera: carrera.campos_faltantes_para_publicar(),
     )
     return ResultadoPublicacion(publicadas, incompletas)
+
+
+# Cuántas carreras incompletas se nombran una por una en los avisos.
+MAXIMO_AVISOS_INCOMPLETAS = 5
+SIN_SELECCION = "Seleccioná al menos una carrera."
+
+
+def publicar_desde_panel(ids, *, admin):
+    """Publica las carreras elegidas en el panel (web y app).
+
+    Devuelve los mensajes para el equipo como ``(nivel, texto)``, con
+    nivel ``exito`` o ``aviso``. Las dadas de baja se ignoran, porque el
+    panel no las lista.
+    """
+    ids = list(ids)
+    if not ids:
+        return [("aviso", SIN_SELECCION)]
+    resultado = publicar_carreras(
+        selectors.carreras_para_revisar().filter(pk__in=ids), admin=admin
+    )
+    mensajes = []
+    if resultado.publicadas:
+        mensajes.append((
+            "exito",
+            f"{resultado.publicadas} carrera(s) publicada(s) y "
+            "verificada(s) hoy. Ya se ven en el buscador.",
+        ))
+    for carrera, faltantes in resultado.incompletas[
+        :MAXIMO_AVISOS_INCOMPLETAS
+    ]:
+        mensajes.append((
+            "aviso",
+            f"No se publicó «{carrera.nombre}»: falta {', '.join(faltantes)}."
+            " Completalo con «Completar datos».",
+        ))
+    restantes = len(resultado.incompletas) - MAXIMO_AVISOS_INCOMPLETAS
+    if restantes > 0:
+        mensajes.append((
+            "aviso",
+            f"Y {restantes} carrera(s) más sin publicar por falta de datos.",
+        ))
+    return mensajes
 
 
 def dar_de_baja_carreras(carreras, *, admin):
