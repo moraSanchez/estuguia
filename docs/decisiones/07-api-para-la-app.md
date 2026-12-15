@@ -1,0 +1,98 @@
+# 07 — API REST para la app Android (paridad con la web)
+
+La app Android tiene que hacer lo mismo que la web para estudiantes e
+invitadas: mismas pantallas, flujos, textos y reglas. Para eso la API
+`/api/v1/` creció entre los Bloques 3 y 8 de la rama `agus`.
+
+`backend/apps/api/` es de Mora según `CLAUDE.md`. Mora autorizó que estos
+cambios se hicieran desde `agus`; este registro los junta para revisarlos
+en el PR `agus` → `main`. El contrato completo está en
+`docs/api/openapi.yaml`.
+
+## Alcance
+
+- **En la app:** todo lo que ve una estudiante o una invitada en la web.
+- **Solo en la web:** el panel de administración, la moderación, el
+  monitoreo, el panel institucional, los planes con Mercado Pago y la
+  página que usa el instituto para responder una consulta.
+- **Enlaces de los correos** (activar la cuenta y restablecer la
+  contraseña): abren la página de la web en el navegador, sin App Links.
+  Después la persona inicia sesión en la app.
+
+## Reglas que se mantienen
+
+- Las vistas de `apps/api/` no consultan el ORM ni tienen reglas de
+  negocio: llaman a los `selectors.py` y `services.py` de cada app, igual
+  que `apps/web/`. Lo que faltaba se agregó en las apps de agus
+  (`catalogo`, `comunidad`, `interacciones` y `vocacional`), y en
+  `cuentas` solo se reutilizaron los servicios existentes.
+- Los mensajes que devuelve la API (`detail` y errores por campo) son los
+  mismos textos que muestra la web, para que la app los muestre tal cual.
+- Cada endpoint tiene sus pruebas en `apps/api/tests/`.
+
+## Endpoints nuevos
+
+| Bloque | Ruta (`/api/v1/…`) | Para qué |
+|---|---|---|
+| 3 | `catalogo/inicio/` | Inicio: burbujas de carreras, total publicado, áreas con carreras destacadas y popularidad |
+| 3 | `catalogo/filtros/` | Opciones del buscador: zonas, modalidades, duraciones, turnos, gestión y áreas con cantidad |
+| 3 | `catalogo/tendencias/` | Carreras en tendencia por zona |
+| 3 | `catalogo/carreras/{id}/favorito/` | Guardar o quitar de favoritos desde la ficha |
+| 3 | `catalogo/carreras/{id}/solicitar-informacion/` | Solicitud de información (lead) con consentimiento |
+| 4 | `cuenta/favoritos/`, `cuenta/favoritos/{carrera_id}/` | Mis favoritos |
+| 4 | `cuenta/solicitudes/`, `cuenta/solicitudes/{id}/revocar/` | Solicitudes de información y revocación del permiso |
+| 4 | `cuenta/consultas/`, `…/{id}/`, `…/{id}/mensajes/`, `…/{id}/cerrar/` | Mis consultas: hilo con el instituto, no leídas y cierre |
+| 5 | `test/cuestionario/` | Bloques RIASEC, preguntas abiertas y límite diario de IA |
+| 5 | `test/resultado/`, `test/resultado/regenerar/` | Responder el test y regenerar la devolución (también para invitadas) |
+| 5 | `test/resultados/`, `…/{id}/`, `…/{id}/regenerar/` | Historial, ver, borrar y regenerar un resultado guardado |
+| 6 | `perfil/opciones/` | Zonas, rangos de edad y áreas para el formulario del perfil |
+| 6 | `perfil/foto/` | Subir, ver y quitar la foto de perfil |
+| 6 | `perfil/mis-datos/` | Descargar mis datos (Ley 25.326) |
+| 6 | `perfil/eliminar-cuenta/` | Eliminar la cuenta |
+| 7 | `comunidad/opciones/` | Categorías, órdenes, relaciones e institutos para reseñar |
+| 7 | `comunidad/publicaciones/` | Listar (10 por página, búsqueda, categoría y orden) y publicar consultas o reseñas |
+| 7 | `comunidad/publicaciones/{id}/voto/`, `…/respuestas/`, `…/denuncia/` | Votar, responder y denunciar |
+| 8 | `auth/activacion/reenviar/` | Reenviar el correo de activación (60 s de espera, 5 por hora) |
+
+## Endpoints que cambiaron
+
+- **`catalogo/carreras/` y `catalogo/institutos/`** (Bloque 3): más
+  filtros (varios valores por filtro), los 6 órdenes de la web, páginas
+  de 12 e insignias de popularidad. Las fichas suman `es_favorita`, si el
+  instituto acepta solicitudes, si ya se pidió información y los
+  interesados (solo si superan el umbral mínimo, RF13).
+- **`perfil/`** (Bloque 6): suma la foto, el nombre visible, el rango de
+  edad y las consultas sin leer.
+- **`auth/registro/`** (Bloque 8): igual que la web, deja la cuenta
+  pendiente hasta confirmar el correo (`verificar_correo=True`). Responde
+  201 `{pendiente, email, espera_segundos, validez_horas}` en lugar de
+  los tokens. Si el correo ya está pendiente, responde 400 con
+  `code: "cuenta_pendiente"`.
+- **`auth/login/`** (Bloque 8): con una cuenta pendiente y la contraseña
+  correcta responde 403 `{detail, code: "cuenta_pendiente", email}`. Con
+  datos incorrectos, 401 con el mensaje de la web («El email o la
+  contraseña no son válidos…»).
+- **`auth/contrasena/recuperar/`** (Bloque 8): el mensaje de respuesta es
+  el de la web.
+
+## Decisiones
+
+1. **Test vocacional de invitadas.** La web guarda el último resultado
+   de una invitada en la sesión del navegador. La app no tiene esa
+   sesión, así que manda el encabezado `X-Dispositivo` con un
+   identificador al azar del teléfono. Ese identificador no identifica a
+   la persona y sirve solo para el límite diario de IA y para regenerar
+   la devolución.
+2. **User-Agent propio.** La app se identifica como
+   `EstuGuiaAndroid/<versión>`. El `okhttp/x` por defecto está en la
+   lista de bots de las estadísticas, y sin este cambio las búsquedas y
+   las vistas de la app no se contarían.
+3. **Google en la app.** Usa Credential Manager y manda el `id_token` a
+   `auth/google/`, que ya existía. El `id_token` se pide para el client
+   ID *web* (`GOOGLE_OAUTH_CLIENT_IDS`), que es el que valida el backend.
+   Si la cuenta es nueva, la app pide las mismas declaraciones que la web
+   («Un paso más»: mayor de 18 y Términos).
+4. **«Mantener sesión iniciada».** Marcada, la sesión se guarda en el
+   teléfono. Desmarcada, queda solo en memoria hasta cerrar la app.
+5. **Comunidad.** El autor se muestra con el alias («Nombre I.»), nunca
+   con el nombre completo ni el correo, igual que en la web.

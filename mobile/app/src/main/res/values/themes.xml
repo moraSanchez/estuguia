@@ -1,0 +1,7 @@
+<resources>
+    <!-- Tema de la ventana. Los colores de la UI los define Compose
+         (ui/theme/). La app es siempre clara, como la web. -->
+    <style name="Theme.EstuGuia" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

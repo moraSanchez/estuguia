@@ -13,6 +13,19 @@ from apps.cuentas import servicios
 from apps.cuentas.correo import validar_correo_real
 from apps.cuentas.models import Usuario
 
+CODIGO_PENDIENTE = "cuenta_pendiente"
+REGISTRO_PENDIENTE = (
+    "Ya empezaste el registro con este correo. Revisá tu bandeja de "
+    "entrada o pedí un nuevo enlace de activación."
+)
+LOGIN_PENDIENTE = (
+    "Todavía no activaste tu cuenta. Abrí el enlace que te mandamos por "
+    "correo o pedí uno nuevo."
+)
+LOGIN_INVALIDO = (
+    "El email o la contraseña no son válidos. Por favor, revisá los datos."
+)
+
 
 def tokens_para(usuario):
     """Par de tokens JWT + datos básicos del usuario."""
@@ -67,9 +80,15 @@ class RegistroSerializer(_DeclaracionesMixin):
 
     def validate_email(self, valor):
         valor = valor.lower()
-        if Usuario.objects.filter(email__iexact=valor).exists():
+        existente = Usuario.objects.filter(email__iexact=valor).first()
+        if existente is not None and existente.verificacion_pendiente:
+            # Mismo texto que `RegistroForm`; la vista agrega el código.
             raise serializers.ValidationError(
-                "Ya existe una cuenta con este correo."
+                REGISTRO_PENDIENTE, code=CODIGO_PENDIENTE
+            )
+        if existente is not None:
+            raise serializers.ValidationError(
+                "Este email ya está registrado. Iniciá sesión."
             )
         # Correo real: sintaxis, no descartable y dominio con MX.
         try:
@@ -107,11 +126,47 @@ class RegistroSerializer(_DeclaracionesMixin):
         return attrs
 
     def create(self, validated_data):
+        # Como la web: la cuenta queda pendiente hasta abrir el enlace
+        # que se manda por correo.
         return servicios.registrar_usuario(
             email=validated_data["email"],
             nombre=validated_data["nombre"],
             password=validated_data["password"],
+            verificar_correo=True,
         )
+
+
+class RegistroPendienteSerializer(serializers.Serializer):
+    """Respuesta del registro: la cuenta espera la activación por correo."""
+
+    pendiente = serializers.BooleanField()
+    email = serializers.EmailField()
+    espera_segundos = serializers.IntegerField(
+        help_text="Espera mínima antes de pedir otro correo."
+    )
+    validez_horas = serializers.IntegerField(
+        help_text="Horas que vale el enlace de activación."
+    )
+
+
+class ReenviarActivacionSerializer(serializers.Serializer):
+    email = serializers.EmailField(
+        error_messages={
+            "invalid": "Ingresá un correo electrónico válido.",
+            "required": "Ingresá un correo electrónico válido.",
+            "blank": "Ingresá un correo electrónico válido.",
+        }
+    )
+
+
+class ReenvioSerializer(serializers.Serializer):
+    """Respuesta del reenvío (mismos textos que la web)."""
+
+    limitado = serializers.BooleanField(
+        help_text="`true` si se pidió hace muy poco (no se mandó)."
+    )
+    detail = serializers.CharField()
+    espera_segundos = serializers.IntegerField()
 
 
 class LoginSerializer(TokenObtainPairSerializer):

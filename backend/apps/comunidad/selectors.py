@@ -16,6 +16,13 @@ CATEGORIAS = [
 ]
 ORDENES = {"recientes": ("-creada_en",), "votadas": ("-cantidad_votos",
                                                      "-creada_en")}
+ETIQUETAS_ORDEN = [("recientes", "Recientes"), ("votadas", "Más votadas")]
+# Atajos de búsqueda de "Temas populares" (los mismos que la web).
+TEMAS_POPULARES = [
+    "Enfermería", "Trabajar y estudiar", "Profesorados", "Programación",
+    "Inscripción 2027",
+]
+POR_PAGINA = 10
 
 
 def _visibles_para(usuario):
@@ -66,6 +73,11 @@ def ids_votados(usuario, publicaciones_ids):
             publicacion_id__in=publicaciones_ids
         ).values_list("publicacion_id", flat=True)
     )
+
+
+def publicacion_para_mostrar(usuario, pk):
+    """Una publicación con sus votos y respuestas, como en la lista."""
+    return publicaciones(usuario).filter(pk=pk).first()
 
 
 def publicacion_visible(pk):

@@ -8,9 +8,12 @@ from rest_framework import serializers
 from apps.api.catalogo.serializers import (
     AreaEstudioSerializer,
     LocalidadSerializer,
+    OpcionSerializer,
 )
 from apps.catalogo.models import AreaEstudio, Localidad
-from apps.cuentas.models import Usuario
+from apps.cuentas import derechos
+from apps.cuentas.models import RangoEtario, Usuario
+from apps.interacciones import services as interacciones_services
 
 MAX_AREAS_INTERES = 10
 
@@ -38,6 +41,27 @@ class PerfilSerializer(serializers.ModelSerializer):
 
     tiene_google = serializers.SerializerMethodField()
     tiene_contrasena = serializers.SerializerMethodField()
+    # Barra superior de la app, igual que ``parciales/nav.html``.
+    nombre_para_mostrar = serializers.CharField(read_only=True)
+    iniciales = serializers.CharField(read_only=True)
+    tiene_avatar = serializers.BooleanField(read_only=True)
+    avatar_version = serializers.IntegerField(
+        read_only=True,
+        help_text="Cambia con cada foto (0 = sin foto): sirve de caché.",
+    )
+    rango_etario = serializers.ChoiceField(
+        choices=RangoEtario.choices, allow_blank=True, required=False,
+        help_text="Vacío: «Prefiero no decirlo».",
+    )
+    es_equipo = serializers.SerializerMethodField(
+        help_text="Staff de EstuGuía («· Equipo EstuGuía»)."
+    )
+    puede_eliminarse = serializers.SerializerMethodField(
+        help_text="Puede darse de baja desde el perfil (solo estudiantes)."
+    )
+    consultas_sin_leer = serializers.SerializerMethodField(
+        help_text="Respuestas de institutos sin leer («Mis consultas»)."
+    )
 
     class Meta:
         model = Usuario
@@ -45,9 +69,11 @@ class PerfilSerializer(serializers.ModelSerializer):
             "id",
             "email",
             "nombre",
+            "nombre_visible",
             "rol",
             "localidad",
             "localidad_id",
+            "rango_etario",
             "areas_interes",
             "areas_interes_ids",
             "declara_mayor_18",
@@ -55,6 +81,13 @@ class PerfilSerializer(serializers.ModelSerializer):
             "fecha_alta",
             "tiene_google",
             "tiene_contrasena",
+            "nombre_para_mostrar",
+            "iniciales",
+            "tiene_avatar",
+            "avatar_version",
+            "consultas_sin_leer",
+            "es_equipo",
+            "puede_eliminarse",
         ]
         read_only_fields = [
             "id",
@@ -70,6 +103,20 @@ class PerfilSerializer(serializers.ModelSerializer):
 
     def get_tiene_contrasena(self, usuario) -> bool:
         return usuario.has_usable_password()
+
+    def get_consultas_sin_leer(self, usuario) -> int:
+        return interacciones_services.consultas_sin_leer(usuario)
+
+    def get_es_equipo(self, usuario) -> bool:
+        return bool(usuario.is_active
+                    and (usuario.is_staff or usuario.is_superuser))
+
+    def get_puede_eliminarse(self, usuario) -> bool:
+        return derechos.puede_eliminarse(usuario)
+
+    def validate_nombre_visible(self, valor):
+        """Igual que ``PerfilForm``: sin espacios de más."""
+        return " ".join((valor or "").split())
 
     def validate_nombre(self, valor):
         valor = valor.strip()
@@ -93,3 +140,31 @@ class PerfilSerializer(serializers.ModelSerializer):
         if areas is not None:
             usuario.areas_interes.set(areas)
         return usuario
+
+
+class OpcionesPerfilSerializer(serializers.Serializer):
+    """Lo que necesita el formulario del perfil de la app."""
+
+    localidades = LocalidadSerializer(many=True)
+    areas = AreaEstudioSerializer(many=True)
+    rangos_etarios = OpcionSerializer(
+        many=True, help_text="Sin «Prefiero no decirlo» (valor vacío)."
+    )
+    max_areas_interes = serializers.IntegerField()
+    frase_confirmacion = serializers.CharField(
+        help_text="Lo que hay que escribir para eliminar la cuenta."
+    )
+
+
+class FotoSerializer(serializers.Serializer):
+    foto = serializers.FileField(
+        help_text="JPG, PNG, WebP o GIF, hasta 5 MB. Se recorta cuadrada."
+    )
+
+
+class EliminarCuentaSerializer(serializers.Serializer):
+    confirmacion = serializers.CharField(allow_blank=True)
+    contrasena = serializers.CharField(
+        allow_blank=True, required=False, default="",
+        help_text="Solo si la cuenta tiene contraseña.",
+    )

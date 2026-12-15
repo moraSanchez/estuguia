@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup en Android 12+. Los tokens JWT no se respaldan ni se transfieren. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/sesion.preferences_pb" />
+        <exclude domain="file" path="datastore/test.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/sesion.preferences_pb" />
+        <exclude domain="file" path="datastore/test.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

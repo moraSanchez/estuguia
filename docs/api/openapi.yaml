@@ -4,6 +4,35 @@ info:
   version: 1.0.0
   description: API REST de ESTUGUIA consumida por la app Android.
 paths:
+  /api/v1/auth/activacion/reenviar/:
+    post:
+      operationId: auth_activacion_reenviar_create
+      description: Mismo mensaje exista o no la cuenta (no revela correos). Con espera
+        mínima entre pedidos y tope por hora.
+      summary: Reenviar el correo de activación
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReenviarActivacion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReenviarActivacion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReenviarActivacion'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reenvio'
+          description: ''
   /api/v1/auth/contrasena/recuperar/:
     post:
       operationId: auth_contrasena_recuperar_create
@@ -99,9 +128,9 @@ paths:
   /api/v1/auth/login/:
     post:
       operationId: auth_login_create
-      description: |-
-        Takes a set of user credentials and returns an access and refresh JSON web
-        token pair to prove the authentication of those credentials.
+      description: '401 `{detail, code: "credenciales_invalidas"}` con el mensaje
+        de la web. Si la cuenta espera la activación por correo (y la contraseña es
+        correcta), 403 `{detail, code: "cuenta_pendiente", email}`.'
       summary: Iniciar sesión con correo y contraseña
       tags:
       - Autenticación
@@ -124,6 +153,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tokens'
           description: ''
+        '401':
+          description: Correo o contraseña inválidos.
+        '403':
+          description: Cuenta sin activar.
   /api/v1/auth/logout/:
     post:
       operationId: auth_logout_create
@@ -153,7 +186,9 @@ paths:
   /api/v1/auth/registro/:
     post:
       operationId: auth_registro_create
-      description: 'Base: endpoints públicos con límite de intentos (RNF03).'
+      description: 'Como la web, la cuenta queda pendiente: se manda un enlace de
+        activación por correo (se abre en el navegador) y después se inicia sesión.
+        Si el correo ya tiene un registro pendiente, 400 con `code: cuenta_pendiente`.'
       summary: Registrarse con correo y contraseña
       tags:
       - Autenticación
@@ -176,7 +211,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Tokens'
+                $ref: '#/components/schemas/RegistroPendiente'
           description: ''
   /api/v1/auth/token/refrescar/:
     post:
@@ -327,6 +362,8 @@ paths:
           enum:
           - nombre
           - -nombre
+          - instituto
+          - -instituto
           - duracion
           - -duracion
           type: string
@@ -335,6 +372,8 @@ paths:
         description: |-
           * `nombre` - nombre
           * `-nombre` - -nombre
+          * `instituto` - instituto
+          * `-instituto` - -instituto
           * `duracion` - duracion
           * `-duracion` - -duracion
       - name: page
@@ -416,6 +455,142 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CarreraFicha'
+          description: ''
+  /api/v1/catalogo/carreras/{id}/favorito/:
+    post:
+      operationId: catalogo_carreras_favorito_create
+      description: 'RF09. Es idempotente: guardar una carrera ya guardada o quitar
+        una que no estaba no cambia nada. Requiere sesión.'
+      summary: Guardar (POST) o quitar (DELETE) de favoritos
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este carrera.
+        required: true
+      tags:
+      - Catálogo
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoritoEstado'
+          description: ''
+    delete:
+      operationId: catalogo_carreras_favorito_destroy
+      description: 'RF09. Es idempotente: guardar una carrera ya guardada o quitar
+        una que no estaba no cambia nada. Requiere sesión.'
+      summary: Guardar (POST) o quitar (DELETE) de favoritos
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este carrera.
+        required: true
+      tags:
+      - Catálogo
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoritoEstado'
+          description: ''
+  /api/v1/catalogo/carreras/{id}/solicitar-informacion/:
+    post:
+      operationId: catalogo_carreras_solicitar_informacion_create
+      description: 'RF10 / CU08. Requiere sesión y consentimiento expreso. Solo para
+        institutos con convenio vigente de captación o piloto (`acepta_leads` de la
+        ficha). Responde 201 si creó la solicitud y 200 si ya había una vigente. Si
+        no se puede, responde 400 con `code: solicitud_no_permitida`.'
+      summary: Pedir información al instituto (lead)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este carrera.
+        required: true
+      tags:
+      - Catálogo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudInformacion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SolicitudInformacion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SolicitudInformacion'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolicitudCreada'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolicitudCreada'
+          description: ''
+        '400':
+          description: Solicitud no permitida.
+  /api/v1/catalogo/filtros/:
+    get:
+      operationId: catalogo_filtros_retrieve
+      description: Grupos de casillas (zona, modalidad, duración, turno y gestión),
+        áreas con carreras publicadas y su cantidad, y los órdenes, iguales a los
+        del buscador web.
+      summary: Opciones del buscador
+      tags:
+      - Catálogo
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Filtros'
+          description: ''
+  /api/v1/catalogo/inicio/:
+    get:
+      operationId: catalogo_inicio_retrieve
+      description: 'Lo que muestra la portada web: total de carreras publicadas, búsquedas
+        sugeridas, áreas con más carreras, últimas verificadas y popularidad (RF13,
+        con umbral mínimo de personas).'
+      summary: Datos del inicio
+      tags:
+      - Catálogo
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inicio'
           description: ''
   /api/v1/catalogo/institutos/:
     get:
@@ -546,6 +721,395 @@ paths:
               schema:
                 $ref: '#/components/schemas/Localidad'
           description: ''
+  /api/v1/catalogo/tendencias/:
+    get:
+      operationId: catalogo_tendencias_retrieve
+      description: RF13. La zona es la localidad del perfil; sin perfil, la provincia
+        filtrada (si hay una sola) o todo CABA y GBA.
+      summary: Carreras en tendencia en la zona
+      parameters:
+      - in: query
+        name: provincia
+        schema:
+          type: array
+          items:
+            type: string
+        description: Zonas filtradas en el buscador.
+      tags:
+      - Catálogo
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tendencias'
+          description: ''
+  /api/v1/comunidad/opciones/:
+    get:
+      operationId: comunidad_opciones_retrieve
+      description: Chips, órdenes, opciones del formulario, institutos para reseñar
+        y temas populares.
+      summary: Opciones de la comunidad
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcionesComunidad'
+          description: ''
+  /api/v1/comunidad/publicaciones/:
+    get:
+      operationId: comunidad_publicaciones_retrieve
+      description: 10 por página. Para quien tiene sesión, también sus publicaciones
+        y respuestas en moderación.
+      summary: Publicaciones de la comunidad
+      parameters:
+      - in: query
+        name: categoria
+        schema:
+          type: string
+        description: Una categoría de consulta o `resenas`.
+      - in: query
+        name: orden
+        schema:
+          type: string
+          enum:
+          - recientes
+          - votadas
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Texto a buscar.
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaPublicaciones'
+          description: ''
+    post:
+      operationId: comunidad_publicaciones_create
+      description: Queda en moderación. 400 con un mensaje por campo (`titulo`, `texto`,
+        `categoria`, `instituto`, `puntaje`, `relacion`, `normas`).
+      summary: Crear consulta o reseña
+      tags:
+      - Comunidad
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaPublicacion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NuevaPublicacion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NuevaPublicacion'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AporteEnviado'
+          description: ''
+  /api/v1/comunidad/publicaciones/{id}/denuncia/:
+    post:
+      operationId: comunidad_publicaciones_denuncia_create
+      description: Una por persona. Con 3 denuncias sin revisar, la publicación se
+        oculta hasta que la revise el equipo.
+      summary: Denunciar una publicación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Denuncia'
+          description: ''
+        '404':
+          description: La publicación no está publicada.
+  /api/v1/comunidad/publicaciones/{id}/respuestas/:
+    post:
+      operationId: comunidad_publicaciones_respuestas_create
+      description: Queda en moderación. 400 `{texto}` o `{relacion}`.
+      summary: Responder una publicación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaRespuesta'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NuevaRespuesta'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NuevaRespuesta'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AporteEnviado'
+          description: ''
+        '404':
+          description: La publicación no está publicada.
+  /api/v1/comunidad/publicaciones/{id}/voto/:
+    post:
+      operationId: comunidad_publicaciones_voto_create
+      summary: Votar como útil (o quitar el voto)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Voto'
+          description: ''
+        '404':
+          description: La publicación no está publicada.
+  /api/v1/cuenta/consultas/:
+    get:
+      operationId: cuenta_consultas_list
+      description: La de actividad más reciente primero.
+      summary: Mis consultas (conversaciones con institutos)
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConsultaLista'
+          description: ''
+  /api/v1/cuenta/consultas/{id}/:
+    get:
+      operationId: cuenta_consultas_retrieve
+      description: Marca como leídas las respuestas del instituto, igual que al abrirla
+        en la web.
+      summary: Ver una conversación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaDetalle'
+          description: ''
+  /api/v1/cuenta/consultas/{id}/cerrar/:
+    post:
+      operationId: cuenta_consultas_cerrar_create
+      description: Ni la persona ni el instituto pueden escribir más. `cerrada` es
+        false si ya no estaba abierta.
+      summary: Cerrar una conversación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaCerrada'
+          description: ''
+  /api/v1/cuenta/consultas/{id}/mensajes/:
+    post:
+      operationId: cuenta_consultas_mensajes_create
+      description: 'Responde la conversación actualizada. Si no se puede (vacío, muy
+        largo, consulta cerrada o revocada), responde 400 con `code: mensaje_no_permitido`.'
+      summary: Escribirle al instituto
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MensajeNuevo'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MensajeNuevo'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MensajeNuevo'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaDetalle'
+          description: ''
+        '400':
+          description: Mensaje no permitido.
+  /api/v1/cuenta/favoritos/:
+    get:
+      operationId: cuenta_favoritos_list
+      description: La más reciente primero.
+      summary: Mis carreras guardadas
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Favorito'
+          description: ''
+  /api/v1/cuenta/favoritos/{carrera_id}/:
+    delete:
+      operationId: cuenta_favoritos_destroy
+      description: 404 si la carrera no estaba guardada.
+      summary: Quitar una carrera de mis favoritos
+      parameters:
+      - in: path
+        name: carrera_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/cuenta/solicitudes/:
+    get:
+      operationId: cuenta_solicitudes_list
+      description: La más reciente primero.
+      summary: Mis solicitudes de información
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Solicitud'
+          description: ''
+  /api/v1/cuenta/solicitudes/{id}/revocar/:
+    post:
+      operationId: cuenta_solicitudes_revocar_create
+      description: Deja de compartir los datos con el instituto y, si ya se los habíamos
+        enviado, le avisa. `revocado` es false si ya estaba revocado.
+      summary: Revocar el permiso de una solicitud
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mi cuenta
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolicitudRevocada'
+          description: ''
   /api/v1/perfil/:
     get:
       operationId: perfil_retrieve
@@ -564,7 +1128,8 @@ paths:
           description: ''
     patch:
       operationId: perfil_partial_update
-      description: Nombre, zona (localidad) y áreas de interés (RF03).
+      description: Nombre, nombre visible, zona (localidad), rango de edad y áreas
+        de interés (RF03).
       summary: Editar mi perfil
       tags:
       - Perfil
@@ -588,6 +1153,139 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Perfil'
+          description: ''
+  /api/v1/perfil/eliminar-cuenta/:
+    post:
+      operationId: perfil_eliminar_cuenta_create
+      description: 'Hay que escribir la frase de confirmación y, si la cuenta tiene
+        contraseña, la contraseña. 204; 400 `{detail, code: "cuenta_no_eliminable"}`.'
+      summary: Eliminar mi cuenta (Ley 25.326)
+      tags:
+      - Perfil
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EliminarCuenta'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EliminarCuenta'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EliminarCuenta'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: No se pudo eliminar.
+  /api/v1/perfil/foto/:
+    get:
+      operationId: perfil_foto_retrieve
+      description: WebP de 256 × 256. Solo la propia; 404 sin foto.
+      summary: Mi foto de perfil
+      tags:
+      - Perfil
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: No response body
+    put:
+      operationId: perfil_foto_update
+      description: 'Multipart con `foto`. 400 `{detail, code: "foto_invalida"}` con
+        el mensaje de la web.'
+      summary: Subir o cambiar mi foto
+      tags:
+      - Perfil
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Foto'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+          description: ''
+        '400':
+          description: Foto no válida.
+    delete:
+      operationId: perfil_foto_destroy
+      summary: Quitar mi foto
+      tags:
+      - Perfil
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+          description: ''
+  /api/v1/perfil/mis-datos/:
+    get:
+      operationId: perfil_mis_datos_retrieve
+      description: Perfil, resultados del test, favoritos, solicitudes, mensajes,
+        actividad y comunidad. `json` o `csv` (ZIP con un CSV por sección).
+      summary: Descargar mis datos (Ley 25.326)
+      parameters:
+      - in: query
+        name: formato
+        schema:
+          type: string
+          enum:
+          - csv
+          - json
+      tags:
+      - Perfil
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/perfil/opciones/:
+    get:
+      operationId: perfil_opciones_retrieve
+      description: Zonas, áreas, rangos de edad, el tope de áreas y la frase para
+        eliminar la cuenta.
+      summary: Opciones del formulario del perfil
+      tags:
+      - Perfil
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcionesPerfil'
           description: ''
   /api/v1/schema/:
     get:
@@ -735,8 +1433,257 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/test/cuestionario/:
+    get:
+      operationId: test_cuestionario_retrieve
+      description: Preguntas en bloques de 4, escala de 1 a 5, opciones de cursada
+        y cupo de devoluciones con IA de hoy.
+      summary: Cuestionario del test
+      parameters:
+      - in: header
+        name: X-Dispositivo
+        schema:
+          type: string
+        description: 'Identificador anónimo del dispositivo (UUID). Obligatorio sin
+          sesión: cuenta el cupo diario de IA.'
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cuestionario'
+          description: ''
+  /api/v1/test/resultado/:
+    post:
+      operationId: test_resultado_create
+      description: Calcula el puntaje con reglas fijas y arma la devolución (con IA
+        si queda cupo). Con sesión lo guarda en el historial; sin sesión devuelve
+        `ficha`. 400 `cuestionario_actualizado`, `faltan_respuestas` o `sin_dispositivo`.
+      summary: Responder el test y obtener el resultado
+      parameters:
+      - in: header
+        name: X-Dispositivo
+        schema:
+          type: string
+        description: 'Identificador anónimo del dispositivo (UUID). Obligatorio sin
+          sesión: cuenta el cupo diario de IA.'
+      tags:
+      - Test vocacional
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RespuestasTest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RespuestasTest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RespuestasTest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoTest'
+          description: ''
+        '400':
+          description: '`{detail, code}` con el mensaje para mostrar.'
+  /api/v1/test/resultado/regenerar/:
+    post:
+      operationId: test_resultado_regenerar_create
+      description: Recibe la `ficha` del resultado y devuelve una nueva si se regeneró.
+        400 `ficha_invalida` o `sin_dispositivo`.
+      summary: Regenerar con IA el último resultado sin sesión
+      parameters:
+      - in: header
+        name: X-Dispositivo
+        schema:
+          type: string
+        description: 'Identificador anónimo del dispositivo (UUID). Obligatorio sin
+          sesión: cuenta el cupo diario de IA.'
+      tags:
+      - Test vocacional
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FichaInvitada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FichaInvitada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FichaInvitada'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Regeneracion'
+          description: ''
+        '400':
+          description: '`{detail, code}` con el mensaje para mostrar.'
+  /api/v1/test/resultados/:
+    get:
+      operationId: test_resultados_list
+      description: Los 20 más recientes, para el perfil.
+      summary: Mis resultados del test
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResultadoHistorial'
+          description: ''
+  /api/v1/test/resultados/{id}/:
+    get:
+      operationId: test_resultados_retrieve
+      summary: Un resultado de mi historial
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoTest'
+          description: ''
+        '404':
+          description: No response body
+    delete:
+      operationId: test_resultados_destroy
+      description: Borra el resultado, con las respuestas y la devolución.
+      summary: Borrar un resultado
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '404':
+          description: No response body
+  /api/v1/test/resultados/{id}/regenerar/:
+    post:
+      operationId: test_resultados_regenerar_create
+      description: Mismas áreas y carreras; el puntaje no cambia.
+      summary: Regenerar con IA un resultado de mi historial
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Test vocacional
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Regeneracion'
+          description: ''
+        '404':
+          description: No response body
 components:
   schemas:
+    AporteEnviado:
+      type: object
+      description: 'Respuesta de publicar o responder: el aviso y la publicación.'
+      properties:
+        mensaje:
+          type: string
+        publicacion:
+          $ref: '#/components/schemas/Publicacion'
+      required:
+      - mensaje
+      - publicacion
+    AreaAfin:
+      type: object
+      properties:
+        area_id:
+          type: integer
+        nombre:
+          type: string
+        codigo:
+          type: string
+        afinidad:
+          type: integer
+        por_que:
+          type: string
+      required:
+      - afinidad
+      - area_id
+      - codigo
+      - nombre
+      - por_que
+    AreaConCantidad:
+      type: object
+      description: Área con la cantidad de carreras publicadas (filtros e inicio).
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 120
+        codigo_riasec:
+          type: string
+          title: Código RIASEC
+          pattern: ^[RIASEC]{1,3}$
+          maxLength: 3
+        cantidad:
+          type: integer
+          readOnly: true
+          description: Carreras publicadas del área.
+      required:
+      - cantidad
+      - codigo_riasec
+      - id
+      - nombre
     AreaEstudio:
       type: object
       properties:
@@ -755,6 +1702,90 @@ components:
       - codigo_riasec
       - id
       - nombre
+    BlankEnum:
+      enum:
+      - ''
+    Burbuja:
+      type: object
+      properties:
+        texto:
+          type: string
+          description: Lo que se busca al tocarla.
+        etiqueta:
+          type: string
+          description: Lo que se muestra.
+        tono:
+          allOf:
+          - $ref: '#/components/schemas/TonoEnum'
+          description: |-
+            Color del «#».
+
+            * `brand` - brand
+            * `emerald` - emerald
+            * `indigo` - indigo
+            * `amber` - amber
+            * `rose` - rose
+      required:
+      - etiqueta
+      - texto
+      - tono
+    CarreraBreve:
+      type: object
+      description: Carrera en las listas del inicio (destacadas y popularidad).
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 200
+        duracion_anios:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,1})?$
+          nullable: true
+          title: Duración (años)
+        area:
+          $ref: '#/components/schemas/AreaEstudio'
+        instituto:
+          $ref: '#/components/schemas/InstitutoResumen'
+        guardadas_semana:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: Personas que la guardaron en 7 días (solo «Más guardadas»).
+      required:
+      - area
+      - guardadas_semana
+      - id
+      - instituto
+      - nombre
+    CarreraDeCuenta:
+      type: object
+      description: Carrera de un favorito o de una solicitud.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          readOnly: true
+        instituto:
+          $ref: '#/components/schemas/Referencia'
+        area:
+          allOf:
+          - $ref: '#/components/schemas/Referencia'
+          nullable: true
+        publicada:
+          type: boolean
+          readOnly: true
+          description: 'False si se dio de baja: la ficha ya no se puede abrir.'
+      required:
+      - area
+      - id
+      - instituto
+      - nombre
+      - publicada
     CarreraEnInstituto:
       type: object
       properties:
@@ -772,17 +1803,19 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,2}(?:\.\d{0,1})?$
+          nullable: true
           title: Duración (años)
         area:
           $ref: '#/components/schemas/AreaEstudio'
       required:
       - area
-      - duracion_anios
       - id
       - nombre
-      - titulo
     CarreraFicha:
       type: object
+      description: |-
+        RF13: insignias de popularidad que marca la vista con
+        ``estadisticas.selectors.insignias``.
       properties:
         id:
           type: integer
@@ -798,6 +1831,7 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,2}(?:\.\d{0,1})?$
+          nullable: true
           title: Duración (años)
         requisitos:
           type: string
@@ -823,19 +1857,59 @@ components:
           type: boolean
           readOnly: true
           description: 'RF18: dato sin verificar hace 6 meses.'
+        insignia_guardada:
+          type: boolean
+          readOnly: true
+          description: «Más guardada esta semana».
+        insignia_tendencia:
+          type: boolean
+          readOnly: true
+          description: «En tendencia» en la zona de la persona.
+        interesados:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: Personas que guardaron la carrera (o carreras del instituto).
+            null si no supera el umbral.
+        umbral:
+          type: integer
+          readOnly: true
+          description: Mínimo de personas para mostrar el indicador.
+        acepta_leads:
+          type: boolean
+          readOnly: true
+          description: Convenio vigente que habilita pedir información.
+        es_favorita:
+          type: boolean
+          readOnly: true
+          description: La persona logueada la guardó. false sin sesión.
+        lead_activo:
+          allOf:
+          - $ref: '#/components/schemas/LeadResumen'
+          nullable: true
+          readOnly: true
+          description: Solicitud de información vigente; null si no hay.
       required:
+      - acepta_leads
       - area
-      - duracion_anios
+      - es_favorita
       - fuente
       - id
+      - insignia_guardada
+      - insignia_tendencia
       - instituto
+      - interesados
+      - lead_activo
       - nombre
       - ofertas
       - pendiente_de_actualizacion
       - periodos_inscripcion
-      - titulo
+      - umbral
     CarreraLista:
       type: object
+      description: |-
+        RF13: insignias de popularidad que marca la vista con
+        ``estadisticas.selectors.insignias``.
       properties:
         id:
           type: integer
@@ -851,6 +1925,7 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,2}(?:\.\d{0,1})?$
+          nullable: true
           title: Duración (años)
         area:
           $ref: '#/components/schemas/AreaEstudio'
@@ -866,20 +1941,339 @@ components:
           items:
             type: string
           readOnly: true
+        ubicacion:
+          allOf:
+          - $ref: '#/components/schemas/Ubicacion'
+          nullable: true
+          readOnly: true
+          description: Localidad y partido de la primera sede, como el encabezado
+            de cada instituto en el buscador web. null sin sedes.
         pendiente_de_actualizacion:
           type: boolean
           readOnly: true
           description: 'RF18: dato sin verificar hace 6 meses.'
+        insignia_guardada:
+          type: boolean
+          readOnly: true
+          description: «Más guardada esta semana».
+        insignia_tendencia:
+          type: boolean
+          readOnly: true
+          description: «En tendencia» en la zona de la persona.
       required:
       - area
-      - duracion_anios
       - id
+      - insignia_guardada
+      - insignia_tendencia
       - instituto
       - localidades
       - modalidades
       - nombre
       - pendiente_de_actualizacion
-      - titulo
+      - ubicacion
+    CarreraRecomendada:
+      type: object
+      properties:
+        carrera:
+          $ref: '#/components/schemas/_Carrera'
+        motivo:
+          type: string
+        publicada:
+          type: boolean
+          description: 'false: «En revisión», sin ficha.'
+        area_id:
+          type: integer
+          nullable: true
+        area:
+          type: string
+        modalidades:
+          type: array
+          items:
+            type: string
+        turnos:
+          type: array
+          items:
+            type: string
+      required:
+      - area
+      - area_id
+      - carrera
+      - modalidades
+      - motivo
+      - publicada
+      - turnos
+    ConsultaCerrada:
+      type: object
+      properties:
+        cerrada:
+          type: boolean
+          description: False si la consulta ya estaba cerrada.
+        consulta:
+          $ref: '#/components/schemas/ConsultaDetalle'
+      required:
+      - cerrada
+      - consulta
+    ConsultaDetalle:
+      type: object
+      description: El hilo de una consulta con sus mensajes.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        carrera:
+          $ref: '#/components/schemas/CarreraDeCuenta'
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoEnum'
+          readOnly: true
+        estado_nombre:
+          type: string
+          readOnly: true
+        consentimiento_en:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Consentimiento otorgado el
+        revocado_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Consentimiento revocado el
+        visto_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Abierto por el instituto el
+        cerrado_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Cerrado el
+        hilo_abierto:
+          type: boolean
+          readOnly: true
+          description: Se pueden escribir mensajes nuevos.
+        mensajes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mensaje'
+          readOnly: true
+      required:
+      - carrera
+      - cerrado_en
+      - consentimiento_en
+      - estado
+      - estado_nombre
+      - hilo_abierto
+      - id
+      - mensajes
+      - revocado_en
+      - visto_en
+    ConsultaLista:
+      type: object
+      description: Una conversación del listado de «Mis consultas».
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        carrera:
+          $ref: '#/components/schemas/CarreraDeCuenta'
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoEnum'
+          readOnly: true
+        estado_nombre:
+          type: string
+          readOnly: true
+        consentimiento_en:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Consentimiento otorgado el
+        sin_leer:
+          type: integer
+          readOnly: true
+        cantidad_mensajes:
+          type: integer
+          readOnly: true
+        ultima_actividad:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cantidad_mensajes
+      - carrera
+      - consentimiento_en
+      - estado
+      - estado_nombre
+      - id
+      - sin_leer
+      - ultima_actividad
+    Cuestionario:
+      type: object
+      properties:
+        version:
+          type: integer
+          nullable: true
+          description: 'Se devuelve igual al responder (null: cuestionario de referencia).'
+        total:
+          type: integer
+        bloques:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Pregunta'
+        escala:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionEscala'
+        turnos:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionTest'
+        modalidades:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcionTest'
+        ia_restantes:
+          type: integer
+        limite_ia:
+          type: integer
+        whatsapp_orientacion:
+          type: string
+      required:
+      - bloques
+      - escala
+      - ia_restantes
+      - limite_ia
+      - modalidades
+      - total
+      - turnos
+      - version
+      - whatsapp_orientacion
+    Denuncia:
+      type: object
+      properties:
+        nueva:
+          type: boolean
+        mensaje:
+          type: string
+      required:
+      - mensaje
+      - nueva
+    Dimension:
+      type: object
+      properties:
+        letra:
+          type: string
+        nombre:
+          type: string
+        le_gusta:
+          type: string
+        puntaje:
+          type: integer
+        destacada:
+          type: boolean
+          description: Es una letra del código.
+      required:
+      - destacada
+      - le_gusta
+      - letra
+      - nombre
+      - puntaje
+    EliminarCuenta:
+      type: object
+      properties:
+        confirmacion:
+          type: string
+        contrasena:
+          type: string
+          default: ''
+          description: Solo si la cuenta tiene contraseña.
+      required:
+      - confirmacion
+    EstadoEnum:
+      enum:
+      - pendiente
+      - enviado
+      - visto_por_instituto
+      - en_conversacion
+      - cerrado
+      - error_envio
+      - revocado
+      type: string
+      description: |-
+        * `pendiente` - Pendiente de envío
+        * `enviado` - Enviado
+        * `visto_por_instituto` - Visto por el instituto
+        * `en_conversacion` - En conversación
+        * `cerrado` - Cerrado
+        * `error_envio` - Error de envío
+        * `revocado` - Consentimiento revocado
+    Favorito:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        fecha:
+          type: string
+          format: date-time
+          readOnly: true
+        carrera:
+          $ref: '#/components/schemas/CarreraDeCuenta'
+      required:
+      - carrera
+      - fecha
+      - id
+    FavoritoEstado:
+      type: object
+      properties:
+        es_favorita:
+          type: boolean
+      required:
+      - es_favorita
+    FichaInvitada:
+      type: object
+      properties:
+        ficha:
+          type: string
+          description: La `ficha` firmada que devolvió el resultado.
+      required:
+      - ficha
+    Filtros:
+      type: object
+      description: Respuesta de ``GET catalogo/filtros/``.
+      properties:
+        grupos:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrupoFiltro'
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AreaConCantidad'
+        ordenes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+      required:
+      - areas
+      - grupos
+      - ordenes
+    Foto:
+      type: object
+      properties:
+        foto:
+          type: string
+          format: uri
+          description: JPG, PNG, WebP o GIF, hasta 5 MB. Se recorta cuadrada.
+      required:
+      - foto
     FuenteDato:
       type: object
       properties:
@@ -925,6 +2319,62 @@ components:
           description: Obligatorio (true) solo si la cuenta todavía no existe.
       required:
       - id_token
+    GrupoFiltro:
+      type: object
+      properties:
+        nombre:
+          type: string
+          description: Parámetro de la búsqueda.
+        titulo:
+          type: string
+        opciones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+      required:
+      - nombre
+      - opciones
+      - titulo
+    Inicio:
+      type: object
+      description: Respuesta de ``GET catalogo/inicio/`` (como la portada web).
+      properties:
+        total_publicadas:
+          type: integer
+        burbujas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Burbuja'
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AreaConCantidad'
+        destacadas:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarreraBreve'
+        mas_guardadas:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarreraBreve'
+        en_tendencia:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarreraBreve'
+        zona_tendencia:
+          $ref: '#/components/schemas/Zona'
+        contacto_email:
+          type: string
+          description: Correo de contacto del pie de página (vacío si no hay).
+      required:
+      - areas
+      - burbujas
+      - contacto_email
+      - destacadas
+      - en_tendencia
+      - mas_guardadas
+      - total_publicadas
+      - zona_tendencia
     InstitutoContacto:
       type: object
       description: Instituto con canales oficiales de contacto (RF11).
@@ -970,7 +2420,7 @@ components:
       - nombre
     InstitutoFicha:
       type: object
-      description: Instituto con canales oficiales de contacto (RF11).
+      description: 'RF13 y RF10: datos que la vista agrega a las fichas.'
       properties:
         id:
           type: integer
@@ -1025,14 +2475,31 @@ components:
         pendiente_de_actualizacion:
           type: boolean
           readOnly: true
+        interesados:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: Personas que guardaron la carrera (o carreras del instituto).
+            null si no supera el umbral.
+        umbral:
+          type: integer
+          readOnly: true
+          description: Mínimo de personas para mostrar el indicador.
+        acepta_leads:
+          type: boolean
+          readOnly: true
+          description: Convenio vigente que habilita pedir información.
       required:
+      - acepta_leads
       - carreras
       - gestion
       - gestion_nombre
       - id
+      - interesados
       - nombre
       - pendiente_de_actualizacion
       - sedes
+      - umbral
     InstitutoLista:
       type: object
       properties:
@@ -1090,6 +2557,26 @@ components:
       - gestion_nombre
       - id
       - nombre
+    LeadResumen:
+      type: object
+      description: Solicitud de información vigente de la persona (RF10).
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoEnum'
+          readOnly: true
+        consentimiento_en:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Consentimiento otorgado el
+      required:
+      - consentimiento_en
+      - estado
+      - id
     Localidad:
       type: object
       properties:
@@ -1131,6 +2618,44 @@ components:
           description: Refresh token a invalidar.
       required:
       - refresh
+    Mensaje:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        propio:
+          type: boolean
+          readOnly: true
+          description: True si lo escribió la persona (va a la derecha).
+        cuerpo:
+          type: string
+          readOnly: true
+          title: Mensaje
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Enviado el
+        leido_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Leído el
+      required:
+      - creado_en
+      - cuerpo
+      - id
+      - leido_en
+      - propio
+    MensajeNuevo:
+      type: object
+      properties:
+        cuerpo:
+          type: string
+      required:
+      - cuerpo
     ModalidadEnum:
       enum:
       - presencial
@@ -1141,6 +2666,47 @@ components:
         * `presencial` - Presencial
         * `semipresencial` - Semipresencial
         * `a_distancia` - A distancia
+    NuevaPublicacion:
+      type: object
+      description: Lo que manda el formulario «Crear consulta» / «Escribir reseña».
+      properties:
+        tipo:
+          type: string
+        categoria:
+          type: string
+          default: ''
+        instituto_id:
+          type: integer
+          nullable: true
+        puntaje:
+          type: integer
+          nullable: true
+        titulo:
+          type: string
+          maxLength: 120
+        texto:
+          type: string
+        relacion:
+          type: string
+        normas:
+          type: boolean
+          description: 'Acepta las normas de la comunidad: tiene que ser true.'
+      required:
+      - normas
+      - relacion
+      - texto
+      - tipo
+      - titulo
+    NuevaRespuesta:
+      type: object
+      properties:
+        texto:
+          type: string
+        relacion:
+          type: string
+      required:
+      - relacion
+      - texto
     OfertaSede:
       type: object
       properties:
@@ -1163,6 +2729,132 @@ components:
       - modalidad
       - modalidad_nombre
       - sede
+    Opcion:
+      type: object
+      properties:
+        valor:
+          type: string
+        etiqueta:
+          type: string
+      required:
+      - etiqueta
+      - valor
+    OpcionEscala:
+      type: object
+      properties:
+        valor:
+          type: integer
+        etiqueta:
+          type: string
+      required:
+      - etiqueta
+      - valor
+    OpcionTest:
+      type: object
+      properties:
+        valor:
+          type: string
+        etiqueta:
+          type: string
+      required:
+      - etiqueta
+      - valor
+    OpcionesComunidad:
+      type: object
+      properties:
+        categorias:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+          description: 'Chips de la lista: «Todas» y «Reseñas» incl.'
+        categorias_consulta:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+          description: Las del formulario (solo consultas).
+        ordenes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        tipos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        relaciones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        institutos:
+          type: array
+          items:
+            $ref: '#/components/schemas/_InstitutoResena'
+          description: Los que se pueden reseñar.
+        temas_populares:
+          type: array
+          items:
+            type: string
+        minimo_caracteres:
+          type: integer
+      required:
+      - categorias
+      - categorias_consulta
+      - institutos
+      - minimo_caracteres
+      - ordenes
+      - relaciones
+      - temas_populares
+      - tipos
+    OpcionesPerfil:
+      type: object
+      description: Lo que necesita el formulario del perfil de la app.
+      properties:
+        localidades:
+          type: array
+          items:
+            $ref: '#/components/schemas/Localidad'
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AreaEstudio'
+        rangos_etarios:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+          description: Sin «Prefiero no decirlo» (valor vacío).
+        max_areas_interes:
+          type: integer
+        frase_confirmacion:
+          type: string
+          description: Lo que hay que escribir para eliminar la cuenta.
+      required:
+      - areas
+      - frase_confirmacion
+      - localidades
+      - max_areas_interes
+      - rangos_etarios
+    PaginaPublicaciones:
+      type: object
+      description: Una página de 10 publicaciones (formato de `PageNumberPagination`).
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Publicacion'
+      required:
+      - count
+      - next
+      - previous
+      - results
     PaginatedCarreraListaList:
       type: object
       required:
@@ -1223,6 +2915,9 @@ components:
         nombre:
           type: string
           maxLength: 150
+        nombre_visible:
+          type: string
+          maxLength: 40
         rol:
           allOf:
           - $ref: '#/components/schemas/RolEnum'
@@ -1236,6 +2931,18 @@ components:
           writeOnly: true
           nullable: true
           description: ID de la localidad (zona). null para borrarla.
+        rango_etario:
+          description: |-
+            Vacío: «Prefiero no decirlo».
+
+            * `18-20` - 18 a 20 años
+            * `21-24` - 21 a 24 años
+            * `25-29` - 25 a 29 años
+            * `30-39` - 30 a 39 años
+            * `40+` - 40 años o más
+          oneOf:
+          - $ref: '#/components/schemas/RangoEtarioEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         areas_interes:
           type: array
           items:
@@ -1268,6 +2975,31 @@ components:
         tiene_contrasena:
           type: boolean
           readOnly: true
+        nombre_para_mostrar:
+          type: string
+          readOnly: true
+        iniciales:
+          type: string
+          readOnly: true
+        tiene_avatar:
+          type: boolean
+          readOnly: true
+        avatar_version:
+          type: integer
+          readOnly: true
+          description: 'Cambia con cada foto (0 = sin foto): sirve de caché.'
+        consultas_sin_leer:
+          type: integer
+          readOnly: true
+          description: Respuestas de institutos sin leer («Mis consultas»).
+        es_equipo:
+          type: boolean
+          readOnly: true
+          description: Staff de EstuGuía («· Equipo EstuGuía»).
+        puede_eliminarse:
+          type: boolean
+          readOnly: true
+          description: Puede darse de baja desde el perfil (solo estudiantes).
     Perfil:
       type: object
       properties:
@@ -1282,6 +3014,9 @@ components:
         nombre:
           type: string
           maxLength: 150
+        nombre_visible:
+          type: string
+          maxLength: 40
         rol:
           allOf:
           - $ref: '#/components/schemas/RolEnum'
@@ -1295,6 +3030,18 @@ components:
           writeOnly: true
           nullable: true
           description: ID de la localidad (zona). null para borrarla.
+        rango_etario:
+          description: |-
+            Vacío: «Prefiero no decirlo».
+
+            * `18-20` - 18 a 20 años
+            * `21-24` - 21 a 24 años
+            * `25-29` - 25 a 29 años
+            * `30-39` - 30 a 39 años
+            * `40+` - 40 años o más
+          oneOf:
+          - $ref: '#/components/schemas/RangoEtarioEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         areas_interes:
           type: array
           items:
@@ -1327,16 +3074,48 @@ components:
         tiene_contrasena:
           type: boolean
           readOnly: true
+        nombre_para_mostrar:
+          type: string
+          readOnly: true
+        iniciales:
+          type: string
+          readOnly: true
+        tiene_avatar:
+          type: boolean
+          readOnly: true
+        avatar_version:
+          type: integer
+          readOnly: true
+          description: 'Cambia con cada foto (0 = sin foto): sirve de caché.'
+        consultas_sin_leer:
+          type: integer
+          readOnly: true
+          description: Respuestas de institutos sin leer («Mis consultas»).
+        es_equipo:
+          type: boolean
+          readOnly: true
+          description: Staff de EstuGuía («· Equipo EstuGuía»).
+        puede_eliminarse:
+          type: boolean
+          readOnly: true
+          description: Puede darse de baja desde el perfil (solo estudiantes).
       required:
       - acepta_terminos_en
       - areas_interes
+      - avatar_version
+      - consultas_sin_leer
       - declara_mayor_18
       - email
+      - es_equipo
       - fecha_alta
       - id
+      - iniciales
       - localidad
       - nombre
+      - nombre_para_mostrar
+      - puede_eliminarse
       - rol
+      - tiene_avatar
       - tiene_contrasena
       - tiene_google
     PeriodoInscripcion:
@@ -1368,6 +3147,99 @@ components:
       - fecha_inicio
       - fuente
       - id
+    Pregunta:
+      type: object
+      properties:
+        indice:
+          type: integer
+          description: Posición en `respuestas`.
+        texto:
+          type: string
+      required:
+      - indice
+      - texto
+    Publicacion:
+      type: object
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+          description: '`consulta` o `resena`.'
+        categoria:
+          type: string
+          description: Vacía en las reseñas.
+        categoria_nombre:
+          type: string
+        relacion:
+          type: string
+        relacion_nombre:
+          type: string
+        autor:
+          type: string
+          readOnly: true
+          description: Alias público («Lucía M.»), nunca el nombre completo.
+        titulo:
+          type: string
+        texto:
+          type: string
+        instituto:
+          allOf:
+          - $ref: '#/components/schemas/_InstitutoResena'
+          nullable: true
+        puntaje:
+          type: integer
+          nullable: true
+        estado:
+          type: string
+          description: '`publicada` o, solo para su autor, `pendiente`.'
+        creada_en:
+          type: string
+          format: date-time
+        cantidad_votos:
+          type: integer
+        votada:
+          type: boolean
+          readOnly: true
+        es_propia:
+          type: boolean
+          readOnly: true
+        respuestas:
+          type: array
+          items:
+            $ref: '#/components/schemas/RespuestaComunidad'
+      required:
+      - autor
+      - cantidad_votos
+      - categoria
+      - categoria_nombre
+      - creada_en
+      - es_propia
+      - estado
+      - id
+      - instituto
+      - puntaje
+      - relacion
+      - relacion_nombre
+      - respuestas
+      - texto
+      - tipo
+      - titulo
+      - votada
+    RangoEtarioEnum:
+      enum:
+      - 18-20
+      - 21-24
+      - 25-29
+      - 30-39
+      - 40+
+      type: string
+      description: |-
+        * `18-20` - 18 a 20 años
+        * `21-24` - 21 a 24 años
+        * `25-29` - 25 a 29 años
+        * `30-39` - 30 a 39 años
+        * `40+` - 40 años o más
     RecuperarContrasena:
       type: object
       properties:
@@ -1376,6 +3248,56 @@ components:
           format: email
       required:
       - email
+    ReenviarActivacion:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    Reenvio:
+      type: object
+      description: Respuesta del reenvío (mismos textos que la web).
+      properties:
+        limitado:
+          type: boolean
+          description: '`true` si se pidió hace muy poco (no se mandó).'
+        detail:
+          type: string
+        espera_segundos:
+          type: integer
+      required:
+      - detail
+      - espera_segundos
+      - limitado
+    Referencia:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
+    Regeneracion:
+      type: object
+      properties:
+        regenerado:
+          type: boolean
+        mensaje:
+          type: string
+        tipo:
+          type: string
+          description: '`exito` o `info`.'
+        test:
+          $ref: '#/components/schemas/ResultadoTest'
+      required:
+      - mensaje
+      - regenerado
+      - test
+      - tipo
     Registro:
       type: object
       properties:
@@ -1400,6 +3322,88 @@ components:
       - email
       - nombre
       - password
+    RegistroPendiente:
+      type: object
+      description: 'Respuesta del registro: la cuenta espera la activación por correo.'
+      properties:
+        pendiente:
+          type: boolean
+        email:
+          type: string
+          format: email
+        espera_segundos:
+          type: integer
+          description: Espera mínima antes de pedir otro correo.
+        validez_horas:
+          type: integer
+          description: Horas que vale el enlace de activación.
+      required:
+      - email
+      - espera_segundos
+      - pendiente
+      - validez_horas
+    RespuestaComunidad:
+      type: object
+      properties:
+        id:
+          type: integer
+        autor:
+          type: string
+          readOnly: true
+          description: Alias público («Lucía M.»), nunca el nombre completo.
+        relacion:
+          type: string
+        relacion_nombre:
+          type: string
+        texto:
+          type: string
+        estado:
+          type: string
+          description: '`pendiente` solo le aparece a su autor.'
+        creada_en:
+          type: string
+          format: date-time
+      required:
+      - autor
+      - creada_en
+      - estado
+      - id
+      - relacion
+      - relacion_nombre
+      - texto
+    RespuestasTest:
+      type: object
+      properties:
+        version:
+          type: integer
+          nullable: true
+        respuestas:
+          type: array
+          items:
+            type: integer
+          description: Un valor de 1 a 5 por pregunta, en orden.
+        gusta:
+          type: string
+          default: ''
+        evitar:
+          type: string
+          default: ''
+        zona:
+          type: string
+          default: ''
+        turno:
+          default: ''
+          oneOf:
+          - $ref: '#/components/schemas/TurnoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        modalidad:
+          default: ''
+          oneOf:
+          - $ref: '#/components/schemas/ModalidadEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - respuestas
+      - version
     RestablecerContrasena:
       type: object
       properties:
@@ -1414,6 +3418,114 @@ components:
       - password
       - token
       - uid
+    Resultado:
+      type: object
+      properties:
+        codigo:
+          type: string
+        puntajes:
+          type: object
+          additionalProperties:
+            type: integer
+        dimensiones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dimension'
+        es_ia:
+          type: boolean
+        titulo:
+          type: string
+        resumen:
+          type: string
+        fortalezas:
+          type: array
+          items:
+            type: string
+        proximos_pasos:
+          type: array
+          items:
+            type: string
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AreaAfin'
+        carreras:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarreraRecomendada'
+        turno:
+          type: string
+          description: Preferencia para el buscador.
+        modalidad:
+          type: string
+          description: Preferencia para el buscador.
+      required:
+      - areas
+      - carreras
+      - codigo
+      - dimensiones
+      - es_ia
+      - fortalezas
+      - modalidad
+      - proximos_pasos
+      - puntajes
+      - resumen
+      - titulo
+      - turno
+    ResultadoHistorial:
+      type: object
+      properties:
+        id:
+          type: integer
+        fecha:
+          type: string
+          format: date-time
+        codigo:
+          type: string
+        areas_texto:
+          type: string
+        con_ia:
+          type: boolean
+      required:
+      - areas_texto
+      - codigo
+      - con_ia
+      - fecha
+      - id
+    ResultadoTest:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+          description: null si no hay sesión (no se guarda).
+        fecha:
+          type: string
+          format: date-time
+        guardado:
+          type: boolean
+        ficha:
+          type: string
+          nullable: true
+          description: 'Solo sin sesión: guardarla para regenerar el análisis.'
+        puede_regenerar:
+          type: boolean
+          description: El resultado no tiene análisis con IA.
+        ia_restantes:
+          type: integer
+        whatsapp_orientacion:
+          type: string
+        resultado:
+          $ref: '#/components/schemas/Resultado'
+      required:
+      - fecha
+      - ficha
+      - guardado
+      - ia_restantes
+      - id
+      - puede_regenerar
+      - resultado
+      - whatsapp_orientacion
     RolEnum:
       enum:
       - estudiante
@@ -1452,6 +3564,88 @@ components:
       - direccion
       - id
       - localidad
+    Solicitud:
+      type: object
+      description: Una solicitud de información de «Mis favoritos».
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        carrera:
+          $ref: '#/components/schemas/CarreraDeCuenta'
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoEnum'
+          readOnly: true
+        estado_nombre:
+          type: string
+          readOnly: true
+        consentimiento_en:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Consentimiento otorgado el
+        revocado_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Consentimiento revocado el
+      required:
+      - carrera
+      - consentimiento_en
+      - estado
+      - estado_nombre
+      - id
+      - revocado_en
+    SolicitudCreada:
+      type: object
+      properties:
+        creado:
+          type: boolean
+          description: false si ya había una solicitud vigente.
+        lead:
+          $ref: '#/components/schemas/LeadResumen'
+      required:
+      - creado
+      - lead
+    SolicitudInformacion:
+      type: object
+      properties:
+        consentimiento:
+          type: boolean
+          description: Autorización expresa para compartir nombre y correo con el
+            instituto. Tiene que ser true.
+        consulta:
+          type: string
+          description: 'Consulta opcional: queda como primer mensaje del hilo.'
+          maxLength: 2000
+      required:
+      - consentimiento
+    SolicitudRevocada:
+      type: object
+      properties:
+        revocado:
+          type: boolean
+          description: False si el permiso ya estaba revocado.
+        solicitud:
+          $ref: '#/components/schemas/Solicitud'
+      required:
+      - revocado
+      - solicitud
+    Tendencias:
+      type: object
+      description: Respuesta de ``GET catalogo/tendencias/``.
+      properties:
+        zona:
+          $ref: '#/components/schemas/Zona'
+        carreras:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarreraBreve'
+      required:
+      - carreras
+      - zona
     TipoEnum:
       enum:
       - institucion_convenio
@@ -1489,6 +3683,41 @@ components:
       - access
       - refresh
       - usuario
+    TonoEnum:
+      enum:
+      - brand
+      - emerald
+      - indigo
+      - amber
+      - rose
+      type: string
+      description: |-
+        * `brand` - brand
+        * `emerald` - emerald
+        * `indigo` - indigo
+        * `amber` - amber
+        * `rose` - rose
+    TurnoEnum:
+      enum:
+      - mañana
+      - tarde
+      - noche
+      type: string
+      description: |-
+        * `` - Sin preferencia
+        * `mañana` - Mañana
+        * `tarde` - Tarde
+        * `noche` - Noche
+    Ubicacion:
+      type: object
+      properties:
+        localidad:
+          type: string
+        partido:
+          type: string
+      required:
+      - localidad
+      - partido
     UsuarioResumen:
       type: object
       description: Datos del usuario que se devuelven al iniciar sesión.
@@ -1530,6 +3759,57 @@ components:
       - id
       - nombre
       - rol
+    Voto:
+      type: object
+      properties:
+        votada:
+          type: boolean
+        cantidad_votos:
+          type: integer
+      required:
+      - cantidad_votos
+      - votada
+    Zona:
+      type: object
+      properties:
+        nombre:
+          type: string
+          description: 'Ej.: «CABA», «Morón» o «CABA y GBA».'
+      required:
+      - nombre
+    _Carrera:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        instituto:
+          $ref: '#/components/schemas/_Instituto'
+      required:
+      - id
+      - instituto
+      - nombre
+    _Instituto:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
+    _InstitutoResena:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
   securitySchemes:
     cookieAuth:
       type: apiKey
