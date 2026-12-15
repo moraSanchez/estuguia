@@ -7,13 +7,17 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ar.com.estuguia.EstuGuiaApp
 import ar.com.estuguia.data.api.mensajeParaUsuario
+import ar.com.estuguia.data.model.FuentesMonitoreo
+import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.Monitoreo
 import ar.com.estuguia.data.repository.AdminRepository
 import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.screens.fichas.Aviso
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,12 +35,18 @@ data class MonitoreoUiState(
     val pagina: Int = 1,
     /** Cambió el filtro o la página y todavía no llegó la lista. */
     val cargando: Boolean = true,
+    /** Llega siempre junto con [datos]. */
+    val fuentes: FuentesMonitoreo? = null,
+    /** El filtro elegido de las fuentes; vacío son todas. */
+    val estadoFuentes: String = "",
+    val paginaFuentes: Int = 1,
+    val cargandoFuentes: Boolean = true,
     val actualizando: Boolean = false,
     val error: Boolean = false,
     /** Los formularios «Descartar» abiertos, por id de alerta. */
     val descartes: Map<Int, Descarte> = emptyMap(),
     /** La acción que se está enviando: mientras tanto no se puede tocar otra. */
-    val enviando: PedidoAlerta? = null,
+    val enviando: PedidoMonitoreo? = null,
 )
 
 class MonitoreoViewModel(private val admin: AdminRepository) : ViewModel() {
@@ -56,7 +66,7 @@ class MonitoreoViewModel(private val admin: AdminRepository) : ViewModel() {
 
     /** "Reintentar". */
     fun cargar() {
-        _estado.update { it.copy(cargando = true, error = false) }
+        _estado.update { it.copy(cargando = true, cargandoFuentes = true, error = false) }
         pedir()
     }
 
@@ -83,12 +93,29 @@ class MonitoreoViewModel(private val admin: AdminRepository) : ViewModel() {
         pedir()
     }
 
+    /** Un chip o una tarjeta de fuentes: como el enlace `?fuentes=` de la web. */
+    fun elegirEstadoFuentes(estado: String) = irAFuentes(estado, 1)
+
+    fun irAPaginaFuentes(pagina: Int) = irAFuentes(_estado.value.estadoFuentes, pagina)
+
+    private fun irAFuentes(estado: String, pagina: Int) {
+        val actual = _estado.value
+        if (estado == actual.estadoFuentes && pagina == actual.paginaFuentes) return
+        _estado.update { it.copy(estadoFuentes = estado, paginaFuentes = pagina, cargandoFuentes = true) }
+        pedir()
+    }
+
+    /** Las alertas y las fuentes se piden juntas, como la página de la web. */
     private fun pedir() {
         trabajo?.cancel()
         val pedido = _estado.value
         trabajo = viewModelScope.launch {
             try {
-                val datos = admin.monitoreo(pedido.filtro, pedido.pagina)
+                val (datos, fuentes) = coroutineScope {
+                    val alertas = async { admin.monitoreo(pedido.filtro, pedido.pagina) }
+                    val sitios = async { admin.fuentes(pedido.estadoFuentes, pedido.paginaFuentes) }
+                    alertas.await() to sitios.await()
+                }
                 _estado.update {
                     // Si la página ya no existe, el servidor devuelve la más cercana.
                     it.copy(
@@ -96,6 +123,10 @@ class MonitoreoViewModel(private val admin: AdminRepository) : ViewModel() {
                         filtro = datos.filtro,
                         pagina = datos.pagina,
                         cargando = false,
+                        fuentes = fuentes,
+                        estadoFuentes = fuentes.estado,
+                        paginaFuentes = fuentes.pagina,
+                        cargandoFuentes = false,
                         actualizando = false,
                         error = false,
                     )
@@ -105,11 +136,14 @@ class MonitoreoViewModel(private val admin: AdminRepository) : ViewModel() {
             } catch (error: Exception) {
                 val datos = _estado.value.datos
                 _estado.update {
-                    // Se sigue viendo la lista anterior: el filtro vuelve a ser el suyo.
+                    // Se siguen viendo las listas anteriores: los filtros vuelven a ser los suyos.
                     it.copy(
                         filtro = datos?.filtro ?: it.filtro,
                         pagina = datos?.pagina ?: it.pagina,
                         cargando = false,
+                        estadoFuentes = it.fuentes?.estado ?: it.estadoFuentes,
+                        paginaFuentes = it.fuentes?.pagina ?: it.paginaFuentes,
+                        cargandoFuentes = false,
                         actualizando = false,
                         error = datos == null,
                     )
@@ -119,7 +153,7 @@ class MonitoreoViewModel(private val admin: AdminRepository) : ViewModel() {
         }
     }
 
-    fun revisar(id: Int) = enviar(PedidoAlerta(id, AccionAlerta.Revisar))
+    fun revisar(id: Int) = cerrar(PedidoAlerta(id, AccionAlerta.Revisar))
 
     /** «Descartar» abre o cierra el formulario del motivo. */
     fun alternarDescarte(id: Int) = _estado.update {
@@ -139,28 +173,44 @@ class MonitoreoViewModel(private val admin: AdminRepository) : ViewModel() {
             }
             return
         }
-        enviar(PedidoAlerta(id, AccionAlerta.Descartar), descarte.motivo)
+        cerrar(PedidoAlerta(id, AccionAlerta.Descartar), descarte.motivo)
     }
 
-    private fun enviar(pedido: PedidoAlerta, motivo: String = "") {
+    private fun cerrar(pedido: PedidoAlerta, motivo: String = "") =
+        enviar(pedido, alTerminar = { cerrarDescarte(pedido.id) }) {
+            admin.cerrarAlerta(pedido.id, pedido.accion.clave, motivo)
+        }
+
+    /** «Chequear ahora»: el servidor consulta el sitio y puede tardar. */
+    fun chequear(id: Int) = enviar(PedidoChequeo(id)) { admin.chequearFuente(id) }
+
+    /** «Importar sitios de institutos». */
+    fun importar() = enviar(PedidoImportar) { admin.importarSitios() }
+
+    /** Envía una acción por vez. [alTerminar] no corre si hay que reintentar. */
+    private fun enviar(
+        pedido: PedidoMonitoreo,
+        alTerminar: () -> Unit = {},
+        accion: suspend () -> MensajePanel,
+    ) {
         if (_estado.value.enviando != null) return
         _estado.update { it.copy(enviando = pedido) }
         viewModelScope.launch {
             try {
-                // Si otra persona del equipo ya la cerró, llega como aviso.
-                val mensaje = admin.cerrarAlerta(pedido.id, pedido.accion.clave, motivo)
-                cerrarDescarte(pedido.id)
+                // Si otra persona del equipo ya cerró la alerta, llega como aviso.
+                val mensaje = accion()
+                alTerminar()
                 _avisos.send(Aviso(mensaje.texto, tipoDe(mensaje)))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                // 404: la alerta ya no existe (en la web es un aviso).
+                // 404: la alerta o la fuente ya no está (en la web es un aviso).
                 val yaNoExiste = (error as? HttpException)?.code() == 404
-                if (yaNoExiste) cerrarDescarte(pedido.id)
+                if (yaNoExiste) alTerminar()
                 val tipo = if (yaNoExiste) TipoMensaje.Aviso else TipoMensaje.Error
                 _avisos.send(Aviso(error.mensajeParaUsuario(), tipo))
             }
-            // Como el redirect de la web, la lista y los contadores se piden
+            // Como el redirect de la web, las listas y los contadores se piden
             // de nuevo siempre: aun con un error de red, la acción pudo aplicarse.
             pedir()
             trabajo?.join()

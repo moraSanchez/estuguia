@@ -46,7 +46,7 @@ def red(monkeypatch):
             reloj=lambda: 0.0,
         )
 
-    monkeypatch.setattr("apps.web.views_monitoreo.cliente_monitoreo", cliente)
+    monkeypatch.setattr("apps.monitoreo.services.cliente_panel", cliente)
     return rutas
 
 

@@ -18,6 +18,7 @@ import ar.com.estuguia.data.model.EmailRequest
 import ar.com.estuguia.data.model.Favorito
 import ar.com.estuguia.data.model.FavoritoEstado
 import ar.com.estuguia.data.model.FichaInvitada
+import ar.com.estuguia.data.model.FuentesMonitoreo
 import ar.com.estuguia.data.model.GoogleRequest
 import ar.com.estuguia.data.model.Inicio
 import ar.com.estuguia.data.model.InstitutoFicha
@@ -130,6 +131,18 @@ interface EstuGuiaApi {
     /** 404 si ya no existe; 400 si falta el motivo. Si ya estaba cerrada, 200 con nivel `aviso`. */
     @POST("admin/monitoreo/alertas/{id}/")
     suspend fun cerrarAlerta(@Path("id") id: Int, @Body cuerpo: CerrarAlertaRequest): MensajePanel
+
+    /** 25 por página. */
+    @GET("admin/monitoreo/fuentes/")
+    suspend fun fuentesMonitoreo(@Query("estado") estado: String?, @Query("page") pagina: Int): FuentesMonitoreo
+
+    /** Agrega los sitios de institutos que falten; no los consulta. */
+    @POST("admin/monitoreo/fuentes/importar/")
+    suspend fun importarSitios(): MensajePanel
+
+    /** Consulta el sitio en el momento: puede tardar. 404 si ya no existe o está excluida. */
+    @POST("admin/monitoreo/fuentes/{id}/chequear/")
+    suspend fun chequearFuente(@Path("id") id: Int): MensajePanel
 
     // --- Autenticación ------------------------------------------------
 

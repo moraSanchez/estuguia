@@ -21,7 +21,9 @@ import java.util.concurrent.TimeUnit
 /** Arma los clientes Retrofit/OkHttp contra `BuildConfig.API_BASE_URL`. */
 object ClienteApi {
 
-    private const val TIEMPO_IA_SEGUNDOS = 90
+    private const val TIEMPO_LARGO_SEGUNDOS = 90
+
+    private val RUTAS_LENTAS = listOf("/test/resultado/", "/regenerar/", "/chequear/")
 
     val json = Json {
         ignoreUnknownKeys = true
@@ -53,11 +55,12 @@ object ClienteApi {
             chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
         }
         // El resultado del test espera a la IA (hasta `IA_TIEMPO_TOTAL_SEGUNDOS`
-        // en el backend): esas llamadas tienen más margen que el resto.
+        // en el backend) y «Chequear ahora», al sitio del instituto: esas
+        // llamadas tienen más margen que el resto.
         .addInterceptor { chain ->
             val ruta = chain.request().url.encodedPath
-            if (ruta.endsWith("/test/resultado/") || ruta.endsWith("/regenerar/")) {
-                chain.withReadTimeout(TIEMPO_IA_SEGUNDOS, TimeUnit.SECONDS).proceed(chain.request())
+            if (RUTAS_LENTAS.any { ruta.endsWith(it) }) {
+                chain.withReadTimeout(TIEMPO_LARGO_SEGUNDOS, TimeUnit.SECONDS).proceed(chain.request())
             } else {
                 chain.proceed(chain.request())
             }

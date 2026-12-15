@@ -79,6 +79,9 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 14 | `carreras/{id}/` | `EsEquipo` | Suma `sedes`, `ofertas` y `periodos`; el `PATCH` acepta las dos últimas |
 | 15 | `monitoreo/` | `EsEquipo` | La pestaña Monitoreo: contadores, última corrida y alertas de cambio por filtro (15 por página) |
 | 15 | `monitoreo/alertas/{id}/` | `EsEquipo` | `{accion, motivo}`: marcar revisada o descartar (con motivo obligatorio) |
+| 16 | `monitoreo/fuentes/` | `EsEquipo` | Las fuentes vigiladas por estado (25 por página) |
+| 16 | `monitoreo/fuentes/{id}/chequear/` | `EsEquipo` | «Chequear ahora»: consulta el sitio en el momento |
+| 16 | `monitoreo/fuentes/importar/` | `EsEquipo` | Agrega los sitios de institutos que todavía no se vigilan |
 
 **`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
 `/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
@@ -125,10 +128,18 @@ intercambiar dos sedes terminaba en un error de la base.
 `monitoreo/services.py` (`cerrar_desde_panel`); antes vivían en la vista de
 la web. Cerrar una alerta nunca modifica el catálogo. Si otra persona ya la
 cerró, responde 200 con nivel `aviso` y no cambia nada. `moderacion/` suma
-`alertas`, para el contador de la pestaña. La lista de fuentes, «Chequear
-ahora» e «Importar sitios de institutos» quedan para el Bloque 16.
+`alertas`, para el contador de la pestaña.
 
-Plan: fuentes del monitoreo (16), leads (17), institutos y convenios (18 y 19) y
+**Fuentes del monitoreo** (Bloque 16). También pasaron de la vista de la
+web a `monitoreo/`: la lista (`pagina_fuentes`), «Chequear ahora»
+(`chequear_desde_panel`) e «Importar sitios» (`importar_desde_panel`).
+Chequear usa el mismo cliente que el scraping (robots.txt, demora y
+User-Agent propio) y, si hay cambios, solo crea una alerta. Como espera al
+sitio, la app le da hasta 90 s. Si el sitio no responde, devuelve 200 con
+nivel `aviso`; si la fuente no existe o está excluida, 404. Importar no
+consulta los sitios.
+
+Plan: leads (17), institutos y convenios (18 y 19) y
 cierre (20).
 
 ## Endpoints que cambiaron

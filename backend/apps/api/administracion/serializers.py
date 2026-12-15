@@ -7,6 +7,7 @@ from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo.selectors import etiqueta_sede, sedes_de_instituto
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad.models import alias
+from apps.monitoreo.models import MonitorFuente
 from apps.monitoreo.services import ESTADOS_ABIERTOS
 
 
@@ -449,3 +450,36 @@ class CerrarAlertaSerializer(serializers.Serializer):
         required=False, allow_blank=True,
         help_text="Obligatorio para descartar.",
     )
+
+
+class FuenteMonitoreoSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    instituto = serializers.CharField(source="instituto.nombre")
+    url = serializers.CharField()
+    estado = serializers.CharField(
+        help_text="`activo`, `pausado`, `con_error` o `excluido`."
+    )
+    estado_nombre = serializers.CharField(source="get_estado_display")
+    alertas_abiertas = serializers.IntegerField()
+    ultimo_chequeo = serializers.DateTimeField(allow_null=True)
+    ultimo_cambio = serializers.DateTimeField(allow_null=True)
+    fallos_consecutivos = serializers.IntegerField()
+    ultimo_error = serializers.CharField(help_text="Vacío si no falló.")
+    se_puede_chequear = serializers.SerializerMethodField(
+        help_text="`false` en las excluidas: no llevan «Chequear ahora»."
+    )
+
+    def get_se_puede_chequear(self, fuente) -> bool:
+        return fuente.estado != MonitorFuente.Estado.EXCLUIDO
+
+
+class FuentesMonitoreoSerializer(serializers.Serializer):
+    """La lista de fuentes de `/panel/monitoreo/`."""
+
+    estado = serializers.CharField(
+        help_text="El que se aplicó; vacío si son todas."
+    )
+    estados = OpcionSerializer(many=True)
+    pagina = serializers.IntegerField()
+    paginas = serializers.IntegerField()
+    fuentes = FuenteMonitoreoSerializer(many=True)

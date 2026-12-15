@@ -2,7 +2,9 @@ package ar.com.estuguia.ui.screens.admin
 
 import ar.com.estuguia.data.model.AlertaCambio
 import ar.com.estuguia.data.model.CorridaMonitoreo
+import ar.com.estuguia.data.model.FuenteMonitoreo
 import ar.com.estuguia.data.model.Monitoreo
+import ar.com.estuguia.ui.formato.fechaHoraDosDigitos
 import ar.com.estuguia.ui.formato.fechaHoraLocal
 import java.time.format.DateTimeFormatter
 
@@ -19,6 +21,9 @@ const val MOTIVO_OBLIGATORIO = "Indicá el motivo para descartar la alerta."
 /** Posición del título «Alertas de cambio» en la lista de la pantalla. */
 const val INDICE_ALERTAS = 2
 
+/** Como el `truncatechars` de la web. */
+const val LARGO_ERROR_FUENTE = 200
+
 private val DIA_Y_HORA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM HH:mm")
 
 enum class AccionAlerta(val clave: String) {
@@ -26,10 +31,32 @@ enum class AccionAlerta(val clave: String) {
     Descartar("descartar"),
 }
 
-data class PedidoAlerta(val id: Int, val accion: AccionAlerta)
+/** Lo que se está enviando, para marcar el botón que se tocó. */
+sealed interface PedidoMonitoreo
+
+data class PedidoAlerta(val id: Int, val accion: AccionAlerta) : PedidoMonitoreo
+
+/** «Chequear ahora» de una fuente. */
+data class PedidoChequeo(val id: Int) : PedidoMonitoreo
+
+data object PedidoImportar : PedidoMonitoreo
 
 /** El formulario «Descartar» abierto en una alerta. */
 data class Descarte(val motivo: String = "", val error: String? = null)
+
+/** Posición del título «Fuentes vigiladas»: después de las alertas y su paginación. */
+fun indiceFuentes(datos: Monitoreo): Int {
+    val filas = maxOf(datos.alertas.size, 1)
+    val paginacion = if (datos.paginas > 1) 1 else 0
+    return INDICE_ALERTAS + 1 + filas + paginacion
+}
+
+/** El filtro de fuentes que abre cada tarjeta, o null si no es de fuentes. */
+fun estadoFuentesDe(tipo: TipoTarjeta): String? = when (tipo) {
+    TipoTarjeta.Fuentes -> "activo"
+    TipoTarjeta.FuentesConError -> "con_error"
+    else -> null
+}
 
 /** Las cuatro tarjetas del monitoreo, en el orden de la web. */
 fun tarjetasMonitoreo(datos: Monitoreo): List<TarjetaResumen> = listOf(
@@ -72,3 +99,17 @@ private fun tarjetaCorrida(corrida: CorridaMonitoreo?): TarjetaResumen {
 private fun contar(cantidad: Int, uno: String, varios: String) = "$cantidad ${if (cantidad == 1) uno else varios}"
 
 fun textoPrioridad(alerta: AlertaCambio): String = "Prioridad ${alerta.prioridadNombre.lowercase()}"
+
+fun textoAlertasAbiertas(cantidad: Int): String =
+    "$cantidad ${if (cantidad == 1) "alerta abierta" else "alertas abiertas"}"
+
+/** «Último chequeo: nunca · Último cambio: —». */
+fun textoChequeos(fuente: FuenteMonitoreo): String {
+    val chequeo = fechaHoraDosDigitos(fuente.ultimoChequeo).ifEmpty { "nunca" }
+    val cambio = fechaHoraDosDigitos(fuente.ultimoCambio).ifEmpty { "—" }
+    return "Último chequeo: $chequeo · Último cambio: $cambio"
+}
+
+/** «2 fallos seguidos», o null si la última vez anduvo. */
+fun textoFallos(fuente: FuenteMonitoreo): String? =
+    fuente.fallosConsecutivos.takeIf { it > 0 }?.let { contar(it, "fallo seguido", "fallos seguidos") }

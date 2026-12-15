@@ -5,6 +5,7 @@ import ar.com.estuguia.data.model.AccionModeracionRequest
 import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraGuardada
 import ar.com.estuguia.data.model.CerrarAlertaRequest
+import ar.com.estuguia.data.model.FuentesMonitoreo
 import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.Moderacion
 import ar.com.estuguia.data.model.Monitoreo
@@ -67,6 +68,14 @@ class AdminRepository(
     /** Devuelve el mensaje para mostrar; es un aviso si ya estaba cerrada. */
     suspend fun cerrarAlerta(id: Int, accion: String, motivo: String): MensajePanel =
         conPermiso { api.cerrarAlerta(id, CerrarAlertaRequest(accion, motivo)) }
+
+    suspend fun fuentes(estado: String, pagina: Int): FuentesMonitoreo =
+        conPermiso { api.fuentesMonitoreo(estado.ifEmpty { null }, pagina) }
+
+    suspend fun importarSitios(): MensajePanel = conPermiso { api.importarSitios() }
+
+    /** Es un aviso si no se pudo acceder al sitio. */
+    suspend fun chequearFuente(id: Int): MensajePanel = conPermiso { api.chequearFuente(id) }
 
     private suspend fun <T> conPermiso(pedir: suspend () -> T): T = try {
         pedir()

@@ -27,6 +27,9 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -55,6 +58,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ar.com.estuguia.data.model.AlertaCambio
+import ar.com.estuguia.data.model.FuenteMonitoreo
 import ar.com.estuguia.data.model.LineaCambio
 import ar.com.estuguia.data.model.Opcion
 import ar.com.estuguia.ui.componentes.CampoTexto
@@ -72,8 +76,8 @@ import ar.com.estuguia.ui.theme.EstuColores
 import kotlinx.coroutines.launch
 
 /**
- * `/panel/monitoreo/`: las tarjetas y la bandeja de alertas de cambio, con
- * los mismos filtros, textos y acciones que la web.
+ * `/panel/monitoreo/`: las tarjetas, la bandeja de alertas de cambio y las
+ * fuentes vigiladas, con los mismos filtros, textos y acciones que la web.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,8 +105,13 @@ fun MonitoreoScreen(
     }
 
     val datos = estado.datos
+    val fuentes = estado.fuentes
+    val irAAlertas: () -> Unit = {
+        viewModel.elegirFiltro(FILTRO_ALERTAS_INICIAL)
+        scope.launch { lista.animateScrollToItem(INDICE_ALERTAS) }
+    }
     when {
-        datos != null -> PullToRefreshBox(
+        datos != null && fuentes != null -> PullToRefreshBox(
             isRefreshing = estado.actualizando,
             onRefresh = viewModel::actualizar,
             modifier = Modifier.fillMaxSize().background(EstuColores.Slate50).imePadding(),
@@ -113,7 +122,7 @@ fun MonitoreoScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Si cambia el orden, actualizar INDICE_ALERTAS.
+                // Si cambia el orden, actualizar INDICE_ALERTAS e indiceFuentes.
                 item(key = "encabezado") {
                     Column {
                         EncabezadoPanel(
@@ -134,10 +143,15 @@ fun MonitoreoScreen(
                 item(key = "tarjetas") {
                     GrillaTarjetas(
                         tarjetasMonitoreo(datos),
-                        esEnlace = { it == TipoTarjeta.Alertas },
-                    ) {
-                        viewModel.elegirFiltro(FILTRO_ALERTAS_INICIAL)
-                        scope.launch { lista.animateScrollToItem(INDICE_ALERTAS) }
+                        esEnlace = { it != TipoTarjeta.Corrida },
+                    ) { tipo ->
+                        val estadoFuentes = estadoFuentesDe(tipo)
+                        if (estadoFuentes == null) {
+                            irAAlertas()
+                        } else {
+                            viewModel.elegirEstadoFuentes(estadoFuentes)
+                            scope.launch { lista.animateScrollToItem(indiceFuentes(datos)) }
+                        }
                     }
                 }
                 item(key = "titulo-alertas") {
@@ -163,6 +177,27 @@ fun MonitoreoScreen(
                         }
                     }
                 }
+                item(key = "titulo-fuentes") { TituloFuentes(fuentes.estados, estado, viewModel) }
+                if (fuentes.fuentes.isEmpty()) {
+                    item(key = "sin-fuentes") { SinFuentes(fuentes.estado, estado, viewModel::importar) }
+                }
+                items(fuentes.fuentes, key = { "fuente-${it.id}" }) { fuente ->
+                    TarjetaFuente(
+                        fuente = fuente,
+                        estado = estado,
+                        onUrl = { abrir(fuente.url) },
+                        onAlertas = irAAlertas,
+                        onChequear = { viewModel.chequear(fuente.id) },
+                    )
+                }
+                if (fuentes.paginas > 1) {
+                    item(key = "paginas-fuentes") {
+                        Paginacion(fuentes.pagina, fuentes.paginas) { pagina ->
+                            viewModel.irAPaginaFuentes(pagina)
+                            scope.launch { lista.scrollToItem(indiceFuentes(datos)) }
+                        }
+                    }
+                }
             }
         }
         estado.error -> ErrorCarga(onReintentar = viewModel::cargar)
@@ -178,33 +213,71 @@ private fun TituloAlertas(
     onElegir: (String) -> Unit,
 ) {
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                "Alertas de cambio",
-                style = estiloDisplay(18, FontWeight.Bold),
-                color = EstuColores.Slate900,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (cargando) {
-                CircularProgressIndicator(Modifier.size(18.dp), color = EstuColores.Brand600, strokeWidth = 2.dp)
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            filtros.forEach { filtro ->
-                ChipFiltro(
-                    texto = filtro.etiqueta,
-                    activo = filtro.valor == elegido,
-                    onClick = { onElegir(filtro.valor) },
-                )
-            }
+        TituloLista("Alertas de cambio", cargando)
+        Filtros(filtros, elegido, onElegir)
+    }
+}
+
+@Composable
+private fun TituloFuentes(estados: List<Opcion>, estado: MonitoreoUiState, viewModel: MonitoreoViewModel) {
+    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TituloLista("Fuentes vigiladas", estado.cargandoFuentes)
+        Text(
+            "Estado de cada sitio oficial vigilado. Con «Chequear ahora» podés revisar uno en el momento; puede " +
+                "tardar unos segundos.",
+            style = estilo(12),
+            color = EstuColores.Slate500,
+        )
+        BotonImportar(estado, viewModel::importar)
+        Filtros(estados, estado.estadoFuentes, viewModel::elegirEstadoFuentes)
+    }
+}
+
+@Composable
+private fun TituloLista(texto: String, cargando: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            texto,
+            style = estiloDisplay(18, FontWeight.Bold),
+            color = EstuColores.Slate900,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (cargando) {
+            CircularProgressIndicator(Modifier.size(18.dp), color = EstuColores.Brand600, strokeWidth = 2.dp)
         }
     }
+}
+
+@Composable
+private fun Filtros(filtros: List<Opcion>, elegido: String, onElegir: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        filtros.forEach { filtro ->
+            ChipFiltro(
+                texto = filtro.etiqueta,
+                activo = filtro.valor == elegido,
+                onClick = { onElegir(filtro.valor) },
+            )
+        }
+    }
+}
+
+/** Crea las fuentes que falten a partir del sitio web de cada instituto. */
+@Composable
+private fun BotonImportar(estado: MonitoreoUiState, onImportar: () -> Unit) {
+    BotonPanel(
+        texto = "Importar sitios de institutos",
+        icono = Icons.Outlined.FileDownload,
+        variante = VarianteAccion.Ok,
+        habilitado = estado.enviando == null,
+        enviando = estado.enviando == PedidoImportar,
+        onClick = onImportar,
+    )
 }
 
 @Composable
@@ -257,21 +330,7 @@ private fun TarjetaAlerta(
                 .padding(top = 10.dp)
                 .clickable(role = Role.Button, onClickLabel = "Ver la ficha del instituto", onClick = onInstituto),
         )
-        Row(
-            Modifier
-                .clickable(role = Role.Button, onClickLabel = "Abrir el sitio", onClick = onUrl)
-                .heightIn(min = 40.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.OpenInNew,
-                contentDescription = null,
-                tint = EstuColores.Indigo600,
-                modifier = Modifier.size(14.dp),
-            )
-            Text(alerta.url, style = estilo(12), color = EstuColores.Indigo600)
-        }
+        EnlaceSitio(alerta.url, onUrl)
         if (alerta.lineas.isNotEmpty()) Extracto(alerta.lineas)
         if (alerta.motivoDescarte.isNotEmpty()) {
             Text(
@@ -293,6 +352,121 @@ private fun TarjetaAlerta(
             )
         }
         if (alerta.abierta) Acciones(alerta.id, estado, viewModel)
+    }
+}
+
+@Composable
+private fun EnlaceSitio(url: String, onAbrir: () -> Unit) {
+    Row(
+        Modifier
+            .clickable(role = Role.Button, onClickLabel = "Abrir el sitio", onClick = onAbrir)
+            .heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            Icons.AutoMirrored.Outlined.OpenInNew,
+            contentDescription = null,
+            tint = EstuColores.Indigo600,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(url, style = estilo(12), color = EstuColores.Indigo600)
+    }
+}
+
+@Composable
+private fun SinFuentes(filtro: String, estado: MonitoreoUiState, onImportar: () -> Unit) {
+    TarjetaFicha(Modifier.fillMaxWidth(), bordeBlanco = true) {
+        Icon(
+            Icons.Outlined.Radar,
+            contentDescription = null,
+            tint = EstuColores.Slate400,
+            modifier = Modifier.size(24.dp).align(Alignment.CenterHorizontally),
+        )
+        if (filtro.isNotEmpty()) {
+            TextoVacio("No hay sitios en este estado.")
+        } else {
+            TextoVacio("Todavía no hay sitios vigilados.")
+            TextoVacio(
+                "Importá los sitios web cargados en la ficha de cada instituto para empezar a recibir alertas.",
+            )
+            Row(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
+                BotonImportar(estado, onImportar)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TarjetaFuente(
+    fuente: FuenteMonitoreo,
+    estado: MonitoreoUiState,
+    onUrl: () -> Unit,
+    onAlertas: () -> Unit,
+    onChequear: () -> Unit,
+) {
+    val chequeando = estado.enviando == PedidoChequeo(fuente.id)
+    TarjetaFicha(
+        Modifier.fillMaxWidth().alpha(if (estado.cargandoFuentes) 0.5f else 1f),
+        bordeBlanco = true,
+        relleno = 16.dp,
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val (fondo, color) = coloresEstadoFuente(fuente.estado)
+            Pildora(fuente.estadoNombre, fondo, color)
+            if (fuente.alertasAbiertas > 0) {
+                Pildora(
+                    textoAlertasAbiertas(fuente.alertasAbiertas),
+                    EstuColores.Indigo50,
+                    EstuColores.Indigo600,
+                    Modifier.clickable(role = Role.Button, onClickLabel = "Ver las alertas", onClick = onAlertas),
+                )
+            }
+        }
+        Text(
+            fuente.instituto,
+            style = estilo(14, FontWeight.SemiBold),
+            color = EstuColores.Slate900,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        EnlaceSitio(fuente.url, onUrl)
+        Text(
+            buildAnnotatedString {
+                append(textoChequeos(fuente))
+                textoFallos(fuente)?.let { fallos ->
+                    append(" · ")
+                    withStyle(SpanStyle(color = EstuColores.Rose600, fontWeight = FontWeight.SemiBold)) {
+                        append(fallos)
+                    }
+                }
+            },
+            style = estilo(11),
+            color = EstuColores.Slate500,
+        )
+        if (fuente.ultimoError.isNotEmpty()) {
+            Text(
+                recortar(fuente.ultimoError, LARGO_ERROR_FUENTE),
+                style = estilo(11),
+                color = EstuColores.Rose600,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        if (fuente.sePuedeChequear) {
+            Row(Modifier.padding(top = 12.dp)) {
+                BotonPanel(
+                    texto = if (chequeando) "Chequeando…" else "Chequear ahora",
+                    icono = Icons.Outlined.Refresh,
+                    variante = VarianteAccion.Neutro,
+                    habilitado = estado.enviando == null,
+                    enviando = chequeando,
+                    onClick = onChequear,
+                )
+            }
+        }
     }
 }
 
@@ -386,5 +560,11 @@ private fun coloresEstadoAlerta(estado: String): Pair<Color, Color> = when (esta
     "pendiente" -> EstuColores.Indigo50 to EstuColores.Indigo600
     "error_fuente" -> EstuColores.Rose50 to EstuColores.Rose700
     "revisada" -> EstuColores.Emerald50 to EstuColores.Emerald700
+    else -> EstuColores.Slate100 to EstuColores.Slate600
+}
+
+private fun coloresEstadoFuente(estado: String): Pair<Color, Color> = when (estado) {
+    "activo" -> EstuColores.Emerald50 to EstuColores.Emerald700
+    "con_error" -> EstuColores.Rose50 to EstuColores.Rose700
     else -> EstuColores.Slate100 to EstuColores.Slate600
 }

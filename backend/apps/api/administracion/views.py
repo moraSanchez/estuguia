@@ -39,6 +39,7 @@ from .serializers import (
     CarreraEditorSerializer,
     CarreraGuardadaSerializer,
     CerrarAlertaSerializer,
+    FuentesMonitoreoSerializer,
     MensajePanelSerializer,
     ModeracionHechaSerializer,
     ModeracionSerializer,
@@ -417,6 +418,13 @@ class MonitoreoView(_EquipoView):
         }).data)
 
 
+def _mensaje(mensaje):
+    nivel, texto = mensaje
+    return Response(
+        MensajePanelSerializer({"nivel": nivel, "texto": texto}).data
+    )
+
+
 class CerrarAlertaView(_EquipoView):
     @extend_schema(
         tags=ETIQUETA,
@@ -445,7 +453,77 @@ class CerrarAlertaView(_EquipoView):
                             status=status.HTTP_400_BAD_REQUEST)
         if mensaje is None:
             raise NotFound(monitoreo_services.ALERTA_INEXISTENTE)
-        nivel, texto = mensaje
-        return Response(
-            MensajePanelSerializer({"nivel": nivel, "texto": texto}).data
+        return _mensaje(mensaje)
+
+
+class FuentesView(_EquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Fuentes vigiladas",
+        description="La lista de fuentes de `/panel/monitoreo/` (25 por "
+                    "página; primero las que tienen error). Un estado "
+                    "desconocido las trae todas y una página inexistente, "
+                    "la más cercana.",
+        parameters=[
+            OpenApiParameter(
+                "estado", str,
+                enum=list(monitoreo_selectors.ETIQUETAS_ESTADO_FUENTE),
+                description="Sin este parámetro, todas.",
+            ),
+            OpenApiParameter("page", int),
+        ],
+        responses=FuentesMonitoreoSerializer,
+    )
+    def get(self, request):
+        datos = monitoreo_selectors.pagina_fuentes(
+            request.query_params.get("estado", ""),
+            request.query_params.get("page"),
         )
+        pagina = datos["pagina"]
+        return Response(FuentesMonitoreoSerializer({
+            "estado": datos["estado"],
+            "estados": [
+                {"valor": valor, "etiqueta": etiqueta}
+                for valor, etiqueta in [("", "Todas"), *datos["estados"]]
+            ],
+            "pagina": pagina.number,
+            "paginas": pagina.paginator.num_pages,
+            "fuentes": pagina.object_list,
+        }).data)
+
+
+class ImportarSitiosView(_EquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Importar sitios de institutos",
+        description="Agrega al monitoreo el sitio web de cada instituto que "
+                    "todavía no se vigila. No consulta los sitios.",
+        request=None,
+        responses=MensajePanelSerializer,
+    )
+    def post(self, request):
+        return _mensaje(monitoreo_services.importar_desde_panel())
+
+
+class ChequearFuenteView(_EquipoView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Chequear una fuente ahora",
+        description="Consulta el sitio en el momento, así que puede tardar. "
+                    "Si cambió, crea una alerta; nunca modifica el catálogo. "
+                    "Si no se pudo acceder, responde 200 con nivel `aviso`.",
+        request=None,
+        responses={
+            200: MensajePanelSerializer,
+            404: OpenApiResponse(
+                description="La fuente no existe o está excluida."
+            ),
+        },
+    )
+    def post(self, request, pk):
+        mensaje = monitoreo_services.chequear_desde_panel(
+            pk, admin=request.user
+        )
+        if mensaje is None:
+            raise NotFound(monitoreo_services.FUENTE_INEXISTENTE)
+        return _mensaje(mensaje)

@@ -215,6 +215,34 @@ data class AlertaCambio(
 @Serializable
 data class LineaCambio(val tipo: String, val texto: String)
 
+/** `GET admin/monitoreo/fuentes/` (schema `FuentesMonitoreo`): los sitios vigilados. */
+@Serializable
+data class FuentesMonitoreo(
+    /** El que aplicó el servidor; vacío si son todas. */
+    val estado: String,
+    val estados: List<Opcion>,
+    val pagina: Int,
+    val paginas: Int,
+    val fuentes: List<FuenteMonitoreo>,
+)
+
+@Serializable
+data class FuenteMonitoreo(
+    val id: Int,
+    val instituto: String,
+    val url: String,
+    /** `activo`, `pausado`, `con_error` o `excluido`. */
+    val estado: String,
+    @SerialName("estado_nombre") val estadoNombre: String,
+    @SerialName("alertas_abiertas") val alertasAbiertas: Int,
+    @SerialName("ultimo_chequeo") val ultimoChequeo: String? = null,
+    @SerialName("ultimo_cambio") val ultimoCambio: String? = null,
+    @SerialName("fallos_consecutivos") val fallosConsecutivos: Int,
+    /** Vacío si no falló. */
+    @SerialName("ultimo_error") val ultimoError: String = "",
+    @SerialName("se_puede_chequear") val sePuedeChequear: Boolean,
+)
+
 /** `accion`: `revisar` o `descartar` (con motivo). */
 @Serializable
 data class CerrarAlertaRequest(val accion: String, val motivo: String = "")

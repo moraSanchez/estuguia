@@ -383,6 +383,85 @@ paths:
           description: La acción no es válida o falta el motivo.
         '404':
           description: La alerta ya no existe.
+  /api/v1/admin/monitoreo/fuentes/:
+    get:
+      operationId: admin_monitoreo_fuentes_retrieve
+      description: La lista de fuentes de `/panel/monitoreo/` (25 por página; primero
+        las que tienen error). Un estado desconocido las trae todas y una página inexistente,
+        la más cercana.
+      summary: Fuentes vigiladas
+      parameters:
+      - in: query
+        name: estado
+        schema:
+          type: string
+          enum:
+          - activo
+          - con_error
+          - excluido
+          - pausado
+        description: Sin este parámetro, todas.
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FuentesMonitoreo'
+          description: ''
+  /api/v1/admin/monitoreo/fuentes/{id}/chequear/:
+    post:
+      operationId: admin_monitoreo_fuentes_chequear_create
+      description: Consulta el sitio en el momento, así que puede tardar. Si cambió,
+        crea una alerta; nunca modifica el catálogo. Si no se pudo acceder, responde
+        200 con nivel `aviso`.
+      summary: Chequear una fuente ahora
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensajePanel'
+          description: ''
+        '404':
+          description: La fuente no existe o está excluida.
+  /api/v1/admin/monitoreo/fuentes/importar/:
+    post:
+      operationId: admin_monitoreo_fuentes_importar_create
+      description: Agrega al monitoreo el sitio web de cada instituto que todavía
+        no se vigila. No consulta los sitios.
+      summary: Importar sitios de institutos
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensajePanel'
+          description: ''
   /api/v1/admin/resumen/:
     get:
       operationId: admin_resumen_retrieve
@@ -3002,6 +3081,76 @@ components:
       - etiqueta
       - id
       - url_o_documento
+    FuenteMonitoreo:
+      type: object
+      properties:
+        id:
+          type: integer
+        instituto:
+          type: string
+        url:
+          type: string
+        estado:
+          type: string
+          description: '`activo`, `pausado`, `con_error` o `excluido`.'
+        estado_nombre:
+          type: string
+        alertas_abiertas:
+          type: integer
+        ultimo_chequeo:
+          type: string
+          format: date-time
+          nullable: true
+        ultimo_cambio:
+          type: string
+          format: date-time
+          nullable: true
+        fallos_consecutivos:
+          type: integer
+        ultimo_error:
+          type: string
+          description: Vacío si no falló.
+        se_puede_chequear:
+          type: boolean
+          readOnly: true
+          description: '`false` en las excluidas: no llevan «Chequear ahora».'
+      required:
+      - alertas_abiertas
+      - estado
+      - estado_nombre
+      - fallos_consecutivos
+      - id
+      - instituto
+      - se_puede_chequear
+      - ultimo_cambio
+      - ultimo_chequeo
+      - ultimo_error
+      - url
+    FuentesMonitoreo:
+      type: object
+      description: La lista de fuentes de `/panel/monitoreo/`.
+      properties:
+        estado:
+          type: string
+          description: El que se aplicó; vacío si son todas.
+        estados:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        fuentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/FuenteMonitoreo'
+      required:
+      - estado
+      - estados
+      - fuentes
+      - pagina
+      - paginas
     GestionEnum:
       enum:
       - privada

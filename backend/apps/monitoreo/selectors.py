@@ -74,6 +74,15 @@ FILTROS_ALERTAS = {
 FILTRO_ALERTAS_INICIAL = "abiertas"
 ALERTAS_POR_PAGINA = 15
 
+# Filtros de las fuentes, con etiquetas cortas.
+ETIQUETAS_ESTADO_FUENTE = {
+    MonitorFuente.Estado.ACTIVO: "Activos",
+    MonitorFuente.Estado.PAUSADO: "Pausados",
+    MonitorFuente.Estado.CON_ERROR: "Con error",
+    MonitorFuente.Estado.EXCLUIDO: "Excluidos",
+}
+FUENTES_POR_PAGINA = 25
+
 # Fuentes con error primero; después activas, pausadas y excluidas.
 ORDEN_ESTADO_FUENTE = Case(
     When(estado=MonitorFuente.Estado.CON_ERROR, then=Value(0)),
@@ -158,6 +167,23 @@ def fuentes_monitoreo(estado=""):
         ),
         orden_estado=ORDEN_ESTADO_FUENTE,
     ).order_by("orden_estado", "instituto__nombre", "url")
+
+
+def pagina_fuentes(estado="", pagina=None):
+    """Fuentes vigiladas del panel (web y app), de a 25.
+
+    Un estado desconocido las trae todas y una página inexistente, la
+    más cercana.
+    """
+    if estado not in MonitorFuente.Estado.values:
+        estado = ""
+    return {
+        "estado": estado,
+        "estados": list(ETIQUETAS_ESTADO_FUENTE.items()),
+        "pagina": Paginator(
+            fuentes_monitoreo(estado), FUENTES_POR_PAGINA
+        ).get_page(pagina),
+    }
 
 
 def ultima_corrida():

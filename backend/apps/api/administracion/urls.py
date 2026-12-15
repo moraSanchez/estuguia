@@ -41,4 +41,17 @@ urlpatterns = [
         views.CerrarAlertaView.as_view(),
         name="cerrar-alerta",
     ),
+    path(
+        "monitoreo/fuentes/", views.FuentesView.as_view(), name="fuentes"
+    ),
+    path(
+        "monitoreo/fuentes/importar/",
+        views.ImportarSitiosView.as_view(),
+        name="importar-sitios",
+    ),
+    path(
+        "monitoreo/fuentes/<int:pk>/chequear/",
+        views.ChequearFuenteView.as_view(),
+        name="chequear-fuente",
+    ),
 ]
