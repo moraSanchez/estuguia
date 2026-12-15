@@ -54,4 +54,11 @@ urlpatterns = [
         views.ChequearFuenteView.as_view(),
         name="chequear-fuente",
     ),
+    path("leads/", views.LeadsView.as_view(), name="leads"),
+    path(
+        "leads/reenviar/",
+        views.ReenviarLeadsView.as_view(),
+        name="reenviar-leads",
+    ),
+    path("leads/<int:pk>/", views.LeadView.as_view(), name="lead"),
 ]

@@ -22,6 +22,8 @@ import ar.com.estuguia.data.model.FuentesMonitoreo
 import ar.com.estuguia.data.model.GoogleRequest
 import ar.com.estuguia.data.model.Inicio
 import ar.com.estuguia.data.model.InstitutoFicha
+import ar.com.estuguia.data.model.LeadDetalle
+import ar.com.estuguia.data.model.LeadsPanel
 import ar.com.estuguia.data.model.LoginRequest
 import ar.com.estuguia.data.model.LogoutRequest
 import ar.com.estuguia.data.model.MensajeNuevo
@@ -40,6 +42,7 @@ import ar.com.estuguia.data.model.PerfilResumen
 import ar.com.estuguia.data.model.Publicacion
 import ar.com.estuguia.data.model.PublicacionCarreras
 import ar.com.estuguia.data.model.PublicarCarrerasRequest
+import ar.com.estuguia.data.model.ReenviarLeadsRequest
 import ar.com.estuguia.data.model.Reenvio
 import ar.com.estuguia.data.model.Regeneracion
 import ar.com.estuguia.data.model.RegistroPendiente
@@ -143,6 +146,23 @@ interface EstuGuiaApi {
     /** Consulta el sitio en el momento: puede tardar. 404 si ya no existe o está excluida. */
     @POST("admin/monitoreo/fuentes/{id}/chequear/")
     suspend fun chequearFuente(@Path("id") id: Int): MensajePanel
+
+    /** 25 por página. 403 si la cuenta no tiene permiso para ver solicitudes. */
+    @GET("admin/leads/")
+    suspend fun leads(
+        @Query("estado") estado: String?,
+        @Query("q") texto: String?,
+        @Query("orden") orden: String,
+        @Query("page") pagina: Int,
+    ): LeadsPanel
+
+    /** 404 si ya no existe. */
+    @GET("admin/leads/{id}/")
+    suspend fun lead(@Path("id") id: Int): LeadDetalle
+
+    /** Manda los correos en el momento: puede tardar. */
+    @POST("admin/leads/reenviar/")
+    suspend fun reenviarLeads(@Body cuerpo: ReenviarLeadsRequest): MensajePanel
 
     // --- Autenticación ------------------------------------------------
 

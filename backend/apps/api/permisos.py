@@ -1,6 +1,8 @@
 """Permisos compartidos de la API."""
 from rest_framework.permissions import BasePermission
 
+from apps.interacciones.auditoria import puede_ver_leads
+
 
 def es_equipo(usuario):
     """Equipo de EstuGuía: staff o superusuario activo.
@@ -28,3 +30,12 @@ class EsEquipo(BasePermission):
 
     def has_permission(self, request, view):
         return es_equipo(request.user)
+
+
+class PuedeVerLeads(BasePermission):
+    """Permiso de Django para ver leads; se suma a ``EsEquipo``."""
+
+    message = "No tenés permiso para ver las solicitudes de información."
+
+    def has_permission(self, request, view):
+        return puede_ver_leads(request.user)

@@ -2,11 +2,15 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from django.utils.timesince import timeuntil
+
 from apps.api.catalogo.serializers import OpcionSerializer
 from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo.selectors import etiqueta_sede, sedes_de_instituto
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad.models import alias
+from apps.interacciones.auditoria import duracion
+from apps.interacciones.services import ESTADOS_A_ENVIAR
 from apps.monitoreo.models import MonitorFuente
 from apps.monitoreo.services import ESTADOS_ABIERTOS
 
@@ -483,3 +487,144 @@ class FuentesMonitoreoSerializer(serializers.Serializer):
     pagina = serializers.IntegerField()
     paginas = serializers.IntegerField()
     fuentes = FuenteMonitoreoSerializer(many=True)
+
+
+# ---------------------------------------------------------------------
+# Solicitudes de información (leads)
+# ---------------------------------------------------------------------
+class _LeadSerializer(serializers.Serializer):
+    """Lo común a la lista y al detalle. Nunca el texto de los mensajes."""
+
+    id = serializers.IntegerField()
+    estudiante = serializers.SerializerMethodField(
+        help_text="`null` si revocó su consentimiento."
+    )
+    email = serializers.SerializerMethodField(
+        help_text="`null` si revocó su consentimiento."
+    )
+    carrera = serializers.CharField(source="carrera.nombre")
+    instituto = serializers.CharField(source="carrera.instituto.nombre")
+    estado = serializers.CharField()
+    estado_nombre = serializers.CharField(source="get_estado_display")
+    consentimiento_en = serializers.DateTimeField()
+
+    def get_estudiante(self, lead) -> str | None:
+        return None if lead.revocado_en else lead.usuario.nombre
+
+    def get_email(self, lead) -> str | None:
+        return None if lead.revocado_en else lead.usuario.email
+
+
+class LeadPanelSerializer(_LeadSerializer):
+    cantidad_mensajes = serializers.IntegerField()
+    ultima_actividad = serializers.DateTimeField()
+    primera_respuesta = serializers.SerializerMethodField(
+        help_text="Cuánto tardó el instituto («3 h 20 min»); `null` si no "
+                  "respondió."
+    )
+    se_puede_reenviar = serializers.SerializerMethodField(
+        help_text="Solo las pendientes o con error de envío."
+    )
+
+    def get_primera_respuesta(self, lead) -> str | None:
+        if lead.primera_respuesta_en is None:
+            return None
+        return duracion(lead.primera_respuesta_en - lead.consentimiento_en)
+
+    def get_se_puede_reenviar(self, lead) -> bool:
+        return lead.estado in ESTADOS_A_ENVIAR and not lead.revocado_en
+
+
+class LeadsPanelSerializer(serializers.Serializer):
+    """Las solicitudes de información, como la lista del Django Admin."""
+
+    total = serializers.IntegerField(help_text="Con los filtros aplicados.")
+    estado = serializers.CharField(
+        help_text="El que se aplicó; vacío si son todas."
+    )
+    estados = OpcionSerializer(many=True)
+    orden = serializers.CharField(help_text="El que se aplicó.")
+    ordenes = OpcionSerializer(many=True)
+    pagina = serializers.IntegerField()
+    paginas = serializers.IntegerField()
+    leads = LeadPanelSerializer(many=True)
+
+
+class EventoLeadSerializer(serializers.Serializer):
+    fecha = serializers.DateTimeField()
+    actor = serializers.CharField(
+        help_text="`estudiante`, `instituto` o `sistema`."
+    )
+    accion = serializers.CharField()
+    detalles = serializers.ListField(child=serializers.CharField())
+    tipo = serializers.CharField(
+        help_text="`ok`, `mensaje`, `neutro` o `alerta`."
+    )
+
+
+class LeadDetalleSerializer(_LeadSerializer):
+    """La auditoría de un lead: solo metadatos (Ley 25.326).
+
+    Recibe el lead y, en el contexto, ``auditoria``
+    (``resumen_auditoria``).
+    """
+
+    carrera_id = serializers.IntegerField()
+    instituto_id = serializers.IntegerField(source="carrera.instituto_id")
+    cantidad_mensajes = serializers.SerializerMethodField()
+    cantidad_estudiante = serializers.SerializerMethodField()
+    cantidad_instituto = serializers.SerializerMethodField()
+    primera_respuesta = serializers.SerializerMethodField(
+        help_text="`null` si el instituto no respondió."
+    )
+    visto_en = serializers.DateTimeField(allow_null=True)
+    cerrado_en = serializers.DateTimeField(allow_null=True)
+    revocado_en = serializers.DateTimeField(allow_null=True)
+    enlace_vence_en = serializers.DateTimeField(
+        source="token_vence_en", allow_null=True
+    )
+    enlace_vencido = serializers.SerializerMethodField()
+    enlace_vence_en_texto = serializers.SerializerMethodField(
+        help_text="«2 semanas, 3 días»; vacío si venció o no vence."
+    )
+    eventos = serializers.SerializerMethodField(
+        help_text="Del más viejo al más nuevo."
+    )
+
+    @property
+    def _auditoria(self):
+        return self.context["auditoria"]
+
+    def get_cantidad_mensajes(self, lead) -> int:
+        return self._auditoria["cantidad_mensajes"]
+
+    def get_cantidad_estudiante(self, lead) -> int:
+        return self._auditoria["cantidad_estudiante"]
+
+    def get_cantidad_instituto(self, lead) -> int:
+        return self._auditoria["cantidad_instituto"]
+
+    def get_primera_respuesta(self, lead) -> str | None:
+        return self._auditoria["primera_respuesta"]
+
+    def get_enlace_vencido(self, lead) -> bool:
+        return self._auditoria["token_vencido"]
+
+    def get_enlace_vence_en_texto(self, lead) -> str:
+        if lead.token_vence_en is None or self._auditoria["token_vencido"]:
+            return ""
+        return timeuntil(lead.token_vence_en)
+
+    @extend_schema_field(EventoLeadSerializer(many=True))
+    def get_eventos(self, lead):
+        return EventoLeadSerializer(
+            self._auditoria["eventos"], many=True
+        ).data
+
+
+class ReenviarLeadsSerializer(serializers.Serializer):
+    leads = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=2147483647),
+        allow_empty=False,
+        help_text="Ids de las solicitudes elegidas.",
+    )

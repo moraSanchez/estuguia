@@ -371,8 +371,8 @@ class AdminTests:
 
         assert respuesta.status_code == 200
         fila = respuesta.context["cl"].result_list[0]
-        assert fila._cantidad_mensajes == 2
-        assert fila._primera_respuesta is not None
+        assert fila.cantidad_mensajes == 2
+        assert fila.primera_respuesta_en is not None
 
     def test_detalle_no_muestra_el_texto_de_los_mensajes(
         self, cliente_admin, lead

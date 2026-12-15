@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.QuestionAnswer
 import androidx.compose.material.icons.outlined.Radar
@@ -181,6 +182,9 @@ enum class SeccionPanel(val etiqueta: String, val icono: ImageVector) {
     Catalogo("Catálogo", Icons.Outlined.School),
     Moderacion("Moderación", Icons.Outlined.VerifiedUser),
     Monitoreo("Monitoreo", Icons.Outlined.Radar),
+
+    /** En la web están en el Django Admin. */
+    Solicitudes("Solicitudes", Icons.Outlined.Inbox),
 }
 
 @Composable
@@ -192,7 +196,7 @@ internal fun PestanasPanel(
     onElegir: (SeccionPanel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Si no entran todas, se deslizan; las dos últimas arrancan a la vista.
+    // Si no entran todas, se deslizan; las últimas arrancan a la vista.
     val alFinal = elegida.ordinal >= SeccionPanel.entries.size / 2
     Row(
         modifier

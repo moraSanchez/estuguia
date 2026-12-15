@@ -306,3 +306,82 @@ data class FuenteEditor(
 /** Respuesta de guardar, publicar y dar de baja, con el mensaje de la web. */
 @Serializable
 data class CarreraGuardada(val mensaje: String, val carrera: CarreraEditor)
+
+/**
+ * `GET admin/leads/` (schema `LeadsPanel`): las solicitudes de información.
+ * Nunca trae el texto de los mensajes.
+ */
+@Serializable
+data class LeadsPanel(
+    /** Con los filtros aplicados. */
+    val total: Int,
+    /** El que se aplicó; vacío si son todas. */
+    val estado: String,
+    val estados: List<Opcion>,
+    val orden: String,
+    val ordenes: List<Opcion>,
+    val pagina: Int,
+    val paginas: Int,
+    val leads: List<LeadPanel>,
+)
+
+@Serializable
+data class LeadPanel(
+    val id: Int,
+    /** `null`, igual que el correo, si revocó su consentimiento. */
+    val estudiante: String? = null,
+    val email: String? = null,
+    val carrera: String,
+    val instituto: String,
+    /** Ver `EstadoLead`. */
+    val estado: String,
+    @SerialName("estado_nombre") val estadoNombre: String,
+    @SerialName("consentimiento_en") val consentimientoEn: String,
+    @SerialName("cantidad_mensajes") val cantidadMensajes: Int,
+    @SerialName("ultima_actividad") val ultimaActividad: String,
+    /** «3 h 20 min»; `null` si el instituto no respondió. */
+    @SerialName("primera_respuesta") val primeraRespuesta: String? = null,
+    @SerialName("se_puede_reenviar") val sePuedeReenviar: Boolean,
+)
+
+/** `GET admin/leads/{id}/` (schema `LeadDetalle`): solo metadatos. */
+@Serializable
+data class LeadDetalle(
+    val id: Int,
+    val estudiante: String? = null,
+    val email: String? = null,
+    val carrera: String,
+    @SerialName("carrera_id") val carreraId: Int,
+    val instituto: String,
+    @SerialName("instituto_id") val institutoId: Int,
+    val estado: String,
+    @SerialName("estado_nombre") val estadoNombre: String,
+    @SerialName("consentimiento_en") val consentimientoEn: String,
+    @SerialName("cantidad_mensajes") val cantidadMensajes: Int,
+    @SerialName("cantidad_estudiante") val cantidadEstudiante: Int,
+    @SerialName("cantidad_instituto") val cantidadInstituto: Int,
+    @SerialName("primera_respuesta") val primeraRespuesta: String? = null,
+    @SerialName("visto_en") val vistoEn: String? = null,
+    @SerialName("cerrado_en") val cerradoEn: String? = null,
+    @SerialName("revocado_en") val revocadoEn: String? = null,
+    @SerialName("enlace_vence_en") val enlaceVenceEn: String? = null,
+    @SerialName("enlace_vencido") val enlaceVencido: Boolean,
+    /** «2 semanas, 3 días»; vacío si venció o no vence. */
+    @SerialName("enlace_vence_en_texto") val enlaceVenceEnTexto: String,
+    /** Del más viejo al más nuevo. */
+    val eventos: List<EventoLead>,
+)
+
+@Serializable
+data class EventoLead(
+    val fecha: String,
+    /** `estudiante`, `instituto` o `sistema`. */
+    val actor: String,
+    val accion: String,
+    val detalles: List<String>,
+    /** `ok`, `mensaje`, `neutro` o `alerta`. */
+    val tipo: String,
+)
+
+@Serializable
+data class ReenviarLeadsRequest(val leads: List<Int>)

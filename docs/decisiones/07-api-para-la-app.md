@@ -82,6 +82,9 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 16 | `monitoreo/fuentes/` | `EsEquipo` | Las fuentes vigiladas por estado (25 por página) |
 | 16 | `monitoreo/fuentes/{id}/chequear/` | `EsEquipo` | «Chequear ahora»: consulta el sitio en el momento |
 | 16 | `monitoreo/fuentes/importar/` | `EsEquipo` | Agrega los sitios de institutos que todavía no se vigilan |
+| 17 | `leads/` | `EsEquipo` + `PuedeVerLeads` | Las solicitudes de información, con estado, búsqueda y orden (25 por página) |
+| 17 | `leads/{id}/` | `EsEquipo` + `PuedeVerLeads` | La auditoría de una solicitud: hitos e historial, sin el texto de los mensajes |
+| 17 | `leads/reenviar/` | `EsEquipo` + `PuedeVerLeads` | `{leads: [ids]}`: reenvía las pendientes o con error de envío |
 
 **`EsEquipo`** (`apps/api/permisos.py`) aplica la misma regla que
 `/panel/`: cuenta activa con `is_staff` o `is_superuser`. El `rol` por sí
@@ -139,8 +142,19 @@ sitio, la app le da hasta 90 s. Si el sitio no responde, devuelve 200 con
 nivel `aviso`; si la fuente no existe o está excluida, 404. Importar no
 consulta los sitios.
 
-Plan: leads (17), institutos y convenios (18 y 19) y
-cierre (20).
+**Solicitudes de información** (Bloque 17). En la web no están en
+`/panel/` sino en el Django Admin, así que la app replica esa pantalla. La
+lista y la auditoría están en `interacciones/auditoria.py` y el reenvío en
+`interacciones/services.py` (`reenviar_leads`); el admin usa las mismas
+funciones. Como son datos personales, `PuedeVerLeads` exige además el
+permiso de Django `interacciones.view_lead` (o `change_lead`), igual que el
+admin; sin él, 403. El texto de los mensajes nunca se manda y, si la
+persona revocó su consentimiento, tampoco su nombre ni su correo
+(Ley 25.326). Por eso la app tampoco encuentra esas solicitudes buscando
+por correo. Reenviar manda correos a los institutos: la app pide
+confirmación.
+
+Plan: institutos y convenios (18 y 19) y cierre (20).
 
 ## Endpoints que cambiaron
 

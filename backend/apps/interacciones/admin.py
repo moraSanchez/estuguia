@@ -5,13 +5,10 @@ El detalle de un lead usa la plantilla
 auditoría y el hilo en formato conversación, todo de solo lectura.
 """
 from django.contrib import admin, messages
-from django.db.models import Count, Max, Min, Q
-from django.db.models.functions import Coalesce
 from django.urls import NoReverseMatch, reverse
-from django.utils import timezone
 
-from . import services
-from .models import Lead, MensajeLead
+from . import auditoria, services
+from .models import Lead
 
 
 def _url_admin(obj):
@@ -28,134 +25,17 @@ def _url_admin(obj):
         return None
 
 
-ACTOR_ESTUDIANTE = "estudiante"
-ACTOR_INSTITUTO = "instituto"
-ACTOR_SISTEMA = "sistema"
-
-
-def _evento(fecha, actor, accion, detalles=(), tipo="neutro"):
+def _auditoria(lead):
+    """La auditoría compartida más los enlaces propios del admin."""
+    datos = auditoria.resumen_auditoria(lead)
     return {
-        "fecha": fecha,
-        "actor": actor,
-        "accion": accion,
-        "detalles": list(detalles),
-        "tipo": tipo,
-    }
-
-
-def _lectura(mensaje):
-    if mensaje.leido_en:
-        leido = timezone.localtime(mensaje.leido_en)
-        return f"Leído el {leido:%d/%m/%Y %H:%M}"
-    return "No leído"
-
-
-def historial_actividad(lead, mensajes):
-    """Línea de tiempo del lead con metadatos, sin el texto de los mensajes.
-
-    Minimización de datos (Ley 25.326): el equipo audita que hubo
-    contacto, quién lo hizo, cuándo y si se leyó, pero no lee la
-    conversación privada entre la persona y el instituto.
-    """
-    eventos = [_evento(
-        lead.consentimiento_en, ACTOR_ESTUDIANTE,
-        "Solicitud de información con consentimiento",
-        ["Autorizó compartir nombre y correo"], "ok",
-    )]
-    respuestas_instituto = 0
-    for indice, mensaje in enumerate(mensajes):
-        largo = f"{len(mensaje.cuerpo)} caracteres"
-        if mensaje.remitente_tipo == MensajeLead.Remitente.ESTUDIANTE:
-            accion = (
-                "Consulta inicial enviada" if indice == 0
-                else "Réplica enviada por el estudiante"
-            )
-            actor = ACTOR_ESTUDIANTE
-        else:
-            respuestas_instituto += 1
-            accion = (
-                "Respuesta enviada por el instituto"
-                if respuestas_instituto == 1
-                else "Nueva respuesta del instituto"
-            )
-            actor = ACTOR_INSTITUTO
-        eventos.append(_evento(
-            mensaje.creado_en, actor, accion, [largo, _lectura(mensaje)],
-            "mensaje",
-        ))
-    if lead.visto_en:
-        eventos.append(_evento(
-            lead.visto_en, ACTOR_INSTITUTO,
-            "Consulta vista por el instituto", ["Primera apertura"], "ok",
-        ))
-    if lead.cerrado_en:
-        eventos.append(_evento(
-            lead.cerrado_en, ACTOR_ESTUDIANTE, "Consulta cerrada",
-            ["No admite mensajes nuevos"], "neutro",
-        ))
-    if lead.revocado_en:
-        eventos.append(_evento(
-            lead.revocado_en, ACTOR_ESTUDIANTE, "Consentimiento revocado",
-            ["Ley 25.326: datos personales ocultos y conversación bloqueada"],
-            "alerta",
-        ))
-    # Mismo instante: el orden en que se agregaron (estable).
-    return sorted(eventos, key=lambda e: e["fecha"])
-
-
-def resumen_auditoria(lead):
-    """Datos del detalle de un lead para la plantilla del admin.
-
-    No incluye el texto de los mensajes: solo metadatos.
-    """
-    mensajes = list(lead.mensajes.order_by("creado_en", "pk"))
-    primera = next(
-        (
-            m for m in mensajes
-            if m.remitente_tipo == MensajeLead.Remitente.INSTITUTO
+        **datos,
+        "url_usuario": (
+            None if datos["anonimo"] else _url_admin(lead.usuario)
         ),
-        None,
-    )
-    ahora = timezone.now()
-    revocado = lead.revocado_en is not None
-    return {
-        "lead": lead,
-        "eventos": historial_actividad(lead, mensajes),
-        "cantidad_mensajes": len(mensajes),
-        "cantidad_estudiante": sum(
-            m.remitente_tipo == MensajeLead.Remitente.ESTUDIANTE
-            for m in mensajes
-        ),
-        "cantidad_instituto": sum(
-            m.remitente_tipo == MensajeLead.Remitente.INSTITUTO
-            for m in mensajes
-        ),
-        "primera_respuesta": (
-            _duracion(primera.creado_en - lead.consentimiento_en)
-            if primera else None
-        ),
-        "primera_respuesta_en": primera.creado_en if primera else None,
-        "token_vencido": (
-            lead.token_vence_en is not None and lead.token_vence_en <= ahora
-        ),
-        # Revocado: no se muestran nombre ni correo de la persona.
-        "anonimo": revocado,
-        "url_usuario": None if revocado else _url_admin(lead.usuario),
         "url_carrera": _url_admin(lead.carrera),
         "url_instituto": _url_admin(lead.carrera.instituto),
     }
-
-
-def _duracion(delta):
-    """«3 h 20 min», «2 d 4 h»: legible en el listado."""
-    minutos = int(delta.total_seconds() // 60)
-    dias, minutos = divmod(minutos, 60 * 24)
-    horas, minutos = divmod(minutos, 60)
-    if dias:
-        return f"{dias} d {horas} h"
-    if horas:
-        return f"{horas} h {minutos} min"
-    return f"{minutos} min"
 
 
 @admin.register(Lead)
@@ -187,33 +67,20 @@ class LeadAdmin(admin.ModelAdmin):
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         lead = (
-            Lead.objects.select_related("usuario", "carrera__instituto")
-            .filter(pk=object_id)
-            .first()
+            auditoria.lead_para_auditar(object_id)
             if str(object_id).isdigit() else None
         )
         if lead is not None:
             extra_context = {
                 **(extra_context or {}),
-                "auditoria": resumen_auditoria(lead),
+                "auditoria": _auditoria(lead),
             }
         return super().change_view(
             request, object_id, form_url, extra_context=extra_context
         )
 
     def get_queryset(self, request):
-        return super().get_queryset(request).annotate(
-            _cantidad_mensajes=Count("mensajes"),
-            _ultima_actividad=Coalesce(
-                Max("mensajes__creado_en"), "consentimiento_en"
-            ),
-            _primera_respuesta=Min(
-                "mensajes__creado_en",
-                filter=Q(
-                    mensajes__remitente_tipo=MensajeLead.Remitente.INSTITUTO
-                ),
-            ),
-        )
+        return auditoria.leads_con_actividad(super().get_queryset(request))
 
     @admin.display(description="estudiante", ordering="usuario__email")
     def estudiante(self, lead):
@@ -225,24 +92,26 @@ class LeadAdmin(admin.ModelAdmin):
     def instituto(self, lead):
         return lead.carrera.instituto
 
-    @admin.display(description="mensajes", ordering="_cantidad_mensajes")
+    @admin.display(description="mensajes", ordering="cantidad_mensajes")
     def cantidad_mensajes(self, lead):
-        return lead._cantidad_mensajes
+        return lead.cantidad_mensajes
 
     @admin.display(
-        description="última actividad", ordering="_ultima_actividad"
+        description="última actividad", ordering="ultima_actividad"
     )
     def ultima_actividad(self, lead):
-        return lead._ultima_actividad
+        return lead.ultima_actividad
 
     @admin.display(
         description="1.ª respuesta del instituto",
-        ordering="_primera_respuesta",
+        ordering="primera_respuesta_en",
     )
     def primera_respuesta(self, lead):
-        if lead._primera_respuesta is None:
+        if lead.primera_respuesta_en is None:
             return "—"
-        return _duracion(lead._primera_respuesta - lead.consentimiento_en)
+        return auditoria.duracion(
+            lead.primera_respuesta_en - lead.consentimiento_en
+        )
 
     def has_add_permission(self, request):
         return False
@@ -256,13 +125,8 @@ class LeadAdmin(admin.ModelAdmin):
 
     @admin.action(description="Reenviar las solicitudes seleccionadas")
     def reenviar(self, request, queryset):
-        enviados = sum(
-            services.enviar_lead(lead)
-            for lead in queryset.filter(estado__in=services.ESTADOS_A_ENVIAR)
-        )
+        nivel, texto = services.reenviar_leads(queryset)
         self.message_user(
-            request,
-            f"Se enviaron {enviados} solicitud(es). Las enviadas o "
-            "revocadas no se reenvían.",
-            messages.SUCCESS if enviados else messages.WARNING,
+            request, texto,
+            messages.SUCCESS if nivel == "exito" else messages.WARNING,
         )

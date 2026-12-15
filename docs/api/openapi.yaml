@@ -197,6 +197,114 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublicacionCarreras'
           description: ''
+  /api/v1/admin/leads/:
+    get:
+      operationId: admin_leads_list
+      description: Los leads, como en el Django Admin (25 por página). Además de ser
+        del equipo, la cuenta necesita el permiso `interacciones.view_lead`; si no,
+        403. Si la persona revocó su consentimiento, no se mandan su nombre ni su
+        correo.
+      summary: Solicitudes de información
+      parameters:
+      - in: query
+        name: estado
+        schema:
+          type: string
+          enum:
+          - cerrado
+          - en_conversacion
+          - enviado
+          - error_envio
+          - pendiente
+          - revocado
+          - visto_por_instituto
+        description: Sin este parámetro, todas.
+      - in: query
+        name: orden
+        schema:
+          type: string
+          enum:
+          - actividad
+          - antiguas
+          - mensajes
+          - recientes
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Carrera, instituto o correo.
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadsPanel'
+          description: ''
+  /api/v1/admin/leads/{id}/:
+    get:
+      operationId: admin_leads_retrieve
+      description: 'Solo metadatos: quién escribió, cuándo y si se leyó. El texto
+        de los mensajes es privado y nunca se manda.'
+      summary: Auditoría de una solicitud
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Administración
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadDetalle'
+          description: ''
+        '404':
+          description: La solicitud no existe.
+  /api/v1/admin/leads/reenviar/:
+    post:
+      operationId: admin_leads_reenviar_create
+      description: Manda el correo al instituto de las que están pendientes o con
+        error de envío; las demás se ignoran.
+      summary: Reenviar solicitudes
+      tags:
+      - Administración
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReenviarLeads'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReenviarLeads'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReenviarLeads'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensajePanel'
+          description: ''
   /api/v1/admin/moderacion/:
     get:
       operationId: admin_moderacion_retrieve
@@ -2972,6 +3080,30 @@ components:
         * `cerrado` - Cerrado
         * `error_envio` - Error de envío
         * `revocado` - Consentimiento revocado
+    EventoLead:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date-time
+        actor:
+          type: string
+          description: '`estudiante`, `instituto` o `sistema`.'
+        accion:
+          type: string
+        detalles:
+          type: array
+          items:
+            type: string
+        tipo:
+          type: string
+          description: '`ok`, `mensaje`, `neutro` o `alerta`.'
+      required:
+      - accion
+      - actor
+      - detalles
+      - fecha
+      - tipo
     Favorito:
       type: object
       properties:
@@ -3413,6 +3545,160 @@ components:
       - gestion_nombre
       - id
       - nombre
+    LeadDetalle:
+      type: object
+      description: |-
+        La auditoría de un lead: solo metadatos (Ley 25.326).
+
+        Recibe el lead y, en el contexto, ``auditoria``
+        (``resumen_auditoria``).
+      properties:
+        id:
+          type: integer
+        estudiante:
+          type: string
+          nullable: true
+          readOnly: true
+          description: '`null` si revocó su consentimiento.'
+        email:
+          type: string
+          nullable: true
+          readOnly: true
+          description: '`null` si revocó su consentimiento.'
+        carrera:
+          type: string
+        instituto:
+          type: string
+        estado:
+          type: string
+        estado_nombre:
+          type: string
+        consentimiento_en:
+          type: string
+          format: date-time
+        carrera_id:
+          type: integer
+        instituto_id:
+          type: integer
+        cantidad_mensajes:
+          type: integer
+          readOnly: true
+        cantidad_estudiante:
+          type: integer
+          readOnly: true
+        cantidad_instituto:
+          type: integer
+          readOnly: true
+        primera_respuesta:
+          type: string
+          nullable: true
+          readOnly: true
+          description: '`null` si el instituto no respondió.'
+        visto_en:
+          type: string
+          format: date-time
+          nullable: true
+        cerrado_en:
+          type: string
+          format: date-time
+          nullable: true
+        revocado_en:
+          type: string
+          format: date-time
+          nullable: true
+        enlace_vence_en:
+          type: string
+          format: date-time
+          nullable: true
+        enlace_vencido:
+          type: boolean
+          readOnly: true
+        enlace_vence_en_texto:
+          type: string
+          readOnly: true
+          description: «2 semanas, 3 días»; vacío si venció o no vence.
+        eventos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventoLead'
+          readOnly: true
+          description: Del más viejo al más nuevo.
+      required:
+      - cantidad_estudiante
+      - cantidad_instituto
+      - cantidad_mensajes
+      - carrera
+      - carrera_id
+      - cerrado_en
+      - consentimiento_en
+      - email
+      - enlace_vence_en
+      - enlace_vence_en_texto
+      - enlace_vencido
+      - estado
+      - estado_nombre
+      - estudiante
+      - eventos
+      - id
+      - instituto
+      - instituto_id
+      - primera_respuesta
+      - revocado_en
+      - visto_en
+    LeadPanel:
+      type: object
+      description: Lo común a la lista y al detalle. Nunca el texto de los mensajes.
+      properties:
+        id:
+          type: integer
+        estudiante:
+          type: string
+          nullable: true
+          readOnly: true
+          description: '`null` si revocó su consentimiento.'
+        email:
+          type: string
+          nullable: true
+          readOnly: true
+          description: '`null` si revocó su consentimiento.'
+        carrera:
+          type: string
+        instituto:
+          type: string
+        estado:
+          type: string
+        estado_nombre:
+          type: string
+        consentimiento_en:
+          type: string
+          format: date-time
+        cantidad_mensajes:
+          type: integer
+        ultima_actividad:
+          type: string
+          format: date-time
+        primera_respuesta:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Cuánto tardó el instituto («3 h 20 min»); `null` si no respondió.
+        se_puede_reenviar:
+          type: boolean
+          readOnly: true
+          description: Solo las pendientes o con error de envío.
+      required:
+      - cantidad_mensajes
+      - carrera
+      - consentimiento_en
+      - email
+      - estado
+      - estado_nombre
+      - estudiante
+      - id
+      - instituto
+      - primera_respuesta
+      - se_puede_reenviar
+      - ultima_actividad
     LeadResumen:
       type: object
       description: Solicitud de información vigente de la persona (RF10).
@@ -3433,6 +3719,44 @@ components:
       - consentimiento_en
       - estado
       - id
+    LeadsPanel:
+      type: object
+      description: Las solicitudes de información, como la lista del Django Admin.
+      properties:
+        total:
+          type: integer
+          description: Con los filtros aplicados.
+        estado:
+          type: string
+          description: El que se aplicó; vacío si son todas.
+        estados:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        orden:
+          type: string
+          description: El que se aplicó.
+        ordenes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcion'
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        leads:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadPanel'
+      required:
+      - estado
+      - estados
+      - leads
+      - orden
+      - ordenes
+      - pagina
+      - paginas
+      - total
     LineaCambio:
       type: object
       properties:
@@ -4434,6 +4758,18 @@ components:
           format: email
       required:
       - email
+    ReenviarLeads:
+      type: object
+      properties:
+        leads:
+          type: array
+          items:
+            type: integer
+            maximum: 2147483647
+            minimum: 1
+          description: Ids de las solicitudes elegidas.
+      required:
+      - leads
     Reenvio:
       type: object
       description: Respuesta del reenvío (mismos textos que la web).

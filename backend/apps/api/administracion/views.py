@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from django.core.exceptions import ValidationError
 from django.forms.models import model_to_dict
 
-from apps.api.permisos import EsEquipo
+from apps.api.permisos import EsEquipo, PuedeVerLeads
 from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo import services as catalogo_services
 from apps.catalogo.forms import (
@@ -29,6 +29,9 @@ from apps.catalogo.forms import (
 from apps.catalogo.models import OfertaSede
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
+from apps.interacciones import auditoria as leads_auditoria
+from apps.interacciones import services as interacciones_services
+from apps.interacciones.models import Lead
 from apps.monitoreo import selectors as monitoreo_selectors
 from apps.monitoreo import services as monitoreo_services
 
@@ -40,6 +43,8 @@ from .serializers import (
     CarreraGuardadaSerializer,
     CerrarAlertaSerializer,
     FuentesMonitoreoSerializer,
+    LeadDetalleSerializer,
+    LeadsPanelSerializer,
     MensajePanelSerializer,
     ModeracionHechaSerializer,
     ModeracionSerializer,
@@ -47,6 +52,7 @@ from .serializers import (
     OpcionesEditorSerializer,
     PublicacionCarrerasSerializer,
     PublicarCarrerasSerializer,
+    ReenviarLeadsSerializer,
     ResumenPanelSerializer,
     RevisionCatalogoSerializer,
 )
@@ -527,3 +533,99 @@ class ChequearFuenteView(_EquipoView):
         if mensaje is None:
             raise NotFound(monitoreo_services.FUENTE_INEXISTENTE)
         return _mensaje(mensaje)
+
+
+class _LeadsView(_EquipoView):
+    """Son datos personales: pide el mismo permiso que el Django Admin."""
+
+    permission_classes = [EsEquipo, PuedeVerLeads]
+
+
+class LeadsView(_LeadsView):
+    @extend_schema(
+        operation_id="admin_leads_list",
+        tags=ETIQUETA,
+        summary="Solicitudes de información",
+        description="Los leads, como en el Django Admin (25 por página). "
+                    "Además de ser del equipo, la cuenta necesita el permiso "
+                    "`interacciones.view_lead`; si no, 403. Si la persona "
+                    "revocó su consentimiento, no se mandan su nombre ni su "
+                    "correo.",
+        parameters=[
+            OpenApiParameter(
+                "estado", str, enum=list(Lead.Estado.values),
+                description="Sin este parámetro, todas.",
+            ),
+            OpenApiParameter(
+                "q", str, description="Carrera, instituto o correo."
+            ),
+            OpenApiParameter(
+                "orden", str, enum=list(leads_auditoria.ORDENES_LEADS)
+            ),
+            OpenApiParameter("page", int),
+        ],
+        responses=LeadsPanelSerializer,
+    )
+    def get(self, request):
+        parametros = request.query_params
+        datos = leads_auditoria.pagina_leads(
+            estado=parametros.get("estado", ""),
+            texto=parametros.get("q", ""),
+            orden=parametros.get("orden", ""),
+            pagina=parametros.get("page"),
+        )
+        pagina = datos["pagina"]
+        return Response(LeadsPanelSerializer({
+            "total": pagina.paginator.count,
+            "estado": datos["estado"],
+            "estados": [
+                {"valor": valor, "etiqueta": etiqueta}
+                for valor, etiqueta in datos["estados"]
+            ],
+            "orden": datos["orden"],
+            "ordenes": [
+                {"valor": valor, "etiqueta": etiqueta}
+                for valor, etiqueta in datos["ordenes"]
+            ],
+            "pagina": pagina.number,
+            "paginas": pagina.paginator.num_pages,
+            "leads": pagina.object_list,
+        }).data)
+
+
+class LeadView(_LeadsView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Auditoría de una solicitud",
+        description="Solo metadatos: quién escribió, cuándo y si se leyó. "
+                    "El texto de los mensajes es privado y nunca se manda.",
+        responses={
+            200: LeadDetalleSerializer,
+            404: OpenApiResponse(description="La solicitud no existe."),
+        },
+    )
+    def get(self, request, pk):
+        lead = leads_auditoria.lead_para_auditar(pk)
+        if lead is None:
+            raise NotFound("Esa solicitud no existe.")
+        return Response(LeadDetalleSerializer(
+            lead,
+            context={"auditoria": leads_auditoria.resumen_auditoria(lead)},
+        ).data)
+
+
+class ReenviarLeadsView(_LeadsView):
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Reenviar solicitudes",
+        description="Manda el correo al instituto de las que están "
+                    "pendientes o con error de envío; las demás se ignoran.",
+        request=ReenviarLeadsSerializer,
+        responses=MensajePanelSerializer,
+    )
+    def post(self, request):
+        entrada = ReenviarLeadsSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        return _mensaje(interacciones_services.reenviar_leads(
+            Lead.objects.filter(pk__in=entrada.validated_data["leads"])
+        ))

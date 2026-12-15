@@ -277,6 +277,22 @@ def enviar_lead(lead):
     return True
 
 
+def reenviar_leads(leads):
+    """Reenvía los leads elegidos por el equipo (admin y app).
+
+    Solo salen los pendientes o con error. Devuelve el mensaje como
+    ``(nivel, texto)``, con nivel ``exito`` o ``aviso``.
+    """
+    enviados = sum(
+        enviar_lead(lead)
+        for lead in leads.filter(estado__in=ESTADOS_A_ENVIAR)
+    )
+    return "exito" if enviados else "aviso", (
+        f"Se enviaron {enviados} solicitud(es). Las enviadas o "
+        "revocadas no se reenvían."
+    )
+
+
 def reenviar_leads_con_error():
     """Reintenta los leads con error de envío. Devuelve (enviados,
     fallidos)."""

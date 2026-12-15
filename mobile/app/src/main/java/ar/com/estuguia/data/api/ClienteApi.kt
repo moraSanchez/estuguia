@@ -23,7 +23,7 @@ object ClienteApi {
 
     private const val TIEMPO_LARGO_SEGUNDOS = 90
 
-    private val RUTAS_LENTAS = listOf("/test/resultado/", "/regenerar/", "/chequear/")
+    private val RUTAS_LENTAS = listOf("/test/resultado/", "/regenerar/", "/chequear/", "/leads/reenviar/")
 
     val json = Json {
         ignoreUnknownKeys = true

@@ -6,14 +6,18 @@ import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraGuardada
 import ar.com.estuguia.data.model.CerrarAlertaRequest
 import ar.com.estuguia.data.model.FuentesMonitoreo
+import ar.com.estuguia.data.model.LeadDetalle
+import ar.com.estuguia.data.model.LeadsPanel
 import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.Moderacion
 import ar.com.estuguia.data.model.Monitoreo
 import ar.com.estuguia.data.model.OpcionesEditor
 import ar.com.estuguia.data.model.PublicarCarrerasRequest
+import ar.com.estuguia.data.model.ReenviarLeadsRequest
 import ar.com.estuguia.data.model.ResumenPanel
 import ar.com.estuguia.data.model.RevisionCatalogo
 import ar.com.estuguia.ui.screens.admin.FiltrosCatalogo
+import ar.com.estuguia.ui.screens.admin.FiltrosLeads
 import kotlinx.serialization.json.JsonObject
 import retrofit2.HttpException
 
@@ -76,6 +80,22 @@ class AdminRepository(
 
     /** Es un aviso si no se pudo acceder al sitio. */
     suspend fun chequearFuente(id: Int): MensajePanel = conPermiso { api.chequearFuente(id) }
+
+    /** Además de ser del equipo, pide el permiso para ver solicitudes. */
+    suspend fun leads(filtros: FiltrosLeads): LeadsPanel = conPermiso {
+        api.leads(
+            estado = filtros.estado.ifEmpty { null },
+            texto = filtros.texto.ifEmpty { null },
+            orden = filtros.orden,
+            pagina = filtros.pagina,
+        )
+    }
+
+    suspend fun lead(id: Int): LeadDetalle = conPermiso { api.lead(id) }
+
+    /** Manda un correo a cada instituto. Es un aviso si no salió ninguno. */
+    suspend fun reenviarLeads(ids: List<Int>): MensajePanel =
+        conPermiso { api.reenviarLeads(ReenviarLeadsRequest(ids)) }
 
     private suspend fun <T> conPermiso(pedir: suspend () -> T): T = try {
         pedir()

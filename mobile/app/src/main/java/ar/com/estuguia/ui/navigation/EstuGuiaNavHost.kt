@@ -47,6 +47,8 @@ import ar.com.estuguia.ui.screens.admin.AdminScreen
 import ar.com.estuguia.ui.screens.admin.CatalogoScreen
 import ar.com.estuguia.ui.screens.admin.EditorCarreraScreen
 import ar.com.estuguia.ui.screens.admin.FILTRO_MODERACION_INICIAL
+import ar.com.estuguia.ui.screens.admin.LeadDetalleScreen
+import ar.com.estuguia.ui.screens.admin.LeadsScreen
 import ar.com.estuguia.ui.screens.admin.ModeracionScreen
 import ar.com.estuguia.ui.screens.admin.MonitoreoScreen
 import ar.com.estuguia.ui.screens.admin.SeccionPanel
@@ -152,6 +154,13 @@ data class RutaModeracion(
 /** `panel/monitoreo/`. */
 @Serializable
 object RutaMonitoreo
+
+/** Las solicitudes de información del Django Admin. */
+@Serializable
+object RutaLeads
+
+@Serializable
+data class RutaLead(val id: Int)
 
 /** El mismo texto que `solo_equipo` de `web/views.py`. */
 const val MENSAJE_SOLO_EQUIPO = "Esa sección es solo para el equipo de EstuGuía."
@@ -420,6 +429,20 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                         onInstituto = navegacion::fichaInstituto,
                     )
                 }
+                composable<RutaLeads> {
+                    LeadsScreen(
+                        onSeccion = navController::irASeccion,
+                        onDetalle = { id -> navController.navigate(RutaLead(id)) { launchSingleTop = true } },
+                    )
+                }
+                composable<RutaLead> {
+                    LeadDetalleScreen(
+                        onCarrera = { id ->
+                            navController.navigate(RutaEditorCarrera(id)) { launchSingleTop = true }
+                        },
+                        onInstituto = navegacion::fichaInstituto,
+                    )
+                }
                 composable<RutaPerfil> {
                     PerfilScreen(onIniciarSesion = navegacion::ingresar, onCrearCuenta = navegacion::registrarse)
                 }
@@ -483,7 +506,8 @@ private fun NavDestination.pestana(): Pestana? = when {
     esRuta(RutaTest::class) || esRuta(RutaResultadoTest::class) -> Pestana.Test
     esRuta(RutaComunidad::class) -> Pestana.Comunidad
     esRuta(RutaAdmin::class) || esRuta(RutaCatalogo::class) || esRuta(RutaEditorCarrera::class) ||
-        esRuta(RutaModeracion::class) || esRuta(RutaMonitoreo::class) -> Pestana.Admin
+        esRuta(RutaModeracion::class) || esRuta(RutaMonitoreo::class) ||
+        esRuta(RutaLeads::class) || esRuta(RutaLead::class) -> Pestana.Admin
     else -> null
 }
 
@@ -562,6 +586,7 @@ private fun NavHostController.irASeccion(seccion: SeccionPanel) {
         SeccionPanel.Catalogo -> RutaCatalogo()
         SeccionPanel.Moderacion -> RutaModeracion()
         SeccionPanel.Monitoreo -> RutaMonitoreo
+        SeccionPanel.Solicitudes -> RutaLeads
     }
     navigate(ruta) {
         popUpTo<RutaAdmin>()
