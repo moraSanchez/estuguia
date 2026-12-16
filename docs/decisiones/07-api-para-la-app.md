@@ -68,6 +68,7 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 6 | `perfil/eliminar-cuenta/` | Eliminar la cuenta |
 | 7 | `comunidad/opciones/` | Categorías, órdenes, relaciones e institutos para reseñar |
 | 7 | `comunidad/publicaciones/` | Listar (10 por página, búsqueda, categoría y orden) y publicar consultas o reseñas |
+| 7 | `comunidad/autores/{id}/foto/` | Foto de perfil del autor (`autor_foto` en publicaciones y respuestas) |
 | 7 | `comunidad/publicaciones/{id}/voto/`, `…/respuestas/`, `…/denuncia/` | Votar, responder y denunciar |
 | 8 | `auth/activacion/reenviar/` | Reenviar el correo de activación (60 s de espera, 5 por hora) |
 

@@ -11,8 +11,9 @@ Ejemplos (desde backend/):
 - Busca el instituto, le asegura un convenio vigente que recibe
   solicitudes de información (piloto, si no tiene) y vincula la cuenta
   con rol «Lector institucional» (sin acceso al panel del equipo).
-- Si el instituto no tiene actividad, carga 30 días de datos de ejemplo
-  (identificados para poder borrarlos con --quitar-datos-demo).
+- Si el instituto no tiene actividad, carga 30 días de visitas anónimas de
+  ejemplo, sin usuarios ni consultas (identificadas para poder borrarlas con
+  --quitar-datos-demo).
 """
 from django.core.management.base import BaseCommand, CommandError
 
@@ -129,9 +130,7 @@ class Command(BaseCommand):
             return
         resumen = datos_demo.cargar_datos_demo(instituto)
         self.stdout.write(
-            f"Datos de ejemplo: {resumen['eventos']} eventos en 30 días, "
-            f"{resumen['favoritos']} favoritos y {resumen['solicitudes']} "
-            f"solicitudes de {resumen['estudiantes']} estudiantes ficticios "
-            f"({resumen['carreras']} carrera(s)). Se borran con "
+            f"Datos de ejemplo: {resumen['eventos']} visitas anónimas en 30 "
+            f"días ({resumen['carreras']} carrera(s)). Se borran con "
             "--quitar-datos-demo."
         )

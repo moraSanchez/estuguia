@@ -1,0 +1,30 @@
+{# Cambiar o crear la contraseña. Usa "form_contrasena" y "contrasena_guardada". Los campos van con el atributo "form": la tarjeta está dentro del formulario del perfil, pero se envía aparte. #}
+<section id="seguridad" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-6 sm:p-8 space-y-4" style="scroll-margin-top: 5rem;">
+  <div>
+    <h2 class="font-display font-bold text-lg text-slate-900">Seguridad</h2>
+    {% if user.has_usable_password %}
+      <p class="text-xs text-slate-500">Cambiá la contraseña con la que ingresás a EstuGuía.</p>
+    {% else %}
+      <p class="text-xs text-slate-500">{% if user.google_sub %}Tu cuenta está vinculada con Google. {% endif %}Si querés, creá una contraseña para ingresar también con tu email.</p>
+    {% endif %}
+  </div>
+  {% if contrasena_guardada %}
+    <div class="p-3 text-sm font-semibold rounded-2xl flex items-start gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700" role="status">
+      <i data-lucide="circle-check" class="w-4 h-4 mt-0.5 shrink-0"></i> <span>{{ contrasena_guardada }}</span>
+    </div>
+  {% endif %}
+  <div class="grid sm:grid-cols-2 gap-4">
+    {% if form_contrasena.actual %}
+      <div>{% include "web/parciales/campo_contrasena.html" with campo=form_contrasena.actual %}</div>
+      <div class="hidden sm:block" aria-hidden="true"></div>
+    {% endif %}
+    <div>
+      {% include "web/parciales/campo_contrasena.html" with campo=form_contrasena.nueva %}
+      <p class="text-[11px] text-slate-400 mt-1">Al menos 8 caracteres, no solo números.</p>
+    </div>
+    <div>{% include "web/parciales/campo_contrasena.html" with campo=form_contrasena.repetida %}</div>
+  </div>
+  <button type="submit" form="form-contrasena" class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:border-brand-200 hover:text-brand-600 cursor-pointer transition">
+    <i data-lucide="key-round" class="w-4 h-4"></i> {% if user.has_usable_password %}Cambiar contraseña{% else %}Crear contraseña{% endif %}
+  </button>
+</section>

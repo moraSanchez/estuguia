@@ -35,11 +35,4 @@
       if (boton) boton.disabled = true;
     });
   });
-
-  // Confirmación antes de cerrar una consulta.
-  document.querySelectorAll("form[data-confirmar]").forEach((formulario) => {
-    formulario.addEventListener("submit", (evento) => {
-      if (!window.confirm(formulario.dataset.confirmar)) evento.preventDefault();
-    });
-  });
 })();

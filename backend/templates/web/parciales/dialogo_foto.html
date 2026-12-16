@@ -1,0 +1,27 @@
+{# Encuadre de la foto de perfil: perfil.js carga la imagen elegida, la recorta y la envía. #}
+<dialog id="dialogo-foto" aria-labelledby="titulo-foto"
+        class="w-[calc(100%-2rem)] max-w-md rounded-3xl p-0 shadow-2xl border border-slate-100 backdrop:bg-slate-900/45 backdrop:backdrop-blur-sm">
+  <div class="p-6 sm:p-7">
+    <h2 id="titulo-foto" class="font-display font-extrabold text-xl text-slate-900">Encuadrá tu foto</h2>
+    <p id="ayuda-foto" class="mt-1 text-sm text-slate-500">Arrastrá la imagen para centrarla y ajustá el zoom.</p>
+
+    <div data-encuadre tabindex="0" role="group" aria-label="Encuadre de la foto: movelo con las flechas del teclado" aria-describedby="ayuda-foto"
+         class="relative mx-auto mt-5 rounded-2xl overflow-hidden bg-slate-100 select-none" style="width: min(288px, 100%); aspect-ratio: 1; touch-action: none; cursor: grab;">
+      <img data-imagen-encuadre alt="" draggable="false" style="position: absolute; max-width: none; pointer-events: none;">
+      <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 9999px; border: 2px solid #fff; box-shadow: 0 0 0 200px rgba(15, 23, 42, .55); pointer-events: none;"></div>
+    </div>
+
+    <label for="zoom-foto" class="sr-only">Zoom</label>
+    <div class="mt-5 flex items-center gap-3 text-slate-400">
+      <i data-lucide="zoom-out" class="w-4 h-4 shrink-0"></i>
+      <input id="zoom-foto" data-zoom type="range" min="1" max="4" step="0.01" value="1" class="flex-1 min-w-0 accent-indigoSoft-600 cursor-pointer">
+      <i data-lucide="zoom-in" class="w-4 h-4 shrink-0"></i>
+    </div>
+    <p data-error-encuadre role="alert" class="mt-3 text-xs text-rose-600 font-semibold" hidden></p>
+
+    <div class="mt-6 flex flex-col sm:flex-row sm:justify-end gap-2">
+      <button type="button" data-cerrar class="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:text-slate-900 transition cursor-pointer">Cancelar</button>
+      <button type="button" data-guardar-foto class="btn-gradient-primary inline-flex items-center justify-center px-5 py-2.5 rounded-full text-white text-sm font-semibold cursor-pointer disabled:opacity-60">Guardar foto</button>
+    </div>
+  </div>
+</dialog>

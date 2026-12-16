@@ -159,7 +159,7 @@ def test_consultas_constantes(equipo, estudiante, django_assert_num_queries):
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
 
-    crear(estudiante)
+    responder(crear(estudiante), estudiante)
     with CaptureQueriesContext(connection) as antes:
         equipo.get(URL)
     for _ in range(5):

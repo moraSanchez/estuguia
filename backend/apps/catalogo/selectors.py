@@ -1,6 +1,6 @@
 """Lecturas de la app catalogo para el sitio web y el panel."""
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Prefetch, Q
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q
 
 from .models import (
     AreaEstudio,
@@ -210,6 +210,26 @@ def etiqueta_sede(sede):
 def institutos_para_resenas():
     """Institutos que se pueden reseñar en la comunidad."""
     return Instituto.objects.only("id", "nombre").order_by("nombre")
+
+
+def institutos_con_oferta():
+    """Institutos activos del catálogo: con alguna carrera publicada.
+
+    Es el mismo criterio que habilita su ficha pública.
+    """
+    return Instituto.objects.filter(
+        Exists(Carrera.objects.filter(
+            instituto=OuterRef("pk"), estado=PUBLICADA
+        ))
+    ).order_by("nombre")
+
+
+def carreras_para_consultas():
+    """Carreras publicadas que se pueden vincular a una consulta."""
+    return (
+        Carrera.objects.filter(estado=PUBLICADA)
+        .select_related("instituto").order_by("nombre", "instituto__nombre")
+    )
 
 
 def localidades():

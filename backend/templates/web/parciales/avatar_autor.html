@@ -1,0 +1,6 @@
+{# Foto de perfil de quien escribió el aporte o sus iniciales. Recibe "aporte" (publicación o respuesta) y "clase" (tamaño). #}
+{% if aporte.autor.tiene_avatar %}
+  <img src="{% url 'web:comunidad_foto_autor' aporte.autor_id %}?v={{ aporte.autor.avatar_version }}" alt="" width="256" height="256" loading="lazy" class="{{ clase|default:'w-8 h-8' }} rounded-full object-cover ring-2 ring-white shadow-sm shrink-0" data-avatar-autor>
+{% else %}
+  <span class="{{ clase|default:'w-8 h-8' }} rounded-full text-white font-display font-bold flex items-center justify-center ring-2 ring-white shadow-sm shrink-0 select-none" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);" aria-hidden="true" data-avatar-autor>{{ aporte.iniciales_autor }}</span>
+{% endif %}

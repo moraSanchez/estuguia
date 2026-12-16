@@ -74,6 +74,31 @@ urlpatterns = [
         name="comunidad_publicar",
     ),
     path(
+        "comunidad/adjuntos/<int:pk>/",
+        views.comunidad_adjunto,
+        name="comunidad_adjunto",
+    ),
+    path(
+        "comunidad/autores/<int:pk>/foto/",
+        views.comunidad_foto_autor,
+        name="comunidad_foto_autor",
+    ),
+    path(
+        "comunidad/<int:pk>/editar/",
+        views.comunidad_editar,
+        name="comunidad_editar",
+    ),
+    path(
+        "comunidad/<int:pk>/eliminar/",
+        views.comunidad_eliminar,
+        name="comunidad_eliminar",
+    ),
+    path(
+        "comunidad/<int:pk>/guardar/",
+        views.comunidad_guardar,
+        name="comunidad_guardar",
+    ),
+    path(
         "comunidad/<int:pk>/votar/",
         views.comunidad_votar,
         name="comunidad_votar",
@@ -163,6 +188,21 @@ urlpatterns = [
         views_monitoreo.panel_monitoreo,
         name="panel_monitoreo",
     ),
+    path(
+        "comunidad/respuestas/<int:pk>/editar/",
+        views.comunidad_respuesta_editar,
+        name="comunidad_respuesta_editar",
+    ),
+    path(
+        "comunidad/respuestas/<int:pk>/eliminar/",
+        views.comunidad_respuesta_eliminar,
+        name="comunidad_respuesta_eliminar",
+    ),
+    path(
+        "comunidad/respuestas/<int:pk>/denunciar/",
+        views.comunidad_respuesta_denunciar,
+        name="comunidad_respuesta_denunciar",
+    ),
     path("terminos/", views.terminos, name="terminos"),
     path("privacidad/", views.privacidad, name="privacidad"),
     # Cuenta
@@ -204,7 +244,22 @@ urlpatterns = [
     ),
     path("salir/", views.salir, name="salir"),
     path("perfil/", views.perfil, name="perfil"),
+    path(
+        "perfil/contrasena/",
+        views.perfil_contrasena,
+        name="perfil_contrasena",
+    ),
     path("perfil/foto/", views.foto_perfil, name="foto_perfil"),
+    path(
+        "perfil/foto/guardar/",
+        views.guardar_foto_perfil,
+        name="foto_perfil_guardar",
+    ),
+    path(
+        "perfil/foto/quitar/",
+        views.quitar_foto_perfil,
+        name="foto_perfil_quitar",
+    ),
     # Ley 25.326: acceso y supresión de los datos (RF12, CU10).
     path(
         "perfil/mis-datos/",

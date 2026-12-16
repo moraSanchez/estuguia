@@ -1,0 +1,26 @@
+{# Denuncia de una publicación o respuesta. El menú «···» lo abre y comunidad.js completa el destino y el título. #}
+<dialog id="dialogo-denunciar" aria-labelledby="titulo-denunciar" aria-describedby="detalle-denunciar"
+        class="w-[calc(100%-2rem)] max-w-md rounded-3xl p-0 shadow-2xl border border-slate-100 backdrop:bg-slate-900/45 backdrop:backdrop-blur-sm">
+  <form method="post" class="p-6 sm:p-7" data-form-denunciar>
+    {% csrf_token %}<input type="hidden" name="next" value="{{ volver }}">
+    <div class="flex items-start gap-4">
+      <span class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0" aria-hidden="true"><i data-lucide="flag" class="w-5 h-5"></i></span>
+      <div class="flex-1 min-w-0">
+        <h2 id="titulo-denunciar" class="font-display font-extrabold text-xl text-slate-900">Denunciar publicación</h2>
+        <p id="detalle-denunciar" class="mt-1 text-sm text-slate-600 break-words">¿Qué problema tiene <span data-titulo-denunciado></span>? El equipo la va a revisar.</p>
+      </div>
+    </div>
+    <fieldset class="mt-4 space-y-2">
+      <legend class="sr-only">Motivo</legend>
+      {% for motivo in motivos_denuncia %}
+        <label class="filtro-check border border-slate-200"><input type="radio" name="motivo" value="{{ motivo }}" required> {{ motivo }}</label>
+      {% endfor %}
+    </fieldset>
+    <label for="denuncia-detalle" class="mt-4 block text-xs font-semibold text-slate-600">Detalle (opcional)</label>
+    <input id="denuncia-detalle" name="detalle" type="text" maxlength="150" autocomplete="off" placeholder="Contanos un poco más…" class="mt-1 w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 outline-none focus:bg-white focus:border-brand-500 transition">
+    <div class="mt-6 flex flex-col sm:flex-row sm:justify-end gap-2">
+      <button type="button" data-cerrar class="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:text-slate-900 transition cursor-pointer">Cancelar</button>
+      <button type="submit" class="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition cursor-pointer">Denunciar</button>
+    </div>
+  </form>
+</dialog>

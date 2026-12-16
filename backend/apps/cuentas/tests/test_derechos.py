@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalogo.models import Carrera, Convenio
-from apps.comunidad.models import Publicacion
+from apps.comunidad.models import Publicacion, PublicacionGuardada
 from apps.cuentas import derechos
 from apps.cuentas.models import Usuario
 from apps.estadisticas.models import EventoUso
@@ -77,6 +77,12 @@ class ExportacionTests:
         ]
         resena = datos["comunidad"]["publicaciones"][0]
         assert resena["titulo"] == "Muy buena cursada"
+        PublicacionGuardada.objects.create(
+            usuario=con_datos, publicacion=Publicacion.objects.get()
+        )
+        guardadas = derechos.datos_personales(con_datos)["comunidad"][
+            "guardadas"]
+        assert guardadas[0]["publicacion"] == "Muy buena cursada"
 
     def test_no_incluye_datos_de_otras_personas(
         self, con_datos, django_user_model, publicada

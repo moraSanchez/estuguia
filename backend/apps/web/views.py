@@ -11,22 +11,36 @@ panel (solo equipo).
 """
 from collections import OrderedDict
 from functools import wraps
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Prefetch, Q
-from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.http import (
+    Http404,
+    HttpResponse,
+    HttpResponseBadRequest,
+    HttpResponseNotModified,
+    JsonResponse,
+)
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import (
+    content_disposition_header,
+    url_has_allowed_host_and_scheme,
+)
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import (
+    require_GET,
+    require_http_methods,
+    require_POST,
+)
 
 from apps.api.catalogo.filtros import (
     RANGOS_DURACION,
@@ -45,10 +59,13 @@ from apps.catalogo.models import (
 from apps.comunidad import selectors as comunidad_selectors
 from apps.comunidad import services as comunidad_services
 from apps.comunidad.models import (
+    Publicacion,
     Relacion,
+    Respuesta,
     alias,
+    iniciales,
 )
-from apps.cuentas import derechos, google, servicios
+from apps.cuentas import avatar, derechos, google, servicios
 from apps.cuentas.models import AvatarUsuario
 from apps.estadisticas import selectors as estadisticas_selectors
 from apps.estadisticas import services as estadisticas_services
@@ -60,7 +77,9 @@ from apps.vocacional.ia.devolucion import Devolucion
 from .context_processors import es_equipo, es_lector_institucional
 from .forms import (
     INPUT_CONTRASENA,
+    ContrasenaForm,
     DeclaracionesGoogleForm,
+    EditarPublicacionForm,
     LoginForm,
     PerfilForm,
     PublicacionForm,
@@ -74,6 +93,8 @@ BACKEND_SESION = "django.contrib.auth.backends.ModelBackend"
 SESION_GOOGLE = "registro_google"
 # Correo de la cuenta recién registrada que espera activación.
 SESION_ACTIVACION = "activacion_email"
+# Confirmación de la tarjeta «Seguridad» (se muestra una sola vez).
+SESION_CONTRASENA = "contrasena_guardada"
 
 # Opciones de los filtros del buscador (valor, etiqueta).
 OPCIONES_ZONA = [
@@ -339,24 +360,58 @@ def ficha_instituto(request, pk):
 # ---------------------------------------------------------------------
 # Comunidad: consultas y reseñas (decisión 04)
 # ---------------------------------------------------------------------
-TEMAS_POPULARES = [
-    "Enfermería", "Trabajar y estudiar", "Profesorados", "Programación",
-    "Inscripción 2027",
-]
+# Filtro «Guardadas» de la comunidad: va en ``categoria``, como «Reseñas».
+FILTRO_GUARDADAS = "guardadas"
+
+
+def _url_sin_busqueda(request):
+    """La comunidad sin el texto buscado, con la categoría y el orden."""
+    filtros = {
+        clave: request.GET[clave] for clave in ("categoria", "orden")
+        if request.GET.get(clave)
+    }
+    url = reverse("web:comunidad")
+    return f"{url}?{urlencode(filtros)}" if filtros else url
+
+
+def _temas_populares(texto, categoria, orden):
+    """Chips de temas: buscan el tema o, si ya está activo, lo quitan.
+
+    Conservan la categoría y el orden elegidos.
+    """
+    buscado = comunidad_selectors.sin_tildes(texto).split()
+    temas = []
+    for nombre in comunidad_selectors.TEMAS_POPULARES:
+        activo = comunidad_selectors.sin_tildes(nombre).split() == buscado
+        filtros = {
+            "categoria": categoria, "q": "" if activo else nombre,
+            "orden": orden,
+        }
+        temas.append({
+            "nombre": nombre, "activo": activo,
+            "url": f"?{urlencode(filtros)}",
+        })
+    return temas
 
 
 def comunidad(request, form=None):
     categoria = request.GET.get("categoria", "")
+    ver_guardadas = categoria == FILTRO_GUARDADAS
+    if ver_guardadas and not request.user.is_authenticated:
+        return redirect_to_login(
+            request.get_full_path(), reverse("web:ingresar")
+        )
     texto = request.GET.get("q", "")
     orden = request.GET.get("orden", "recientes")
     publicaciones = comunidad_selectors.publicaciones(
-        request.user, categoria=categoria, texto=texto, orden=orden
+        request.user, categoria="" if ver_guardadas else categoria,
+        texto=texto, orden=orden, solo_guardadas=ver_guardadas,
     )
     pagina = Paginator(publicaciones, 10).get_page(request.GET.get("page"))
     for publicacion in pagina.object_list:
-        publicacion.alias_autor = alias(publicacion.autor)
-        for respuesta in publicacion.respuestas_visibles:
-            respuesta.alias_autor = alias(respuesta.autor)
+        for aporte in [publicacion, *publicacion.respuestas_visibles]:
+            aporte.alias_autor = alias(aporte.autor)
+            aporte.iniciales_autor = iniciales(aporte.autor)
     sin_pagina = request.GET.copy()
     sin_pagina.pop("page", None)
     return render(
@@ -371,10 +426,26 @@ def comunidad(request, form=None):
             "votadas": comunidad_selectors.ids_votados(
                 request.user, [p.pk for p in pagina.object_list]
             ),
+            "guardadas": comunidad_selectors.ids_guardadas(
+                request.user, [p.pk for p in pagina.object_list]
+            ),
+            "denunciadas": comunidad_selectors.ids_denunciadas(
+                request.user, [p.pk for p in pagina.object_list]
+            ),
+            "respuestas_denunciadas": (
+                comunidad_selectors.ids_respuestas_denunciadas(
+                    request.user,
+                    [r.pk for p in pagina.object_list
+                     for r in p.respuestas_visibles],
+                )
+            ),
+            "filtro_guardadas": FILTRO_GUARDADAS,
             "form": form or PublicacionForm(),
             "abrir_formulario": form is not None,
             "relaciones": Relacion.choices,
-            "temas": TEMAS_POPULARES,
+            "temas": _temas_populares(texto, categoria, orden),
+            "motivos_denuncia": comunidad_services.MOTIVOS_DENUNCIA,
+            "url_sin_busqueda": _url_sin_busqueda(request),
             "querystring": sin_pagina.urlencode(),
             "volver": request.get_full_path(),
         },
@@ -382,32 +453,77 @@ def comunidad(request, form=None):
     )
 
 
+def _respuesta_foto(request, foto):
+    """Foto de perfil. El navegador la guarda, pero consulta si cambió.
+
+    No alcanza con ``?v=N``: al quitar la foto la versión vuelve a cero y
+    la siguiente repite la dirección de una anterior.
+    """
+    etag = f'"{foto.pk}-{foto.actualizado_en.timestamp()}"'
+    if request.headers.get("If-None-Match") == etag:
+        respuesta = HttpResponseNotModified()
+    else:
+        respuesta = HttpResponse(
+            bytes(foto.imagen), content_type=foto.tipo_contenido
+        )
+    respuesta["ETag"] = etag
+    respuesta["Cache-Control"] = "private, no-cache"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta
+
+
+@require_GET
+def comunidad_foto_autor(request, pk):
+    """Foto de perfil de quien publicó o respondió en la comunidad."""
+    foto = comunidad_selectors.foto_de_autor(pk, request.user)
+    if foto is None:
+        raise Http404("Sin foto de perfil.")
+    return _respuesta_foto(request, foto)
+
+
+@require_GET
+def comunidad_adjunto(request, pk):
+    """Imagen o PDF de una publicación que se puede ver."""
+    adjunto = comunidad_selectors.adjunto_visible(
+        pk, request.user, es_equipo=es_equipo(request.user)
+    )
+    if adjunto is None:
+        raise Http404("Archivo no disponible.")
+    respuesta = HttpResponse(
+        bytes(adjunto.contenido), content_type=adjunto.tipo_contenido
+    )
+    respuesta["Content-Disposition"] = content_disposition_header(
+        False, adjunto.nombre
+    )
+    respuesta["Cache-Control"] = "private, max-age=3600"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta
+
+
 def _volver_a_comunidad(request, ancla=""):
     destino = _destino_seguro(request, reverse("web:comunidad"))
     return redirect(f"{destino}{ancla}")
 
 
+def _agregar_errores(form, error):
+    """Pasa al formulario los errores por campo de un servicio."""
+    for campo, errores in error.message_dict.items():
+        for mensaje in errores:
+            form.add_error(campo if campo in form.fields else None, mensaje)
+
+
 @login_required(login_url="web:ingresar")
 @require_POST
 def comunidad_publicar(request):
-    form = PublicacionForm(request.POST)
+    form = PublicacionForm(request.POST, request.FILES)
     if form.is_valid():
         try:
             comunidad_services.crear_publicacion(
-                request.user, **form.cleaned_data
+                request.user, publicar=True, **form.cleaned_data
             )
         except ValidationError as error:
-            for campo, errores in error.message_dict.items():
-                for mensaje in errores:
-                    form.add_error(
-                        campo if campo in form.fields else None, mensaje
-                    )
+            _agregar_errores(form, error)
         else:
-            messages.success(
-                request,
-                "Publicación enviada. Se verá para todos después de la "
-                "moderación (hasta 72 h).",
-            )
             return redirect("web:comunidad")
     return comunidad(request, form=form)
 
@@ -417,6 +533,57 @@ def _publicacion_o_404(pk):
     if publicacion is None:
         raise Http404("Publicación no disponible.")
     return publicacion
+
+
+def _publicacion_propia_o_404(request, pk):
+    """Las ajenas dan 404: solo el autor edita o elimina la suya."""
+    publicacion = comunidad_selectors.publicacion_propia(request.user, pk)
+    if publicacion is None:
+        raise Http404("Publicación no disponible.")
+    return publicacion
+
+
+@login_required(login_url="web:ingresar")
+@require_http_methods(["GET", "POST"])
+def comunidad_editar(request, pk):
+    publicacion = _publicacion_propia_o_404(request, pk)
+    form = EditarPublicacionForm(
+        request.POST or None,
+        request.FILES or None,
+        es_resena=publicacion.tipo == Publicacion.Tipo.RESENA,
+        initial={
+            "categoria": publicacion.categoria,
+            "titulo": publicacion.titulo,
+            "texto": publicacion.texto,
+        },
+    )
+    if form.is_valid():
+        try:
+            comunidad_services.editar_publicacion(
+                publicacion, request.user, **form.cleaned_data
+            )
+        except ValidationError as error:
+            _agregar_errores(form, error)
+        else:
+            return _volver_a_comunidad(request, f"#publicacion-{pk}")
+    return render(
+        request,
+        "web/comunidad_editar.html",
+        {
+            "form": form,
+            "publicacion": publicacion,
+            "volver": _destino_seguro(request, reverse("web:comunidad")),
+        },
+        status=400 if form.errors else 200,
+    )
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def comunidad_eliminar(request, pk):
+    publicacion = _publicacion_propia_o_404(request, pk)
+    comunidad_services.eliminar_propia(publicacion, request.user)
+    return _volver_a_comunidad(request)
 
 
 @login_required(login_url="web:ingresar")
@@ -429,37 +596,107 @@ def comunidad_votar(request, pk):
 
 @login_required(login_url="web:ingresar")
 @require_POST
+def comunidad_guardar(request, pk):
+    publicacion = comunidad_selectors.publicacion_para_guardar(
+        request.user, pk
+    )
+    if publicacion is None:
+        raise Http404("Publicación no disponible.")
+    comunidad_services.alternar_guardada(publicacion, request.user)
+    return _volver_a_comunidad(request, f"#publicacion-{pk}")
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
 def comunidad_responder(request, pk):
     publicacion = _publicacion_o_404(pk)
     try:
-        comunidad_services.responder(
-            publicacion, request.user,
+        respuesta = comunidad_services.responder(
+            publicacion, request.user, publicar=True,
             texto=request.POST.get("texto", ""),
             relacion=request.POST.get("relacion", ""),
         )
     except ValidationError as error:
         messages.error(request, " ".join(error.messages))
-    else:
-        messages.success(
-            request,
-            "Respuesta enviada. Se verá para todos después de la moderación.",
-        )
-    return _volver_a_comunidad(request, f"#publicacion-{pk}")
+        return _volver_a_comunidad(request, f"#respuestas-{pk}")
+    return _volver_a_comunidad(request, f"#respuesta-{respuesta.pk}")
 
 
 @login_required(login_url="web:ingresar")
 @require_POST
 def comunidad_denunciar(request, pk):
     publicacion = _publicacion_o_404(pk)
-    nueva = comunidad_services.denunciar(
-        publicacion, request.user, motivo=request.POST.get("motivo", "")
+    if publicacion.autor_id == request.user.pk:
+        raise Http404("No se puede denunciar una publicación propia.")
+    motivo = _motivo_denuncia(request)
+    if motivo:
+        comunidad_services.denunciar(
+            publicacion, request.user, motivo=motivo
+        )
+    return _volver_a_comunidad(request, f"#publicacion-{pk}")
+
+
+def _motivo_denuncia(request):
+    """Motivo elegido y su detalle, o "" (con aviso) si falta."""
+    motivo = request.POST.get("motivo", "")
+    if motivo not in comunidad_services.MOTIVOS_DENUNCIA:
+        messages.error(request, "Elegí un motivo para denunciar.")
+        return ""
+    detalle = request.POST.get("detalle", "").strip()
+    return f"{motivo}: {detalle}" if detalle else motivo
+
+
+def _respuesta_propia_o_404(request, pk):
+    respuesta = comunidad_selectors.respuesta_propia(request.user, pk)
+    if respuesta is None:
+        raise Http404("Respuesta no disponible.")
+    return respuesta
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def comunidad_respuesta_editar(request, pk):
+    respuesta = _respuesta_propia_o_404(request, pk)
+    try:
+        comunidad_services.editar_respuesta(
+            respuesta, request.user, texto=request.POST.get("texto", "")
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    return _volver_a_comunidad(request, f"#respuesta-{pk}")
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def comunidad_respuesta_eliminar(request, pk):
+    """Quien la escribió elimina la suya; el equipo, cualquiera."""
+    if es_equipo(request.user):
+        respuesta = get_object_or_404(Respuesta, pk=pk)
+        comunidad_services.eliminar(Respuesta.objects.filter(pk=pk))
+    else:
+        respuesta = _respuesta_propia_o_404(request, pk)
+        comunidad_services.eliminar_respuesta_propia(
+            respuesta, request.user
+        )
+    return _volver_a_comunidad(
+        request, f"#respuestas-{respuesta.publicacion_id}"
     )
-    messages.info(
-        request,
-        "Gracias. El equipo revisa las denuncias en un plazo máximo de 72 h."
-        if nueva else "Ya habías denunciado esta publicación.",
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def comunidad_respuesta_denunciar(request, pk):
+    respuesta = comunidad_selectors.respuesta_para_denunciar(
+        request.user, pk
     )
-    return _volver_a_comunidad(request)
+    if respuesta is None:
+        raise Http404("Respuesta no disponible.")
+    motivo = _motivo_denuncia(request)
+    if motivo:
+        comunidad_services.denunciar_respuesta(
+            respuesta, request.user, motivo=motivo
+        )
+    return _volver_a_comunidad(request, f"#respuesta-{pk}")
 
 
 # ---------------------------------------------------------------------
@@ -808,16 +1045,46 @@ def perfil(request):
             return redirect("web:perfil")
         # Los cambios no se guardaron: se muestra lo que tiene la base.
         request.user.refresh_from_db()
+    return _pagina_perfil(request, form, ContrasenaForm(request.user))
+
+
+@sensitive_post_parameters()
+@login_required
+def perfil_contrasena(request):
+    """Cambia la contraseña, o crea la primera si ingresa con Google."""
+    if request.method != "POST":
+        return redirect("web:perfil")
+    tenia_contrasena = request.user.has_usable_password()
+    form = ContrasenaForm(request.user, request.POST)
+    if not form.is_valid():
+        return _pagina_perfil(
+            request, PerfilForm(instance=request.user), form
+        )
+    form.save()
+    # Sigue con la sesión abierta acá; las de otros navegadores se cierran.
+    update_session_auth_hash(request, request.user)
+    request.session[SESION_CONTRASENA] = (
+        "Tu contraseña se actualizó." if tenia_contrasena
+        else "¡Listo! Ya podés ingresar también con tu email y contraseña."
+    )
+    return redirect(reverse("web:perfil") + "#seguridad")
+
+
+def _pagina_perfil(request, form, form_contrasena):
     return render(
         request,
         "web/cuenta/perfil.html",
         {
             "form": form,
+            "form_contrasena": form_contrasena,
+            "contrasena_guardada": request.session.pop(
+                SESION_CONTRASENA, ""
+            ),
             "historial": _historial_test(request.user),
             "puede_eliminarse": derechos.puede_eliminarse(request.user),
             "frase_confirmacion": derechos.FRASE_CONFIRMACION,
         },
-        status=400 if form.errors else 200,
+        status=400 if form.errors or form_contrasena.errors else 200,
     )
 
 
@@ -835,14 +1102,29 @@ def _historial_test(usuario):
 
 @login_required
 def foto_perfil(request):
-    """Foto de la usuaria de la sesión (no se exponen las de otras)."""
+    """Foto de la usuaria de la sesión (ver ``comunidad_foto_autor``)."""
     foto = AvatarUsuario.objects.filter(usuario=request.user).first()
     if foto is None:
         raise Http404("Sin foto de perfil.")
-    respuesta = HttpResponse(
-        bytes(foto.imagen), content_type=foto.tipo_contenido
-    )
-    # La URL cambia con cada foto (?v=N): se puede guardar en caché.
-    respuesta["Cache-Control"] = "private, max-age=31536000, immutable"
-    respuesta["X-Content-Type-Options"] = "nosniff"
-    return respuesta
+    return _respuesta_foto(request, foto)
+
+
+@login_required
+@require_POST
+def guardar_foto_perfil(request):
+    """Guarda la foto ya encuadrada en la página (ver ``perfil.js``)."""
+    foto = request.FILES.get("foto")
+    if foto is None:
+        return JsonResponse({"error": "Elegí una foto."}, status=400)
+    try:
+        avatar.guardar_avatar(request.user, foto)
+    except ValidationError as error:
+        return JsonResponse({"error": " ".join(error.messages)}, status=400)
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
+def quitar_foto_perfil(request):
+    avatar.quitar_avatar(request.user)
+    return JsonResponse({"ok": True})

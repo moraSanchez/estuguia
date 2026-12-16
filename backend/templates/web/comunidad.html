@@ -14,10 +14,13 @@
         <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Preguntale a quienes ya cursan</h1>
         <p class="mt-2 text-sm sm:text-base text-slate-600 max-w-xl">Consultas sobre cursada, salida laboral e inscripción, y reseñas de estudiantes, egresados y aspirantes de institutos terciarios.</p>
       </div>
+      {# Un solo botón para publicar: sin publicaciones va en la tarjeta del estado vacío. #}
       {% if user.is_authenticated %}
+        {% if pagina.object_list or categoria == filtro_guardadas %}
         <button type="button" data-abrir="dialogo-publicar" class="btn-gradient-primary px-6 py-3 rounded-full text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shrink-0">
-          <i data-lucide="plus" class="w-4 h-4"></i> Crear consulta
+          <i data-lucide="plus" class="w-4 h-4"></i> Nueva publicación
         </button>
+        {% endif %}
       {% else %}
         <a href="{% url 'web:ingresar' %}?next={{ request.path|urlencode }}" class="btn-gradient-primary px-6 py-3 rounded-full text-white font-semibold text-sm inline-flex items-center justify-center gap-2 shrink-0">
           <i data-lucide="log-in" class="w-4 h-4"></i> Ingresá para participar
@@ -33,16 +36,22 @@
         <div class="relative">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
           <label for="comunidad-texto" class="sr-only">Buscar en la comunidad</label>
-          <input id="comunidad-texto" name="q" type="search" value="{{ q }}" placeholder="Buscar consultas o reseñas…"
-                 class="w-full pl-9 pr-4 py-2.5 rounded-full bg-slate-50 border border-slate-200/80 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white transition">
+          {# type="text": el "search" agrega su propia × en algunos navegadores. #}
+          <input id="comunidad-texto" name="q" type="text" enterkeyhint="search" autocomplete="off" data-buscador value="{{ q }}" placeholder="Buscá por carrera, instituto o palabra clave…"
+                 class="w-full pl-9 pr-11 py-2.5 rounded-full bg-slate-50 border border-slate-200/80 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white transition">
+          <a href="{{ url_sin_busqueda }}" data-limpiar-busqueda aria-label="Limpiar búsqueda" title="Limpiar búsqueda"{% if not q %} hidden{% endif %}
+             class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"><i data-lucide="x" class="w-4 h-4"></i></a>
         </div>
-        <div class="flex items-center justify-between gap-3">
-          <nav class="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Categorías">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <nav class="flex flex-wrap gap-2 min-w-0" aria-label="Categorías">
             {% for valor, etiqueta in categorias %}
               <a href="?categoria={{ valor }}&q={{ q|urlencode }}&orden={{ orden }}" class="chip{% if valor == categoria %} activo{% endif %}"{% if valor == categoria %} aria-current="page"{% endif %}>{{ etiqueta }}</a>
+              {% if forloop.first and user.is_authenticated %}
+                <a href="?categoria={{ filtro_guardadas }}&q={{ q|urlencode }}&orden={{ orden }}" class="chip{% if categoria == filtro_guardadas %} activo{% endif %}"{% if categoria == filtro_guardadas %} aria-current="page"{% endif %}>Guardadas</a>
+              {% endif %}
             {% endfor %}
           </nav>
-          <select name="orden" aria-label="Ordenar" onchange="this.form.submit()" class="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-700 focus:outline-none focus:border-brand-500">
+          <select name="orden" aria-label="Ordenar" onchange="this.form.submit()" class="shrink-0 self-start rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-700 focus:outline-none focus:border-brand-500">
             <option value="recientes" {% if orden == 'recientes' %}selected{% endif %}>Recientes</option>
             <option value="votadas" {% if orden == 'votadas' %}selected{% endif %}>Más votadas</option>
           </select>
@@ -67,16 +76,22 @@
               <span class="text-sm font-bold {% if publicacion.pk in votadas %}text-indigoSoft-600{% else %}text-slate-700{% endif %}">{{ publicacion.cantidad_votos }}</span>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <div class="flex items-start gap-2">
+              <div class="flex-1 min-w-0 flex flex-wrap items-center gap-1.5 text-[11px]">
+                {% include "web/parciales/avatar_autor.html" with aporte=publicacion clase="w-8 h-8 text-xs" %}
                 {% if publicacion.tipo == 'resena' %}
                   <span class="px-2 py-0.5 rounded-full font-semibold bg-amber-50 text-amber-700">Reseña</span>
                 {% else %}
                   <span class="px-2 py-0.5 rounded-full font-semibold bg-brand-50 text-brand-700">{{ publicacion.get_categoria_display }}</span>
                 {% endif %}
+                {% if publicacion.carrera %}<a href="?q={{ publicacion.carrera.nombre|urlencode }}&orden={{ orden }}" title="Ver publicaciones sobre {{ publicacion.carrera.nombre }}" class="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-xl font-semibold bg-slate-50 text-slate-600 hover:bg-brand-50 hover:text-brand-700 transition"><i data-lucide="graduation-cap" class="w-3 h-3 shrink-0"></i> {{ publicacion.carrera.nombre|truncatechars:64 }}</a>{% endif %}
+                {% if publicacion.instituto %}<a href="?q={{ publicacion.instituto.nombre|urlencode }}&orden={{ orden }}" title="Ver publicaciones sobre {{ publicacion.instituto.nombre }}" class="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-xl font-semibold bg-slate-50 text-slate-600 hover:bg-brand-50 hover:text-brand-700 transition"><i data-lucide="building-2" class="w-3 h-3 shrink-0"></i> {{ publicacion.instituto.nombre|truncatechars:64 }}</a>{% endif %}
                 {% if publicacion.estado == 'pendiente' %}<span class="px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600">En moderación</span>{% endif %}
                 <span class="font-semibold text-slate-700">{{ publicacion.alias_autor }}</span>
                 <span class="text-slate-400">· {{ publicacion.get_relacion_display }}</span>
                 <span class="text-slate-400">· hace {{ publicacion.creada_en|timesince }}</span>
+              </div>
+              {% include "web/parciales/menu_publicacion.html" %}
               </div>
               <h2 class="mt-1.5 font-display font-bold text-base sm:text-lg text-slate-900 leading-snug">{{ publicacion.titulo }}</h2>
               {% if publicacion.tipo == 'resena' %}
@@ -84,12 +99,12 @@
                   <span class="flex" aria-label="{{ publicacion.puntaje }} de 5 estrellas">
                     {% for i in "12345" %}<i data-lucide="star" class="w-3.5 h-3.5 {% if forloop.counter <= publicacion.puntaje %}text-amber-500 fill-current{% else %}text-slate-300{% endif %}"></i>{% endfor %}
                   </span>
-                  {{ publicacion.instituto.nombre }}
                 </div>
               {% endif %}
               <p class="mt-2 text-sm text-slate-600 leading-relaxed">{{ publicacion.texto|linebreaksbr }}</p>
+              {% if publicacion.adjunto %}{% include "web/parciales/adjunto_publicacion.html" with adjunto=publicacion.adjunto %}{% endif %}
 
-              <details class="mt-3 group">
+              <details class="mt-3 group" id="respuestas-{{ publicacion.pk }}" data-respuestas style="scroll-margin-top: 10rem;">
                 <summary class="inline-flex items-center gap-4 text-xs font-semibold list-none cursor-pointer">
                   <span class="inline-flex items-center gap-1.5 text-slate-500 hover:text-brand-600">
                     <i data-lucide="message-circle" class="w-4 h-4"></i> {{ publicacion.respuestas_visibles|length }} respuesta{{ publicacion.respuestas_visibles|length|pluralize }}
@@ -97,17 +112,21 @@
                 </summary>
                 <div class="mt-3 space-y-2 border-l-2 border-indigoSoft-100 pl-3">
                   {% for respuesta in publicacion.respuestas_visibles %}
-                    <div class="p-3 rounded-2xl bg-slate-50">
+                    <div class="flex items-start gap-2 p-3 rounded-2xl bg-slate-50" id="respuesta-{{ respuesta.pk }}" style="scroll-margin-top: 10rem;">
+                      {% include "web/parciales/avatar_autor.html" with aporte=respuesta clase="w-8 h-8 text-xs" %}
+                      <div class="flex-1 min-w-0">
                       <p class="text-[11px]"><strong class="text-slate-700">{{ respuesta.alias_autor }}</strong> <span class="text-slate-400">· {{ respuesta.get_relacion_display }}{% if respuesta.estado == 'pendiente' %} · en moderación{% endif %}</span></p>
                       <p class="text-sm text-slate-600 mt-0.5">{{ respuesta.texto|linebreaksbr }}</p>
+                      </div>
+                      {% include "web/parciales/menu_respuesta.html" %}
                     </div>
                   {% endfor %}
                   {% if publicacion.estado == 'publicada' %}
                     {% if user.is_authenticated %}
                       <form method="post" action="{% url 'web:comunidad_responder' publicacion.pk %}" class="flex flex-col sm:flex-row gap-2">
                         {% csrf_token %}<input type="hidden" name="next" value="{{ volver }}">
-                        <label for="respuesta-{{ publicacion.pk }}" class="sr-only">Tu respuesta</label>
-                        <input id="respuesta-{{ publicacion.pk }}" name="texto" required minlength="5" placeholder="Escribí una respuesta…" class="flex-1 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm focus:outline-none focus:border-brand-500">
+                        <label for="nueva-respuesta-{{ publicacion.pk }}" class="sr-only">Tu respuesta</label>
+                        <input id="nueva-respuesta-{{ publicacion.pk }}" name="texto" required minlength="5" placeholder="Escribí una respuesta…" class="flex-1 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm focus:outline-none focus:border-brand-500">
                         <select name="relacion" aria-label="Tu relación" class="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm">
                           {% for valor, etiqueta in relaciones %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
                         </select>
@@ -119,24 +138,20 @@
                   {% endif %}
                 </div>
               </details>
-
-              {% if publicacion.estado == 'publicada' and user.is_authenticated and publicacion.autor_id != user.pk %}
-                <form method="post" action="{% url 'web:comunidad_denunciar' publicacion.pk %}" class="mt-2">
-                  {% csrf_token %}<input type="hidden" name="next" value="{{ volver }}">
-                  <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-rose-500 cursor-pointer">
-                    <i data-lucide="flag" class="w-3.5 h-3.5"></i> Denunciar
-                  </button>
-                </form>
-              {% endif %}
             </div>
           </div>
         </article>
       {% empty %}
         <div class="bg-white rounded-3xl border border-slate-100 p-10 text-center">
+          {% if categoria == filtro_guardadas %}
+          <p class="font-display font-bold text-slate-900">{% if q %}No hay guardadas con esa búsqueda{% else %}Todavía no guardaste publicaciones{% endif %}</p>
+          <p class="text-sm text-slate-500 mt-1">Para guardar una, abrí su menú de tres puntos y elegí «Guardar».</p>
+          {% else %}
           <p class="font-display font-bold text-slate-900">Todavía no hay publicaciones acá</p>
           <p class="text-sm text-slate-500 mt-1">Sé la primera persona en preguntar.</p>
           {% if user.is_authenticated %}
-            <button type="button" data-abrir="dialogo-publicar" class="mt-4 btn-gradient-primary px-5 py-2.5 rounded-full text-white text-sm font-semibold cursor-pointer">Crear consulta</button>
+            <button type="button" data-abrir="dialogo-publicar" class="mt-4 btn-gradient-primary px-5 py-2.5 rounded-full text-white text-sm font-semibold cursor-pointer">Nueva publicación</button>
+          {% endif %}
           {% endif %}
         </div>
       {% endfor %}
@@ -157,14 +172,14 @@
           <li class="flex gap-2"><i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i> Contá tu experiencia con respeto y aclará tu relación con el instituto.</li>
           <li class="flex gap-2"><i data-lucide="x" class="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5"></i> Sin insultos, discriminación ni acusaciones sin sustento.</li>
           <li class="flex gap-2"><i data-lucide="x" class="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5"></i> Sin datos personales de terceros (ni nombres de docentes o alumnos).</li>
-          <li class="flex gap-2"><i data-lucide="clock" class="w-3.5 h-3.5 text-brand-600 shrink-0 mt-0.5"></i> Cada aporte nuevo pasa por moderación (hasta 72 h).</li>
+          <li class="flex gap-2"><i data-lucide="globe" class="w-3.5 h-3.5 text-brand-600 shrink-0 mt-0.5"></i> Las publicaciones y respuestas son públicas al instante y pueden ser denunciadas si incumplen las normas.</li>
           <li class="flex gap-2"><i data-lucide="badge-dollar-sign" class="w-3.5 h-3.5 text-brand-600 shrink-0 mt-0.5"></i> Los institutos no pueden borrar ni pagar para ocultar reseñas.</li>
         </ul>
       </div>
       <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-5">
         <h2 class="font-display font-bold text-base text-slate-900">Temas populares</h2>
         <div class="mt-3 flex flex-wrap gap-2">
-          {% for tema in temas %}<a href="?q={{ tema|urlencode }}" class="chip">#{{ tema|cut:" " }}</a>{% endfor %}
+          {% for tema in temas %}<a href="{{ tema.url }}" class="chip{% if tema.activo %} activo{% endif %}"{% if tema.activo %} aria-current="true" title="Quitar este filtro"{% endif %}>#{{ tema.nombre|cut:" " }}{% if tema.activo %} <i data-lucide="x" class="w-3 h-3 ml-1" aria-hidden="true"></i><span class="sr-only">(quitar filtro)</span>{% endif %}</a>{% endfor %}
         </div>
       </div>
       <div class="rounded-3xl p-5 text-white bg-gradient-to-br from-brand-600 to-indigoSoft-600">
@@ -179,13 +194,12 @@
   {% if user.is_authenticated %}
   <dialog id="dialogo-publicar" {% if abrir_formulario %}data-abrir-al-cargar{% endif %} aria-labelledby="titulo-dialogo-publicar"
           class="w-[calc(100%-2rem)] max-w-lg rounded-3xl p-0 shadow-2xl border border-slate-100 backdrop:bg-slate-900/45 backdrop:backdrop-blur-sm">
-    <form method="post" action="{% url 'web:comunidad_publicar' %}" class="p-6 sm:p-7 space-y-3.5" data-form-publicar novalidate>
+    <form method="post" action="{% url 'web:comunidad_publicar' %}" class="p-6 sm:p-7 space-y-3.5" enctype="multipart/form-data" data-form-publicar novalidate>
       {% csrf_token %}
       <div class="flex items-start justify-between gap-4">
         <div>
           <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-1"><i data-lucide="message-square-plus" class="w-4 h-4"></i> Comunidad</div>
           <h2 id="titulo-dialogo-publicar" class="font-display font-extrabold text-2xl text-slate-900">Crear consulta</h2>
-          <p class="text-sm text-slate-500 mt-1">Tu aporte se publica después de la moderación.</p>
         </div>
         <button type="button" data-cerrar aria-label="Cerrar" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
@@ -206,20 +220,23 @@
         <div class="mt-1">{{ form.categoria }}</div>
         {% for error in form.categoria.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
       </div>
-      {# El grid va adentro: una clase de display pisaría el atributo hidden. #}
-      <div data-solo-resena>
-      <div class="grid grid-cols-3 gap-2">
-        <div class="col-span-2">
-          <label for="{{ form.instituto.id_for_label }}" class="text-xs font-semibold text-slate-600">{{ form.instituto.label }}</label>
+      {# Consulta: instituto y, debajo, su carrera (opcionales). Reseña: instituto y puntaje. #}
+      <div class="flex gap-2">
+        <div class="flex-1 min-w-0">
+          <label for="{{ form.instituto.id_for_label }}" class="text-xs font-semibold text-slate-600">{{ form.instituto.label }}<span data-solo-consulta> (opcional)</span></label>
           <div class="mt-1">{{ form.instituto }}</div>
           {% for error in form.instituto.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
         </div>
-        <div>
+        <div data-solo-resena style="flex: 0 0 32%">
           <label for="{{ form.puntaje.id_for_label }}" class="text-xs font-semibold text-slate-600">{{ form.puntaje.label }}</label>
           <div class="mt-1">{{ form.puntaje }}</div>
           {% for error in form.puntaje.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
         </div>
       </div>
+      <div data-solo-consulta>
+        <label for="{{ form.carrera.id_for_label }}" class="text-xs font-semibold text-slate-600">{{ form.carrera.label }} (opcional)</label>
+        <div class="mt-1">{{ form.carrera }}</div>
+        {% for error in form.carrera.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
       </div>
       {% for campo in form %}
         {% if campo.name == 'titulo' or campo.name == 'texto' or campo.name == 'relacion' %}
@@ -230,18 +247,16 @@
           </div>
         {% endif %}
       {% endfor %}
-      <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
-        {{ form.normas }}
-        <span class="text-xs text-slate-600 leading-snug">{{ form.normas.label }}</span>
-      </label>
-      {% for error in form.normas.errors %}<p class="text-xs text-rose-600">{{ error }}</p>{% endfor %}
-      <button type="submit" class="w-full btn-gradient-primary py-3 rounded-xl text-white text-sm font-semibold cursor-pointer">Enviar a moderación</button>
+      {% include "web/parciales/campo_adjunto.html" %}
+      <button type="submit" class="w-full btn-gradient-primary py-3 rounded-xl text-white text-sm font-semibold cursor-pointer">Publicar</button>
     </form>
   </dialog>
+  {% include "web/parciales/dialogo_denunciar.html" %}
+  {% if user.is_authenticated %}{% include "web/parciales/dialogo_editar_respuesta.html" %}{% endif %}
   {% endif %}
 </main>
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'web/js/comunidad.js' %}" defer></script>
+<script src="{% static 'web/js/comunidad.js' %}?v=8" defer></script>
 {% endblock %}

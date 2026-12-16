@@ -1,0 +1,14 @@
+{# Edición de una respuesta propia. El menú «···» lo abre y comunidad.js completa el destino y el texto. #}
+<dialog id="dialogo-editar-respuesta" aria-labelledby="titulo-editar-respuesta"
+        class="w-[calc(100%-2rem)] max-w-md rounded-3xl p-0 shadow-2xl border border-slate-100 backdrop:bg-slate-900/45 backdrop:backdrop-blur-sm">
+  <form method="post" class="p-6 sm:p-7">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ volver }}">
+    <h2 id="titulo-editar-respuesta" class="font-display font-extrabold text-xl text-slate-900">Editar respuesta</h2>
+    <label for="texto-editar-respuesta" class="sr-only">Tu respuesta</label>
+    <textarea id="texto-editar-respuesta" name="texto" rows="5" required minlength="5" class="mt-4 w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 outline-none focus:bg-white focus:border-brand-500 transition"></textarea>
+    <div class="mt-4 flex flex-col sm:flex-row sm:justify-end gap-2">
+      <button type="button" data-cerrar class="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:text-slate-900 transition cursor-pointer">Cancelar</button>
+      <button type="submit" class="btn-gradient-primary inline-flex items-center justify-center px-5 py-2.5 rounded-full text-white text-sm font-semibold cursor-pointer">Guardar cambios</button>
+    </div>
+  </form>
+</dialog>

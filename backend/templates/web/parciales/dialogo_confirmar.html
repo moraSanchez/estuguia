@@ -1,0 +1,17 @@
+{# Confirmación del sitio (reemplaza al confirm() del navegador). La abre base.js para los formularios o botones con data-confirmar="mensaje", y opcionales data-confirmar-titulo y data-confirmar-accion (texto del botón). #}
+<dialog id="dialogo-confirmar" role="alertdialog" aria-labelledby="titulo-confirmacion" aria-describedby="mensaje-confirmacion"
+        class="w-[calc(100%-2rem)] max-w-md rounded-3xl p-0 shadow-2xl border border-slate-100 backdrop:bg-slate-900/45 backdrop:backdrop-blur-sm">
+  <div class="p-6 sm:p-7">
+    <div class="flex items-start gap-4">
+      <span class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0" aria-hidden="true"><i data-lucide="triangle-alert" class="w-5 h-5"></i></span>
+      <div class="flex-1 min-w-0">
+        <h2 id="titulo-confirmacion" class="font-display font-extrabold text-xl text-slate-900"></h2>
+        <p id="mensaje-confirmacion" class="mt-2 text-sm text-slate-600 leading-relaxed break-words"></p>
+      </div>
+    </div>
+    <div class="mt-6 flex flex-col sm:flex-row sm:justify-end gap-2">
+      <button type="button" data-cerrar autofocus class="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:text-slate-900 transition cursor-pointer">Cancelar</button>
+      <button type="button" data-aceptar class="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition cursor-pointer"></button>
+    </div>
+  </div>
+</dialog>

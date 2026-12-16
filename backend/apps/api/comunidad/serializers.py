@@ -1,5 +1,6 @@
 """Serializers de la Comunidad para la app (decisión 04)."""
 from rest_framework import serializers
+from rest_framework.reverse import reverse
 
 from apps.api.catalogo.serializers import OpcionSerializer
 from apps.comunidad.models import alias
@@ -10,10 +11,21 @@ class _InstitutoResenaSerializer(serializers.Serializer):
     nombre = serializers.CharField()
 
 
+def _url_foto(autor, request):
+    if not autor.tiene_avatar:
+        return None
+    url = reverse("api:comunidad:foto_autor", args=[autor.pk],
+                  request=request)
+    return f"{url}?v={autor.avatar_version}"
+
+
 class RespuestaComunidadSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     autor = serializers.SerializerMethodField(
         help_text="Alias público («Lucía M.»), nunca el nombre completo."
+    )
+    autor_foto = serializers.SerializerMethodField(
+        help_text="URL de su foto de perfil; null si no tiene."
     )
     relacion = serializers.CharField()
     relacion_nombre = serializers.CharField(source="get_relacion_display")
@@ -26,6 +38,9 @@ class RespuestaComunidadSerializer(serializers.Serializer):
     def get_autor(self, respuesta) -> str:
         return alias(respuesta.autor)
 
+    def get_autor_foto(self, respuesta) -> str | None:
+        return _url_foto(respuesta.autor, self.context.get("request"))
+
 
 class PublicacionSerializer(serializers.Serializer):
     id = serializers.IntegerField()
@@ -36,6 +51,9 @@ class PublicacionSerializer(serializers.Serializer):
     relacion_nombre = serializers.CharField(source="get_relacion_display")
     autor = serializers.SerializerMethodField(
         help_text="Alias público («Lucía M.»), nunca el nombre completo."
+    )
+    autor_foto = serializers.SerializerMethodField(
+        help_text="URL de su foto de perfil; null si no tiene."
     )
     titulo = serializers.CharField()
     texto = serializers.CharField()
@@ -54,6 +72,9 @@ class PublicacionSerializer(serializers.Serializer):
 
     def get_autor(self, publicacion) -> str:
         return alias(publicacion.autor)
+
+    def get_autor_foto(self, publicacion) -> str | None:
+        return _url_foto(publicacion.autor, self.context.get("request"))
 
     def get_votada(self, publicacion) -> bool:
         return publicacion.pk in self.context.get("votadas", set())

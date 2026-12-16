@@ -1,5 +1,5 @@
-{# Botón de moderación de un clic. Recibe objeto, pk, accion, etiqueta, icono, variante y opcional confirmar. #}
-<form method="post" action="{% url 'web:panel_moderacion' %}" class="lg:w-full"{% if confirmar %} data-confirmar="{{ confirmar }}"{% endif %}>
+{# Botón de moderación de un clic. Recibe objeto, pk, accion, etiqueta, icono, variante y opcionales confirmar y confirmar_titulo. #}
+<form method="post" action="{% url 'web:panel_moderacion' %}" class="lg:w-full"{% if confirmar %} data-confirmar="{{ confirmar }}" data-confirmar-titulo="{{ confirmar_titulo }}" data-confirmar-accion="{{ etiqueta }}"{% endif %}>
   {% csrf_token %}
   <input type="hidden" name="objeto" value="{{ objeto }}">
   <input type="hidden" name="pk" value="{{ pk }}">

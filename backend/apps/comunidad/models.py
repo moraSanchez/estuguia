@@ -4,7 +4,8 @@ Decisión 04 (docs/decisiones/04-comunidad.md). En la Propuesta v3.1 las
 reseñas son de la Fase 2 y el foro de la Fase 3; el equipo decidió
 incluirlos. Las reglas siguen la Sección 6.2:
 
-- Solo usuarios registrados publican; todo aporte pasa por moderación.
+- Solo usuarios registrados publican. Lo publicado desde el sitio se ve al
+  instante; lo de la app y las respuestas pasan antes por moderación.
 - Una reseña por usuario e instituto, con puntaje de 1 a 5.
 - El autor declara su relación (aspirante, estudiante, egresado/a).
 - Las denuncias ocultan el contenido al llegar al umbral, hasta revisión.
@@ -40,6 +41,9 @@ class Publicacion(models.Model):
         RECHAZADA = "rechazada", "Rechazada"
         OCULTA = "oculta", "Oculta por denuncias"
 
+    # En estos estados el autor la ve y la puede editar o eliminar.
+    ESTADOS_GESTIONABLES = (Estado.PUBLICADA, Estado.PENDIENTE)
+
     autor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -61,7 +65,16 @@ class Publicacion(models.Model):
         null=True,
         blank=True,
         related_name="publicaciones",
-        help_text="Obligatorio para reseñas.",
+        help_text="Obligatorio para reseñas; opcional en consultas.",
+    )
+    # SET_NULL: si la carrera sale del catálogo, la consulta se conserva.
+    carrera = models.ForeignKey(
+        "catalogo.Carrera",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="publicaciones",
+        help_text="Opcional, solo para consultas.",
     )
     puntaje = models.PositiveSmallIntegerField(
         null=True,
@@ -112,8 +125,35 @@ class Publicacion(models.Model):
         return self.titulo
 
 
+class AdjuntoPublicacion(models.Model):
+    """Imagen o PDF de una publicación (ver ``comunidad.adjuntos``).
+
+    Está en su propia tabla para no leer el archivo al listar.
+    """
+
+    publicacion = models.OneToOneField(
+        Publicacion, on_delete=models.CASCADE, related_name="adjunto"
+    )
+    nombre = models.CharField(max_length=150)
+    tipo_contenido = models.CharField(max_length=30)
+    contenido = models.BinaryField()
+    subido_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "adjunto_publicacion"
+        verbose_name = "adjunto"
+        verbose_name_plural = "adjuntos"
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def es_imagen(self):
+        return self.tipo_contenido.startswith("image/")
+
+
 class Respuesta(models.Model):
-    """Respuesta a una publicación; también pasa por moderación."""
+    """Respuesta a una publicación (ver ``services.responder``)."""
 
     class Estado(models.TextChoices):
         PENDIENTE = "pendiente", "En moderación"
@@ -136,6 +176,9 @@ class Respuesta(models.Model):
         max_length=10, choices=Estado.choices, default=Estado.PENDIENTE
     )
     creada_en = models.DateTimeField(auto_now_add=True)
+
+    # El autor la edita o elimina mientras la ve; lo rechazado, no.
+    ESTADOS_GESTIONABLES = (Estado.PUBLICADA, Estado.PENDIENTE)
 
     class Meta:
         db_table = "respuesta_comunidad"
@@ -171,6 +214,31 @@ class Voto(models.Model):
         ]
 
 
+class PublicacionGuardada(models.Model):
+    """Publicación que una persona guardó para volver a verla (privado)."""
+
+    publicacion = models.ForeignKey(
+        Publicacion, on_delete=models.CASCADE, related_name="guardados"
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="publicaciones_guardadas",
+    )
+    guardada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "publicacion_guardada"
+        verbose_name = "publicación guardada"
+        verbose_name_plural = "publicaciones guardadas"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["publicacion", "usuario"],
+                name="una_guardada_por_usuario",
+            ),
+        ]
+
+
 class Denuncia(models.Model):
     """Denuncia de una publicación (Sección 6.2: revisión humana)."""
 
@@ -202,6 +270,37 @@ class Denuncia(models.Model):
         return f"Denuncia de «{self.publicacion}»"
 
 
+class DenunciaRespuesta(models.Model):
+    """Denuncia de una respuesta; la revisa el equipo, como ``Denuncia``."""
+
+    respuesta = models.ForeignKey(
+        Respuesta, on_delete=models.CASCADE, related_name="denuncias"
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="denuncias_respuestas",
+    )
+    motivo = models.CharField(max_length=200, blank=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    revisada = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "denuncia_respuesta"
+        verbose_name = "denuncia de respuesta"
+        verbose_name_plural = "denuncias de respuestas"
+        ordering = ["revisada", "-creada_en"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["respuesta", "usuario"],
+                name="una_denuncia_por_respuesta",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Denuncia de una respuesta a «{self.respuesta.publicacion}»"
+
+
 def alias(usuario):
     """Nombre público del autor: primer nombre e inicial ("Lucía M.").
 
@@ -213,3 +312,8 @@ def alias(usuario):
     if len(partes) == 1:
         return partes[0]
     return f"{partes[0]} {partes[1][0].upper()}."
+
+
+def iniciales(usuario):
+    """Iniciales del alias («Lucía M.» → «LM»), para quien no tiene foto."""
+    return "".join(parte[0] for parte in alias(usuario).split()).upper()

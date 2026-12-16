@@ -40,6 +40,7 @@ PUBLICAS = {
     ("post", "test/resultado/regenerar/"),
     ("get", "comunidad/publicaciones/"),
     ("get", "comunidad/opciones/"),
+    ("get", "comunidad/autores/1/foto/"),
     ("get", "schema/"),
     ("get", "docs/"),
 }

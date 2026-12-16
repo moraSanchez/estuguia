@@ -8,8 +8,9 @@ from django.contrib.auth import authenticate, password_validation
 
 from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo.models import AreaEstudio, Localidad
+from apps.comunidad import adjuntos
 from apps.comunidad.models import Publicacion, Relacion
-from apps.cuentas import avatar, servicios
+from apps.cuentas import servicios
 from apps.cuentas.correo import validar_correo_real
 from apps.cuentas.models import RangoEtario, Usuario
 
@@ -197,25 +198,10 @@ class RecuperarContrasenaForm(forms.Form):
 
 
 class PerfilForm(forms.ModelForm):
-    """RF03: nombre, nombre visible, foto, zona y áreas de interés."""
+    """RF03: nombre, nombre visible, zona y áreas de interés.
 
-    foto = forms.FileField(
-        label="Foto de perfil",
-        required=False,
-        help_text="JPG, PNG, WebP o GIF, hasta 5 MB. Se recorta cuadrada.",
-        widget=forms.FileInput(
-            attrs={
-                "accept": "image/jpeg,image/png,image/webp,image/gif",
-                "class": "sr-only",
-                "data-input-foto": "",
-            }
-        ),
-    )
-    quitar_foto = forms.BooleanField(
-        label="Quitar la foto actual",
-        required=False,
-        widget=forms.CheckboxInput(attrs={"class": CHECKBOX}),
-    )
+    La foto se guarda aparte: ver ``views.guardar_foto_perfil``.
+    """
 
     class Meta:
         model = Usuario
@@ -255,7 +241,6 @@ class PerfilForm(forms.ModelForm):
         self.fields["rango_etario"].choices = [
             ("", "Prefiero no decirlo")
         ] + list(RangoEtario.choices)
-        self.foto_procesada = None
 
     def clean_nombre(self):
         nombre = self.cleaned_data["nombre"].strip()
@@ -266,56 +251,72 @@ class PerfilForm(forms.ModelForm):
     def clean_nombre_visible(self):
         return " ".join(self.cleaned_data.get("nombre_visible", "").split())
 
-    def clean_foto(self):
-        foto = self.cleaned_data.get("foto")
-        if foto:
-            # Se procesa acá para mostrar el error junto al campo.
-            self.foto_procesada = avatar.procesar_imagen(foto)
-        return foto
 
-    def save(self, commit=True):
-        usuario = super().save(commit=commit)
-        if commit:
-            if self.foto_procesada:
-                avatar.guardar_bytes(usuario, self.foto_procesada)
-            elif self.cleaned_data.get("quitar_foto"):
-                avatar.quitar_avatar(usuario)
-        return usuario
+def _campo_contrasena(etiqueta, autocompletar):
+    return forms.CharField(
+        label=etiqueta,
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs=_input(
+                "••••••••", INPUT_CONTRASENA, autocomplete=autocompletar,
+                form="form-contrasena",
+            )
+        ),
+    )
 
 
-class PublicacionForm(forms.Form):
-    """Consulta o reseña de la comunidad (decisión 04).
+class ContrasenaForm(forms.Form):
+    """Cambiar la contraseña desde el perfil, o crear la primera.
 
-    Las reglas (moderación, una reseña por instituto) las aplica
-    ``apps.comunidad.services.crear_publicacion``.
+    Las cuentas que solo ingresan con Google no tienen contraseña: a esas
+    no se les pide la actual.
     """
 
-    tipo = forms.ChoiceField(
-        label="¿Qué querés publicar?",
-        choices=Publicacion.Tipo.choices,
-        initial=Publicacion.Tipo.CONSULTA,
-        widget=forms.RadioSelect,
-    )
+    actual = _campo_contrasena("Contraseña actual", "current-password")
+    nueva = _campo_contrasena("Nueva contraseña", "new-password")
+    repetida = _campo_contrasena("Repetir nueva contraseña", "new-password")
+
+    def __init__(self, usuario, *args, **kwargs):
+        self.usuario = usuario
+        super().__init__(*args, **kwargs)
+        if not usuario.has_usable_password():
+            del self.fields["actual"]
+
+    def clean_actual(self):
+        actual = self.cleaned_data["actual"]
+        if not self.usuario.check_password(actual):
+            raise forms.ValidationError("La contraseña actual no es correcta.")
+        return actual
+
+    def clean_nueva(self):
+        nueva = self.cleaned_data["nueva"]
+        password_validation.validate_password(nueva, self.usuario)
+        return nueva
+
+    def clean_repetida(self):
+        repetida = self.cleaned_data["repetida"]
+        # Se compara con lo enviado: avisa aunque la nueva sea inválida.
+        if repetida != self.data.get(self.add_prefix("nueva")):
+            raise forms.ValidationError("Las contraseñas no coinciden.")
+        return repetida
+
+    def save(self):
+        servicios.restablecer_contrasena(
+            self.usuario, self.cleaned_data["nueva"]
+        )
+
+
+class EditarPublicacionForm(forms.Form):
+    """Lo que el autor puede cambiar de su publicación.
+
+    Las reglas las aplica ``apps.comunidad.services.editar_publicacion``.
+    """
+
     categoria = forms.ChoiceField(
         label="Categoría",
         required=False,
         choices=[("", "Elegí una categoría")]
         + list(Publicacion.Categoria.choices),
-        widget=forms.Select(attrs={"class": INPUT}),
-    )
-    instituto = forms.ModelChoiceField(
-        label="Instituto",
-        required=False,
-        queryset=Localidad.objects.none(),
-        empty_label="Elegí el instituto",
-        widget=forms.Select(attrs={"class": INPUT}),
-    )
-    puntaje = forms.TypedChoiceField(
-        label="Puntaje",
-        required=False,
-        coerce=int,
-        empty_value=None,
-        choices=[("", "—")] + [(n, f"{n} ★") for n in range(5, 0, -1)],
         widget=forms.Select(attrs={"class": INPUT}),
     )
     titulo = forms.CharField(
@@ -327,23 +328,104 @@ class PublicacionForm(forms.Form):
     )
     texto = forms.CharField(
         label="Detalle",
-        min_length=20,
         widget=forms.Textarea(attrs=_input(
-            "Contá tu duda o tu experiencia (mínimo 20 caracteres).",
-            rows=4,
+            "Contá tu duda o tu experiencia...", rows=4,
         )),
+    )
+    adjunto = forms.FileField(
+        label="Adjuntar resumen o imagen",
+        required=False,
+        widget=forms.FileInput(attrs={
+            "class": "sr-only", "data-input-adjunto": "",
+            "accept": ".jpg,.jpeg,.png,.webp,.pdf",
+        }),
+    )
+    quitar_adjunto = forms.BooleanField(
+        label="Quitar el archivo actual",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": CHECKBOX}),
+    )
+
+    def __init__(self, *args, es_resena=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if es_resena:
+            del self.fields["categoria"]
+
+    def clean_adjunto(self):
+        """El archivo ya procesado, o None. Los errores van en el campo."""
+        archivo = self.cleaned_data.get("adjunto")
+        return adjuntos.procesar(archivo) if archivo else None
+
+
+class SelectInstituto(forms.Select):
+    """Marca los institutos con oferta: los únicos para una consulta."""
+
+    con_oferta = ()
+
+    def create_option(self, name, value, *args, **kwargs):
+        opcion = super().create_option(name, value, *args, **kwargs)
+        instituto = getattr(value, "instance", None)
+        if instituto is not None and instituto in self.con_oferta:
+            opcion["attrs"]["data-con-oferta"] = True
+        return opcion
+
+
+class CarreraField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return obj.nombre  # el instituto ya se eligió en el otro campo
+
+
+class SelectCarrera(forms.Select):
+    """Marca cada carrera con su instituto, para filtrarlas en la página."""
+
+    def create_option(self, name, value, *args, **kwargs):
+        opcion = super().create_option(name, value, *args, **kwargs)
+        carrera = getattr(value, "instance", None)
+        if carrera is not None:
+            opcion["attrs"]["data-instituto"] = carrera.instituto_id
+        return opcion
+
+
+class PublicacionForm(EditarPublicacionForm):
+    """Consulta o reseña de la comunidad (decisión 04).
+
+    Las reglas (moderación, una reseña por instituto) las aplica
+    ``apps.comunidad.services.crear_publicacion``.
+    """
+
+    quitar_adjunto = None  # solo tiene sentido al editar
+    tipo = forms.ChoiceField(
+        label="¿Qué querés publicar?",
+        choices=Publicacion.Tipo.choices,
+        initial=Publicacion.Tipo.CONSULTA,
+        widget=forms.RadioSelect,
+    )
+    instituto = forms.ModelChoiceField(
+        label="Instituto",
+        required=False,
+        queryset=Localidad.objects.none(),
+        empty_label="Ninguno / General",
+        widget=SelectInstituto(attrs={"class": INPUT}),
+    )
+    carrera = CarreraField(
+        label="Carrera",
+        required=False,
+        queryset=Localidad.objects.none(),
+        empty_label="Ninguna / General",
+        widget=SelectCarrera(attrs={"class": f"{INPUT} disabled:opacity-60"}),
+    )
+    puntaje = forms.TypedChoiceField(
+        label="Puntaje",
+        required=False,
+        coerce=int,
+        empty_value=None,
+        choices=[("", "—")] + [(n, f"{n} ★") for n in range(5, 0, -1)],
+        widget=forms.Select(attrs={"class": INPUT}),
     )
     relacion = forms.ChoiceField(
         label="Tu relación con el tema",
         choices=Relacion.choices,
         widget=forms.Select(attrs={"class": INPUT}),
-    )
-    normas = forms.BooleanField(
-        label=(
-            "Acepto las normas de la comunidad: sin datos personales de "
-            "terceros, insultos ni publicidad."
-        ),
-        widget=forms.CheckboxInput(attrs={"class": CHECKBOX}),
     )
 
     def __init__(self, *args, **kwargs):
@@ -351,8 +433,22 @@ class PublicacionForm(forms.Form):
         self.fields["instituto"].queryset = (
             catalogo_selectors.institutos_para_resenas()
         )
+        self.fields["instituto"].widget.con_oferta = (
+            catalogo_selectors.institutos_con_oferta()
+        )
+        self.fields["carrera"].queryset = (
+            catalogo_selectors.carreras_para_consultas()
+        )
 
     def clean(self):
         datos = super().clean()
-        datos.pop("normas", None)
+        instituto = datos.get("instituto")
+        if (
+            instituto is not None
+            and datos.get("tipo") == Publicacion.Tipo.CONSULTA
+            and instituto not in catalogo_selectors.institutos_con_oferta()
+        ):
+            self.add_error(
+                "instituto", "Elegí un instituto con carreras publicadas."
+            )
         return datos

@@ -1,14 +1,30 @@
 """Escrituras de la app comunidad (decisión 04, Sección 6.2)."""
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .models import Denuncia, Publicacion, Relacion, Respuesta, Voto
+from .models import (
+    AdjuntoPublicacion,
+    Denuncia,
+    DenunciaRespuesta,
+    Publicacion,
+    PublicacionGuardada,
+    Relacion,
+    Respuesta,
+    Voto,
+)
 
-# Cantidad de denuncias que oculta una publicación hasta su revisión.
+# Cantidad de denuncias que oculta un aporte hasta su revisión.
 UMBRAL_DENUNCIAS = 3
-MINIMO_CARACTERES = 20
+# Motivos que ofrece el sitio al denunciar.
+MOTIVOS_DENUNCIA = [
+    "Datos personales de terceros",
+    "Insultos o agresión",
+    "Publicidad / Spam",
+    "Información falsa o fuera de tema",
+]
 RESENA_REPETIDA = "Ya publicaste una reseña de este instituto."
+CARRERA_DE_OTRO_INSTITUTO = "Esa carrera no es del instituto elegido."
 
 # Acciones del panel del equipo (web y app), por tipo de objeto.
 ACCIONES_MODERACION = {
@@ -20,20 +36,37 @@ ACCION_NO_VALIDA = "Acción de moderación no válida."
 ELEMENTO_INEXISTENTE = "Ese elemento ya no existe."
 
 
-def crear_publicacion(autor, *, tipo, titulo, texto, relacion,
-                      categoria="", instituto=None, puntaje=None):
-    """Crea una consulta o reseña. Queda en moderación."""
-    titulo = (titulo or "").strip()
-    texto = (texto or "").strip()
+def _errores_de_texto(titulo, texto, minimo=1):
     errores = {}
     if not titulo:
         errores["titulo"] = "Escribí un título."
-    if len(texto) < MINIMO_CARACTERES:
+    if not texto:
+        errores["texto"] = "Escribí el detalle."
+    elif len(texto) < minimo:
         errores["texto"] = (
-            f"Contá un poco más (mínimo {MINIMO_CARACTERES} caracteres)."
+            f"Contá un poco más (mínimo {minimo} caracteres)."
         )
+    return errores
+
+
+def crear_publicacion(autor, *, tipo, titulo, texto, relacion,
+                      categoria="", instituto=None, puntaje=None,
+                      carrera=None, adjunto=None, publicar=False,
+                      minimo_texto=1):
+    """Crea una consulta o reseña.
+
+    Con ``publicar`` se ve para todos al instante (así publica el sitio);
+    si no, queda en moderación (así publica la app). ``adjunto`` es un
+    ``adjuntos.ArchivoListo``.
+
+    Una consulta puede vincularse a un instituto o a una carrera; con la
+    carrera queda vinculado también el instituto que la dicta.
+    """
+    titulo = (titulo or "").strip()
+    texto = (texto or "").strip()
+    errores = _errores_de_texto(titulo, texto, minimo_texto)
     if tipo == Publicacion.Tipo.RESENA:
-        categoria = ""
+        categoria, carrera = "", None
         if instituto is None:
             errores["instituto"] = "Elegí el instituto que reseñás."
         if puntaje not in range(1, 6):
@@ -43,7 +76,11 @@ def crear_publicacion(autor, *, tipo, titulo, texto, relacion,
         ).exists():
             errores["instituto"] = RESENA_REPETIDA
     elif tipo == Publicacion.Tipo.CONSULTA:
-        instituto, puntaje = None, None
+        puntaje = None
+        if carrera is not None:
+            if instituto is not None and carrera.instituto_id != instituto.pk:
+                errores["carrera"] = CARRERA_DE_OTRO_INSTITUTO
+            instituto = carrera.instituto
         if categoria not in Publicacion.Categoria.values:
             errores["categoria"] = "Elegí una categoría."
     else:
@@ -54,27 +91,144 @@ def crear_publicacion(autor, *, tipo, titulo, texto, relacion,
         raise ValidationError(errores)
     try:
         with transaction.atomic():
-            return Publicacion.objects.create(
+            publicacion = Publicacion.objects.create(
                 autor=autor, tipo=tipo, categoria=categoria, titulo=titulo,
                 texto=texto, relacion=relacion, instituto=instituto,
-                puntaje=puntaje,
+                carrera=carrera, puntaje=puntaje,
+                estado=(Publicacion.Estado.PUBLICADA if publicar
+                        else Publicacion.Estado.PENDIENTE),
             )
+            if adjunto is not None:
+                _guardar_adjunto(publicacion, adjunto)
+            return publicacion
     except IntegrityError as error:  # carrera de dos envíos simultáneos
         raise ValidationError({"instituto": RESENA_REPETIDA}) from error
 
 
-def responder(publicacion, autor, *, texto, relacion):
-    """Agrega una respuesta (queda en moderación)."""
+def _guardar_adjunto(publicacion, adjunto):
+    """Reemplaza el adjunto. Al cambiar el pk, cambia también su URL."""
+    AdjuntoPublicacion.objects.filter(publicacion=publicacion).delete()
+    AdjuntoPublicacion.objects.create(
+        publicacion=publicacion, **adjunto._asdict()
+    )
+
+
+def _propia_para_gestionar(publicacion, usuario):
+    """La publicación, bloqueada, si ``usuario`` la puede editar o borrar.
+
+    Solo su autor y mientras la ve (publicada o en moderación): lo oculto
+    por denuncias o rechazado lo resuelve el equipo desde su panel.
+    """
+    actual = Publicacion.objects.select_for_update().get(pk=publicacion.pk)
+    if actual.autor_id != usuario.pk or (
+        actual.estado not in Publicacion.ESTADOS_GESTIONABLES
+    ):
+        raise PermissionDenied("No podés modificar esta publicación.")
+    return actual
+
+
+@transaction.atomic
+def editar_publicacion(publicacion, usuario, *, titulo, texto, categoria="",
+                       adjunto=None, quitar_adjunto=False):
+    """Guarda los cambios del autor. Devuelve True si hubo cambios.
+
+    Los cambios se ven al instante; las denuncias sin revisar se conservan.
+    Las reseñas no tienen categoría y conservan su instituto y su puntaje.
+    """
+    actual = _propia_para_gestionar(publicacion, usuario)
+    nuevos = {
+        "titulo": (titulo or "").strip(), "texto": (texto or "").strip(),
+    }
+    errores = _errores_de_texto(**nuevos)
+    if actual.tipo == Publicacion.Tipo.CONSULTA:
+        nuevos["categoria"] = categoria
+        if categoria not in Publicacion.Categoria.values:
+            errores["categoria"] = "Elegí una categoría."
+    if errores:
+        raise ValidationError(errores)
+    hubo_archivo = adjunto is not None
+    if hubo_archivo:
+        _guardar_adjunto(actual, adjunto)
+    elif quitar_adjunto:
+        borrados, _ = AdjuntoPublicacion.objects.filter(
+            publicacion=actual
+        ).delete()
+        hubo_archivo = bool(borrados)
+    # Los formularios mandan los saltos de línea como \r\n.
+    if not hubo_archivo and all(
+        getattr(actual, campo).replace("\r\n", "\n")
+        == valor.replace("\r\n", "\n")
+        for campo, valor in nuevos.items()
+    ):
+        return False
+    for campo, valor in nuevos.items():
+        setattr(actual, campo, valor)
+    actual.estado = Publicacion.Estado.PUBLICADA
+    actual.moderada_por = actual.moderada_en = None
+    actual.save(update_fields=[
+        *nuevos, "estado", "moderada_por", "moderada_en",
+    ])
+    return True
+
+
+@transaction.atomic
+def eliminar_propia(publicacion, usuario):
+    """Borra la publicación de su autor, con sus respuestas y votos."""
+    _propia_para_gestionar(publicacion, usuario).delete()
+
+
+def _errores_de_respuesta(texto):
+    return {} if len(texto) >= 5 else {"texto": "Escribí una respuesta."}
+
+
+def responder(publicacion, autor, *, texto, relacion, publicar=False):
+    """Agrega una respuesta.
+
+    Con ``publicar`` se ve para todos al instante (así responde el sitio);
+    si no, queda en moderación (así responde la app).
+    """
     texto = (texto or "").strip()
     if publicacion.estado != Publicacion.Estado.PUBLICADA:
         raise ValidationError("No se puede responder esta publicación.")
-    if len(texto) < 5:
-        raise ValidationError({"texto": "Escribí una respuesta."})
+    errores = _errores_de_respuesta(texto)
+    if errores:
+        raise ValidationError(errores)
     if relacion not in Relacion.values:
         raise ValidationError({"relacion": "Indicá tu relación."})
     return Respuesta.objects.create(
-        publicacion=publicacion, autor=autor, texto=texto, relacion=relacion
+        publicacion=publicacion, autor=autor, texto=texto,
+        relacion=relacion,
+        estado=(Respuesta.Estado.PUBLICADA if publicar
+                else Respuesta.Estado.PENDIENTE),
     )
+
+
+def _respuesta_propia(respuesta, usuario):
+    """La respuesta, bloqueada, si ``usuario`` la puede editar o borrar."""
+    actual = Respuesta.objects.select_for_update().get(pk=respuesta.pk)
+    if actual.autor_id != usuario.pk or (
+        actual.estado not in Respuesta.ESTADOS_GESTIONABLES
+    ):
+        raise PermissionDenied("No podés modificar esta respuesta.")
+    return actual
+
+
+@transaction.atomic
+def editar_respuesta(respuesta, usuario, *, texto):
+    """Guarda el texto nuevo. El estado y las denuncias no cambian: lo
+    publicado sigue publicado y lo que espera moderación, también."""
+    actual = _respuesta_propia(respuesta, usuario)
+    texto = (texto or "").strip()
+    errores = _errores_de_respuesta(texto)
+    if errores:
+        raise ValidationError(errores)
+    actual.texto = texto
+    actual.save(update_fields=["texto"])
+
+
+@transaction.atomic
+def eliminar_respuesta_propia(respuesta, usuario):
+    _respuesta_propia(respuesta, usuario).delete()
 
 
 def alternar_voto(publicacion, usuario):
@@ -87,6 +241,19 @@ def alternar_voto(publicacion, usuario):
     if borrados:
         return False
     Voto.objects.get_or_create(publicacion=publicacion, usuario=usuario)
+    return True
+
+
+def alternar_guardada(publicacion, usuario):
+    """Guarda o quita de guardadas. Devuelve True si quedó guardada."""
+    borradas, _ = PublicacionGuardada.objects.filter(
+        publicacion=publicacion, usuario=usuario
+    ).delete()
+    if borradas:
+        return False
+    PublicacionGuardada.objects.get_or_create(
+        publicacion=publicacion, usuario=usuario
+    )
     return True
 
 
@@ -106,6 +273,26 @@ def denunciar(publicacion, usuario, *, motivo=""):
             if pendientes >= UMBRAL_DENUNCIAS:
                 publicacion.estado = Publicacion.Estado.OCULTA
                 publicacion.save(update_fields=["estado"])
+    return creada
+
+
+@transaction.atomic
+def denunciar_respuesta(respuesta, usuario, *, motivo=""):
+    """Como ``denunciar``, para una respuesta.
+
+    Al llegar a ``UMBRAL_DENUNCIAS`` vuelve a moderación: deja de verse
+    hasta que el equipo la revise. Devuelve True si la denuncia es nueva.
+    """
+    actual = Respuesta.objects.select_for_update().get(pk=respuesta.pk)
+    _, creada = DenunciaRespuesta.objects.get_or_create(
+        respuesta=actual, usuario=usuario,
+        defaults={"motivo": (motivo or "")[:200]},
+    )
+    if creada and actual.estado == Respuesta.Estado.PUBLICADA:
+        pendientes = actual.denuncias.filter(revisada=False).count()
+        if pendientes >= UMBRAL_DENUNCIAS:
+            actual.estado = Respuesta.Estado.PENDIENTE
+            actual.save(update_fields=["estado"])
     return creada
 
 
@@ -130,7 +317,12 @@ def moderar_respuestas(respuestas, *, aprobar):
         Respuesta.Estado.PUBLICADA if aprobar else Respuesta.Estado.RECHAZADA
     )
     ids = list(respuestas.values_list("pk", flat=True))
-    return Respuesta.objects.filter(pk__in=ids).update(estado=estado)
+    with transaction.atomic():
+        cantidad = Respuesta.objects.filter(pk__in=ids).update(estado=estado)
+        DenunciaRespuesta.objects.filter(respuesta_id__in=ids).update(
+            revisada=True
+        )
+    return cantidad
 
 
 def ocultar_publicaciones(publicaciones, *, admin):
@@ -185,7 +377,12 @@ def _moderar_respuesta(pk, accion):
         eliminar(respuestas)
         return "Respuesta eliminada."
     aprobar = accion == "publicar"
+    ya_publicada = respuestas.filter(
+        estado=Respuesta.Estado.PUBLICADA
+    ).exists()
     moderar_respuestas(respuestas, aprobar=aprobar)
+    if aprobar and ya_publicada:
+        return "Denuncias desestimadas: la respuesta sigue publicada."
     return "Respuesta publicada." if aprobar else "Respuesta rechazada."
 
 

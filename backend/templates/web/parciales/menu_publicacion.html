@@ -1,0 +1,33 @@
+{# Menú «···» de una publicación. Sin sesión, solo ofrece denunciar (y lleva a ingresar). Usa "publicacion", "guardadas", "denunciadas" y "volver" de web/comunidad.html. #}
+<details class="relative shrink-0" data-menu>
+  <summary class="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition list-none cursor-pointer" aria-label="Más opciones" title="Más opciones"><i data-lucide="ellipsis" class="w-5 h-5"></i></summary>
+  <div class="absolute right-0 top-full z-20 mt-1 w-48 p-1.5 rounded-2xl bg-white border border-slate-100 shadow-xl">
+    {% if user.is_authenticated %}
+    <form method="post" action="{% url 'web:comunidad_guardar' publicacion.pk %}">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ volver }}">
+      {% if publicacion.pk in guardadas %}
+        <button type="submit" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-indigoSoft-600 hover:bg-slate-50 transition cursor-pointer"><i data-lucide="bookmark" class="w-4 h-4 fill-current"></i> <span class="whitespace-nowrap">Quitar de guardadas</span></button>
+      {% else %}
+        <button type="submit" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"><i data-lucide="bookmark" class="w-4 h-4"></i> Guardar</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% if publicacion.autor_id == user.pk %}
+      <a href="{% url 'web:comunidad_editar' publicacion.pk %}?next={{ volver|urlencode }}" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"><i data-lucide="pencil" class="w-4 h-4"></i> Editar</a>
+      <form method="post" action="{% url 'web:comunidad_eliminar' publicacion.pk %}" data-confirmar="¿Eliminar «{{ publicacion.titulo }}»? También se borran sus respuestas y votos. No se puede deshacer." data-confirmar-titulo="¿Eliminar publicación?" data-confirmar-accion="Eliminar">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ volver }}">
+        <button type="submit" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i> Eliminar</button>
+      </form>
+    {% elif not user.is_authenticated %}
+      <a href="{% url 'web:ingresar' %}?next={{ volver|urlencode }}%23publicacion-{{ publicacion.pk }}" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-rose-600 hover:bg-rose-50 transition"><i data-lucide="flag" class="w-4 h-4"></i> Denunciar</a>
+    {% elif publicacion.pk in denunciadas %}
+      <div class="border-t border-slate-100 mt-1 pt-1">
+        <span class="w-full flex items-center gap-1.5 px-2.5 py-2 text-sm font-semibold text-slate-400"><i data-lucide="flag" class="w-4 h-4"></i> Ya la denunciaste</span>
+      </div>
+    {% elif publicacion.estado == 'publicada' %}
+      <div class="border-t border-slate-100 mt-1 pt-1">
+      <button type="button" data-abrir="dialogo-denunciar" data-denunciar="{% url 'web:comunidad_denunciar' publicacion.pk %}" data-encabezado="Denunciar publicación" data-titulo="«{{ publicacion.titulo }}»" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"><i data-lucide="flag" class="w-4 h-4"></i> Denunciar</button>
+      </div>
+    {% endif %}
+  </div>
+</details>

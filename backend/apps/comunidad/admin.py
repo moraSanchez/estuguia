@@ -19,7 +19,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from apps.catalogo.admin import insignia
 
 from . import services
-from .models import Denuncia, Publicacion, Respuesta
+from .models import Denuncia, DenunciaRespuesta, Publicacion, Respuesta
 
 VARIANTE_ESTADO = {
     Publicacion.Estado.PENDIENTE: "aviso",
@@ -156,7 +156,10 @@ class PublicacionAdmin(ModeracionAdminMixin, admin.ModelAdmin):
     )
     list_display_links = ("titulo",)
     list_filter = ("estado", "tipo", "categoria")
-    search_fields = ("titulo", "texto", "instituto__nombre")
+    search_fields = (
+        "titulo", "texto", "instituto__nombre", "carrera__nombre",
+    )
+    autocomplete_fields = ("carrera",)
     date_hierarchy = "creada_en"
     readonly_fields = ("autor", "creada_en", "moderada_por", "moderada_en")
     inlines = (RespuestaInline,)
@@ -228,6 +231,17 @@ class PublicacionAdmin(ModeracionAdminMixin, admin.ModelAdmin):
 # ---------------------------------------------------------------------
 # Respuestas
 # ---------------------------------------------------------------------
+class DenunciaRespuestaInline(admin.TabularInline):
+    model = DenunciaRespuesta
+    extra = 0
+    can_delete = False
+    fields = ("usuario", "motivo", "creada_en", "revisada")
+    readonly_fields = ("usuario", "motivo", "creada_en", "revisada")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Respuesta)
 class RespuestaAdmin(ModeracionAdminMixin, admin.ModelAdmin):
     list_display = ("resumen", "publicacion", "relacion", "estado_insignia",
@@ -236,6 +250,7 @@ class RespuestaAdmin(ModeracionAdminMixin, admin.ModelAdmin):
     search_fields = ("texto", "publicacion__titulo")
     readonly_fields = ("publicacion", "autor", "creada_en")
     list_select_related = ("publicacion",)
+    inlines = (DenunciaRespuestaInline,)
     actions = ("accion_aprobar", "accion_rechazar")
     acciones_fila = {
         "aprobar": ("Aprobar", "ok"),

@@ -1713,6 +1713,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tendencias'
           description: ''
+  /api/v1/comunidad/autores/{id}/foto/:
+    get:
+      operationId: comunidad_autores_foto_retrieve
+      description: WebP de 256 × 256. Solo de quien tiene algún aporte publicado (o
+        la propia); si no, 404.
+      summary: Foto de perfil de un autor
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: Sin foto a la vista.
   /api/v1/comunidad/opciones/:
     get:
       operationId: comunidad_opciones_retrieve
@@ -5452,6 +5480,11 @@ components:
           type: string
           readOnly: true
           description: Alias público («Lucía M.»), nunca el nombre completo.
+        autor_foto:
+          type: string
+          nullable: true
+          readOnly: true
+          description: URL de su foto de perfil; null si no tiene.
         titulo:
           type: string
         texto:
@@ -5483,6 +5516,7 @@ components:
             $ref: '#/components/schemas/RespuestaComunidad'
       required:
       - autor
+      - autor_foto
       - cantidad_votos
       - categoria
       - categoria_nombre
@@ -5732,6 +5766,11 @@ components:
           type: string
           readOnly: true
           description: Alias público («Lucía M.»), nunca el nombre completo.
+        autor_foto:
+          type: string
+          nullable: true
+          readOnly: true
+          description: URL de su foto de perfil; null si no tiene.
         relacion:
           type: string
         relacion_nombre:
@@ -5746,6 +5785,7 @@ components:
           format: date-time
       required:
       - autor
+      - autor_foto
       - creada_en
       - estado
       - id

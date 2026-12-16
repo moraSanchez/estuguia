@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from apps.comunidad.models import Denuncia, Publicacion, Respuesta, Voto
+from apps.cuentas import avatar
 
 pytestmark = pytest.mark.django_db
 
@@ -45,6 +46,54 @@ def nueva(**extra):
     }
     datos.update(extra)
     return datos
+
+
+class CompatibilidadTests:
+    def test_la_consulta_de_la_app_ignora_el_instituto(self, api, otra,
+                                                       instituto):
+        api.force_authenticate(otra)
+        respuesta = api.post(
+            LISTA, nueva(instituto_id=instituto.pk), format="json"
+        )
+        assert respuesta.status_code == 201
+        assert respuesta.json()["publicacion"]["instituto"] is None
+
+
+class FotoAutorTests:
+    def test_expone_la_foto_o_null(self, api, otra, estudiante):
+        publicacion = consulta(otra)
+        Respuesta.objects.create(
+            publicacion=publicacion, autor=estudiante, relacion="aspirante",
+            texto="Gracias!", estado=Respuesta.Estado.PUBLICADA,
+        )
+        datos = api.get(LISTA).json()["results"][0]
+        assert datos["autor_foto"] is None
+        assert datos["respuestas"][0]["autor_foto"] is None
+
+        avatar.guardar_bytes(otra, b"foto")
+        avatar.guardar_bytes(estudiante, b"foto-2")
+        datos = api.get(LISTA).json()["results"][0]
+        ruta = url("foto_autor", otra.pk)
+        assert datos["autor_foto"] == f"http://testserver{ruta}?v=1"
+        assert api.get(datos["autor_foto"]).content == b"foto"
+        respuesta = api.get(datos["respuestas"][0]["autor_foto"])
+        assert respuesta.content == b"foto-2"
+        assert respuesta["Content-Type"] == "image/webp"
+
+    def test_solo_de_quien_tiene_algo_publicado(self, api, api_logueada,
+                                                otra, estudiante):
+        avatar.guardar_bytes(otra, b"foto")
+        avatar.guardar_bytes(estudiante, b"propia")
+        consulta(otra, estado=Publicacion.Estado.PENDIENTE)
+        oculta = consulta(estudiante, estado=Publicacion.Estado.OCULTA)
+        Respuesta.objects.create(
+            publicacion=oculta, autor=otra, relacion="aspirante",
+            texto="Hola", estado=Respuesta.Estado.PUBLICADA,
+        )
+        assert api_logueada.get(url("foto_autor", otra.pk)
+                                ).status_code == 404
+        propia = api_logueada.get(url("foto_autor", estudiante.pk))
+        assert propia.content == b"propia"
 
 
 class ListaTests:

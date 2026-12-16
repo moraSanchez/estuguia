@@ -18,7 +18,14 @@ import zipfile
 from django.db import transaction
 from django.utils import timezone
 
-from apps.comunidad.models import Denuncia, Publicacion, Respuesta, Voto
+from apps.comunidad.models import (
+    Denuncia,
+    DenunciaRespuesta,
+    Publicacion,
+    PublicacionGuardada,
+    Respuesta,
+    Voto,
+)
 from apps.estadisticas.models import EventoUso
 from apps.interacciones import services as interacciones
 from apps.interacciones.models import Favorito, Lead, MensajeLead
@@ -143,12 +150,17 @@ def datos_personales(usuario):
                     "titulo": p.titulo,
                     "texto": p.texto,
                     "instituto": p.instituto.nombre if p.instituto else None,
+                    "carrera": p.carrera.nombre if p.carrera else None,
                     "puntaje": p.puntaje,
+                    "adjunto": (
+                        p.adjunto.nombre if hasattr(p, "adjunto") else None
+                    ),
                     "estado": p.get_estado_display(),
                     "fecha": _fecha(p.creada_en),
                 }
                 for p in Publicacion.objects.filter(autor=usuario)
-                .select_related("instituto").order_by("creada_en")
+                .select_related("instituto", "carrera", "adjunto")
+                .defer("adjunto__contenido").order_by("creada_en")
             ],
             "respuestas": [
                 {
@@ -161,6 +173,14 @@ def datos_personales(usuario):
                 .select_related("publicacion").order_by("creada_en")
             ],
             "votos": Voto.objects.filter(usuario=usuario).count(),
+            "guardadas": [
+                {
+                    "publicacion": g.publicacion.titulo,
+                    "fecha": _fecha(g.guardada_en),
+                }
+                for g in PublicacionGuardada.objects.filter(usuario=usuario)
+                .select_related("publicacion").order_by("guardada_en")
+            ],
             "denuncias": [
                 {
                     "publicacion": d.publicacion.titulo,
@@ -169,6 +189,16 @@ def datos_personales(usuario):
                 }
                 for d in Denuncia.objects.filter(usuario=usuario)
                 .select_related("publicacion").order_by("creada_en")
+            ],
+            "denuncias_de_respuestas": [
+                {
+                    "publicacion": d.respuesta.publicacion.titulo,
+                    "motivo": d.motivo,
+                    "fecha": _fecha(d.creada_en),
+                }
+                for d in DenunciaRespuesta.objects.filter(usuario=usuario)
+                .select_related("respuesta__publicacion")
+                .order_by("creada_en")
             ],
         },
     }
@@ -212,7 +242,11 @@ def exportar_csv(usuario):
         "actividad.csv": datos["actividad"],
         "comunidad_publicaciones.csv": comunidad["publicaciones"],
         "comunidad_respuestas.csv": comunidad["respuestas"],
+        "comunidad_guardadas.csv": comunidad["guardadas"],
         "comunidad_denuncias.csv": comunidad["denuncias"],
+        "comunidad_denuncias_respuestas.csv": (
+            comunidad["denuncias_de_respuestas"]
+        ),
     }
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zip_:

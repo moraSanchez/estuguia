@@ -5,7 +5,7 @@
 | **Estado** | Decidida por Agustina Miranda; pendiente de revisión de Mora Sanchez en el PR |
 | **Fecha** | 2026-11-14 |
 | **Documento base** | Propuesta v3.1 — Secciones 3.1, 3.2, 6.2 y 14 |
-| **Migración** | `comunidad/0001_initial` |
+| **Migración** | `comunidad/0001_initial`, `comunidad/0002_publicacionguardada`, `comunidad/0003_publicacion_carrera`, `comunidad/0004_adjuntopublicacion` |
 
 ## Contexto
 
@@ -25,14 +25,38 @@ Se implementan con las reglas de la Sección 6.2:
 
 - Solo usuarios registrados (mayores de 18) publican, votan, responden o
   denuncian; la lectura es pública.
-- **Todo aporte pasa por moderación** (estado `pendiente`) antes de verse.
-  El autor ve los suyos marcados "En moderación".
+- **Lo publicado o editado desde el sitio se ve al instante** (cambio del
+  16/12/2026: antes todo pasaba por moderación previa). El control es
+  posterior: las denuncias y el equipo, que puede eliminar cualquier
+  publicación o respuesta. Vale también para las **respuestas**. Lo que se
+  publica o responde **desde la app** sigue pasando por moderación (estado
+  `pendiente`); el autor ve lo suyo marcado "En moderación".
+- Una publicación puede llevar **un adjunto** opcional: imagen (JPG, PNG o
+  WebP) o PDF, de hasta 10 MB. Se guarda en la base, como las fotos de
+  perfil; las imágenes se reducen a 1600 px y pierden sus metadatos.
+- Para denunciar desde el sitio hay que elegir un motivo.
 - **Una reseña por usuario e instituto**, con puntaje de 1 a 5.
+- El autor puede editar (título, categoría y texto) o eliminar su
+  publicación mientras esté publicada o en moderación. Lo oculto o
+  rechazado lo resuelve el equipo.
+- El autor de una **respuesta** también puede editarla o eliminarla. Al
+  editarla conserva su estado: la publicada sigue a la vista sin volver a
+  moderación. Las respuestas se denuncian igual que las publicaciones; con
+  3 denuncias sin revisar vuelven a moderación.
+- Con cuenta se pueden guardar publicaciones y verlas en «Guardadas». Es
+  privado: nadie más ve qué guardó cada persona.
+- Una consulta puede vincularse a un instituto o a una carrera publicada;
+  con la carrera queda vinculado el instituto que la dicta. El vínculo no
+  se cambia al editar. Por ahora solo se elige desde el sitio, no la app.
+- El buscador mira título, detalle, instituto, carrera y categoría, sin
+  importar tildes ni mayúsculas.
 - El autor declara su relación: aspirante, estudiante o egresado/a.
 - Al llegar a **3 denuncias** sin revisar, la publicación se oculta hasta
   que el equipo la revise.
 - Los institutos no pueden borrar ni modificar reseñas (no tienen acceso).
-- Se muestra solo el primer nombre y la inicial del apellido del autor.
+- Se muestra solo el primer nombre y la inicial del apellido del autor, con
+  su foto de perfil si cargó una (si no, sus iniciales). La foto es pública
+  solo mientras tenga algún aporte publicado.
 
 No se implementa: verificación de reseñas con correo institucional,
 derecho a réplica de los institutos ni promedio de calificación (necesita
@@ -42,10 +66,13 @@ el mínimo de 5 reseñas de la Sección 6.2).
 
 | Tabla | Campos principales |
 |---|---|
-| `PUBLICACION_COMUNIDAD` | `autor` FK, `tipo` (`consulta`, `resena`), `categoria` (`cursada`, `salida_laboral`, `inscripcion`, `profesorados`; solo consultas), `relacion`, `titulo`, `texto`, `instituto` FK (solo reseñas), `puntaje` 1-5 (solo reseñas), `estado` (`pendiente`, `publicada`, `rechazada`, `oculta`), `creada_en`, `moderada_por` FK, `moderada_en` |
+| `PUBLICACION_COMUNIDAD` | `autor` FK, `tipo` (`consulta`, `resena`), `categoria` (`cursada`, `salida_laboral`, `inscripcion`, `profesorados`; solo consultas), `relacion`, `titulo`, `texto`, `instituto` FK (obligatorio en reseñas, opcional en consultas), `carrera` FK (opcional, solo consultas), `puntaje` 1-5 (solo reseñas), `estado` (`pendiente`, `publicada`, `rechazada`, `oculta`), `creada_en`, `moderada_por` FK, `moderada_en` |
+| `ADJUNTO_PUBLICACION` | `publicacion` FK única, `nombre`, `tipo_contenido`, `contenido` (binario), `subido_en` |
 | `RESPUESTA_COMUNIDAD` | `publicacion` FK, `autor` FK, `relacion`, `texto`, `estado` (`pendiente`, `publicada`, `rechazada`), `creada_en` |
 | `VOTO_COMUNIDAD` | `publicacion` FK, `usuario` FK, `creado_en` · `UNIQUE(publicacion, usuario)` |
+| `PUBLICACION_GUARDADA` | `publicacion` FK, `usuario` FK, `guardada_en` · `UNIQUE(publicacion, usuario)` |
 | `DENUNCIA_COMUNIDAD` | `publicacion` FK, `usuario` FK, `motivo`, `creada_en`, `revisada` · `UNIQUE(publicacion, usuario)` |
+| `DENUNCIA_RESPUESTA` | `respuesta` FK, `usuario` FK, `motivo`, `creada_en`, `revisada` · `UNIQUE(respuesta, usuario)` |
 
 Restricciones en la base: una reseña tiene instituto y puntaje, una
 consulta tiene categoría (`publicacion_datos_segun_tipo`), y no hay dos

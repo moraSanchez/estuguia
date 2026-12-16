@@ -116,7 +116,7 @@
       <!-- Acciones -->
       <div class="sticky bottom-20 md:bottom-4 z-30 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 p-3 sm:p-4 rounded-3xl barra-vidrio border border-white shadow-xl shadow-indigoSoft-600/10">
         {% if carrera.estado != 'dada_de_baja' %}
-          <button type="submit" name="accion" value="baja" formnovalidate data-confirmar-boton="¿Dar de baja «{{ carrera.nombre }}»? Deja de mostrarse en el sitio (no se borra)." class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold hover:bg-rose-100 cursor-pointer">
+          <button type="submit" name="accion" value="baja" formnovalidate data-confirmar="¿Dar de baja «{{ carrera.nombre }}»? Deja de mostrarse en el sitio (no se borra)." data-confirmar-titulo="¿Dar de baja la carrera?" data-confirmar-accion="Dar de baja" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold hover:bg-rose-100 cursor-pointer">
             <i data-lucide="archive" class="w-4 h-4"></i> Dar de baja
           </button>
         {% else %}<span></span>{% endif %}
@@ -139,5 +139,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'web/js/panel.js' %}" defer></script>
+<script src="{% static 'web/js/panel.js' %}?v=2" defer></script>
 {% endblock %}

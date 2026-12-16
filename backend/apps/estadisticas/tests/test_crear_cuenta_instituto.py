@@ -59,8 +59,7 @@ class BusquedaTests:
 
 
 class ComandoTests:
-    def test_crea_cuenta_convenio_acceso_y_datos(self, da_vinci, settings):
-        settings.ESTADISTICAS_UMBRAL_MINIMO = 10
+    def test_crea_cuenta_convenio_acceso_y_datos(self, da_vinci):
         salida = correr()
 
         usuario = Usuario.objects.get(email=EMAIL)
@@ -80,12 +79,9 @@ class ComandoTests:
         assert "Contraseña:  DemoInstituto2026" in salida
         assert f"(id {da_vinci.pk})" in salida
 
-        # Los datos de ejemplo llenan el panel y superan el umbral.
+        # Las visitas de ejemplo llenan el panel.
         r = reporte.reporte_institucional(da_vinci)
         assert r.totales["vistas_carreras"] > 0
-        assert r.totales["favoritos"] > 0 and r.totales["solicitudes"] > 0
-        assert r.perfil is not None
-        assert ("18 a 20 años", 10) in r.perfil["edad"]
         assert r.carreras[0].vistas > 0
 
     def test_es_idempotente(self, da_vinci):
@@ -127,9 +123,14 @@ class ComandoTests:
 
     def test_quitar_datos_demo(self, da_vinci):
         correr()
-        assert Usuario.objects.filter(
-            email__endswith=f"@{datos_demo.DOMINIO_DEMO}"
-        ).exists()
+        # Cuenta ficticia con su consulta, de una versión anterior.
+        vieja = Usuario.objects.create_user(
+            email=f"estudiante01@{datos_demo.DOMINIO_DEMO}", password=None,
+            nombre="Estudiante demo 01",
+        )
+        carrera = da_vinci.carreras.first()
+        Favorito.objects.create(usuario=vieja, carrera=carrera)
+        Lead.objects.create(usuario=vieja, carrera=carrera)
         salida = correr("--quitar-datos-demo")
         assert "Se borraron" in salida
         assert not EventoUso.objects.exists()
@@ -140,14 +141,12 @@ class ComandoTests:
         # La cuenta institucional sigue.
         assert Usuario.objects.filter(email=EMAIL).exists()
 
-    def test_estudiantes_demo_no_pueden_ingresar(self, da_vinci):
+    def test_no_crea_usuarios_ni_consultas_demo(self, da_vinci):
         correr()
-        demo = Usuario.objects.filter(
-            email__endswith=f"@{datos_demo.DOMINIO_DEMO}"
-        )
-        assert demo.count() == datos_demo.CANTIDAD_ESTUDIANTES
-        assert not demo.filter(is_active=True).exists()
-        assert not any(u.has_usable_password() for u in demo)
+        assert EventoUso.objects.exists()
+        assert not EventoUso.objects.filter(usuario__isnull=False).exists()
+        assert not Usuario.objects.exclude(email=EMAIL).exists()
+        assert not Favorito.objects.exists() and not Lead.objects.exists()
 
 
 def test_login_del_lector_va_a_su_panel(client, da_vinci):

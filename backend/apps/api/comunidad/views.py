@@ -5,6 +5,7 @@ participa, todo aporte pasa por moderación y se vota, responde o denuncia
 solo lo publicado (lo demás da 404). Las reglas viven en
 ``apps.comunidad.services``.
 """
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -17,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from django.core.exceptions import ValidationError
-from django.http import Http404
+from django.http import Http404, HttpResponse
 
 from apps.catalogo import selectors as catalogo_selectors
 from apps.comunidad import selectors, services
@@ -47,6 +48,8 @@ RESPUESTA_ENVIADA = (
 DENUNCIA_NUEVA = (
     "Gracias. El equipo revisa las denuncias en un plazo máximo de 72 h."
 )
+# La app lo muestra en su formulario; el sitio ya no pide un mínimo.
+MINIMO_CARACTERES = 20
 DENUNCIA_REPETIDA = "Ya habías denunciado esta publicación."
 
 
@@ -72,6 +75,7 @@ def _serializar(request, publicacion):
     """La publicación al día (votos y respuestas), como en la lista."""
     actual = selectors.publicacion_para_mostrar(request.user, publicacion.pk)
     contexto = {
+        "request": request,
         "usuario": request.user,
         "votadas": selectors.ids_votados(request.user, [publicacion.pk]),
     }
@@ -117,6 +121,7 @@ class PublicacionesView(APIView):
         paginador = PaginacionComunidad()
         pagina = paginador.paginate_queryset(consulta, request, view=self)
         contexto = {
+            "request": request,
             "usuario": request.user,
             "votadas": selectors.ids_votados(
                 request.user, [p.pk for p in pagina]
@@ -140,7 +145,9 @@ class PublicacionesView(APIView):
         entrada.is_valid(raise_exception=True)
         datos = entrada.validated_data
         instituto = None
-        if datos["instituto_id"] is not None:
+        # En las consultas la app no elige instituto: si llega, se ignora.
+        if (datos["tipo"] == Publicacion.Tipo.RESENA
+                and datos["instituto_id"] is not None):
             instituto = catalogo_selectors.institutos_para_resenas().filter(
                 pk=datos["instituto_id"]
             ).first()
@@ -154,6 +161,7 @@ class PublicacionesView(APIView):
                 categoria=datos["categoria"],
                 instituto=instituto,
                 puntaje=datos["puntaje"],
+                minimo_texto=MINIMO_CARACTERES,
             )
         except ValidationError as error:
             return Response(_errores(error),
@@ -186,9 +194,31 @@ class OpcionesComunidadView(APIView):
             "relaciones": _opciones(Relacion.choices),
             "institutos": catalogo_selectors.institutos_para_resenas(),
             "temas_populares": selectors.TEMAS_POPULARES,
-            "minimo_caracteres": services.MINIMO_CARACTERES,
+            "minimo_caracteres": MINIMO_CARACTERES,
         }
         return Response(OpcionesComunidadSerializer(datos).data)
+
+
+class FotoAutorView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Foto de perfil de un autor",
+        description="WebP de 256 × 256. Solo de quien tiene algún aporte "
+                    "publicado (o la propia); si no, 404.",
+        responses={(200, "image/webp"): OpenApiTypes.BINARY,
+                   404: OpenApiResponse(description="Sin foto a la vista.")},
+    )
+    def get(self, request, pk):
+        foto = selectors.foto_de_autor(pk, request.user)
+        if foto is None:
+            raise Http404("Sin foto de perfil.")
+        respuesta = HttpResponse(bytes(foto.imagen),
+                                 content_type=foto.tipo_contenido)
+        respuesta["Cache-Control"] = "private, max-age=86400"
+        respuesta["X-Content-Type-Options"] = "nosniff"
+        return respuesta
 
 
 class VotoView(APIView):

@@ -1,8 +1,19 @@
 """Lecturas de la app comunidad."""
-from django.core.paginator import Paginator
-from django.db.models import Count, Prefetch, Q
+import unicodedata
 
-from .models import Denuncia, Publicacion, Respuesta
+from django.core.paginator import Paginator
+from django.db.models import Count, Func, Prefetch, Q, TextField, Value
+from django.db.models.functions import Lower
+
+from apps.cuentas.models import AvatarUsuario
+
+from .models import (
+    AdjuntoPublicacion,
+    Denuncia,
+    DenunciaRespuesta,
+    Publicacion,
+    Respuesta,
+)
 
 # Filtros de la pestaña Comunidad: (valor, etiqueta). "resenas" filtra por
 # tipo; el resto, por categoría de consulta.
@@ -15,8 +26,11 @@ CATEGORIAS = [
     (FILTRO_RESENAS, "Reseñas"),
     (Publicacion.Categoria.PROFESORADOS, "Profesorados"),
 ]
-ORDENES = {"recientes": ("-creada_en",), "votadas": ("-cantidad_votos",
-                                                     "-creada_en")}
+# El pk desempata lo creado en el mismo instante.
+ORDENES = {
+    "recientes": ("-creada_en", "-pk"),
+    "votadas": ("-cantidad_votos", "-creada_en", "-pk"),
+}
 ETIQUETAS_ORDEN = [("recientes", "Recientes"), ("votadas", "Más votadas")]
 # Atajos de búsqueda de "Temas populares" (los mismos que la web).
 TEMAS_POPULARES = [
@@ -24,6 +38,61 @@ TEMAS_POPULARES = [
     "Inscripción 2027",
 ]
 POR_PAGINA = 10
+# Alcanza para el nombre completo de cualquier instituto del catálogo.
+MAXIMO_PALABRAS = 15
+CAMPOS_BUSCADOS = {
+    "_titulo": "titulo",
+    "_texto": "texto",
+    "_instituto": "instituto__nombre",
+    "_carrera": "carrera__nombre",
+}
+
+
+def sin_tildes(texto):
+    """En minúsculas y sin tildes, para comparar lo que se escribe."""
+    descompuesto = unicodedata.normalize("NFD", (texto or "").lower())
+    return "".join(c for c in descompuesto if not unicodedata.combining(c))
+
+
+def _columna_sin_tildes(campo):
+    """``sin_tildes`` en la base, sin depender de la extensión unaccent."""
+    return Func(
+        Lower(campo), Value("áéíóúüñàèìòùâêîôûäëïöãõç"),
+        Value("aeiouunaeiouaeiouaeioaoc"),
+        function="translate", output_field=TextField(),
+    )
+
+
+def _buscar(queryset, texto):
+    """Publicaciones que contienen todas las palabras de ``texto``.
+
+    Mira título, detalle, instituto, carrera y categoría, sin importar
+    tildes ni mayúsculas. El nombre completo de un instituto trae solo lo
+    suyo: «… N° 11» no incluye «… N° 110».
+    """
+    buscado = " ".join(sin_tildes(texto).split())
+    if not buscado:
+        return queryset
+    queryset = queryset.alias(**{
+        alias: _columna_sin_tildes(campo)
+        for alias, campo in CAMPOS_BUSCADOS.items()
+    })
+    if queryset.filter(_instituto=buscado).exists():
+        return queryset.filter(
+            Q(_instituto=buscado) | Q(_titulo__contains=buscado)
+            | Q(_texto__contains=buscado)
+        )
+    for palabra in list(dict.fromkeys(buscado.split()))[:MAXIMO_PALABRAS]:
+        condicion = Q()
+        for alias in CAMPOS_BUSCADOS:
+            condicion |= Q(**{f"{alias}__contains": palabra})
+        if len(palabra) > 3:
+            condicion |= Q(categoria__in=[
+                valor for valor, etiqueta in Publicacion.Categoria.choices
+                if palabra in sin_tildes(etiqueta)
+            ])
+        queryset = queryset.filter(condicion)
+    return queryset
 
 
 def _visibles_para(usuario):
@@ -34,31 +103,34 @@ def _visibles_para(usuario):
     return filtro
 
 
-def publicaciones(usuario=None, *, categoria="", texto="", orden="recientes"):
-    """Publicaciones de la pestaña Comunidad, con votos y respuestas."""
+def publicaciones(usuario=None, *, categoria="", texto="",
+                  orden="recientes", solo_guardadas=False):
+    """Publicaciones de la pestaña Comunidad, con votos y respuestas.
+
+    ``solo_guardadas``: las que guardó ``usuario`` y siguen a la vista.
+    """
     queryset = Publicacion.objects.filter(_visibles_para(usuario))
+    if solo_guardadas:
+        queryset = queryset.filter(guardados__usuario=usuario)
     if categoria == FILTRO_RESENAS:
         queryset = queryset.filter(tipo=Publicacion.Tipo.RESENA)
     elif categoria:
         queryset = queryset.filter(categoria=categoria)
-    for palabra in (texto or "").split()[:5]:
-        queryset = queryset.filter(
-            Q(titulo__icontains=palabra) | Q(texto__icontains=palabra)
-            | Q(instituto__nombre__icontains=palabra)
-        )
+    queryset = _buscar(queryset, texto)
     respuestas_visibles = Q(estado=Respuesta.Estado.PUBLICADA)
     if usuario is not None and usuario.is_authenticated:
         respuestas_visibles |= Q(
             autor=usuario, estado=Respuesta.Estado.PENDIENTE
         )
     return (
-        queryset.select_related("autor", "instituto")
+        queryset.select_related("autor", "instituto", "carrera", "adjunto")
+        .defer("adjunto__contenido")
         .annotate(cantidad_votos=Count("votos", distinct=True))
         .prefetch_related(
             Prefetch(
                 "respuestas",
                 queryset=Respuesta.objects.filter(respuestas_visibles)
-                .select_related("autor"),
+                .select_related("autor").order_by("creada_en", "pk"),
                 to_attr="respuestas_visibles",
             )
         )
@@ -76,6 +148,58 @@ def ids_votados(usuario, publicaciones_ids):
     )
 
 
+def ids_guardadas(usuario, publicaciones_ids):
+    if usuario is None or not usuario.is_authenticated:
+        return set()
+    return set(
+        usuario.publicaciones_guardadas.filter(
+            publicacion_id__in=publicaciones_ids
+        ).values_list("publicacion_id", flat=True)
+    )
+
+
+def ids_denunciadas(usuario, publicaciones_ids):
+    if usuario is None or not usuario.is_authenticated:
+        return set()
+    return set(
+        usuario.denuncias_comunidad.filter(
+            publicacion_id__in=publicaciones_ids
+        ).values_list("publicacion_id", flat=True)
+    )
+
+
+def ids_respuestas_denunciadas(usuario, respuestas_ids):
+    if usuario is None or not usuario.is_authenticated:
+        return set()
+    return set(
+        usuario.denuncias_respuestas.filter(
+            respuesta_id__in=respuestas_ids
+        ).values_list("respuesta_id", flat=True)
+    )
+
+
+def respuesta_propia(usuario, pk):
+    """Respuesta que ``usuario`` escribió y puede editar o eliminar."""
+    return Respuesta.objects.filter(
+        pk=pk, autor=usuario, estado__in=Respuesta.ESTADOS_GESTIONABLES
+    ).first()
+
+
+def respuesta_para_denunciar(usuario, pk):
+    """Respuesta a la vista de todos y escrita por otra persona."""
+    return Respuesta.objects.filter(
+        pk=pk, estado=Respuesta.Estado.PUBLICADA,
+        publicacion__estado=Publicacion.Estado.PUBLICADA,
+    ).exclude(autor=usuario).first()
+
+
+def publicacion_para_guardar(usuario, pk):
+    """Se guarda lo que se ve: lo publicado y lo propio en moderación."""
+    return Publicacion.objects.filter(
+        _visibles_para(usuario), pk=pk
+    ).first()
+
+
 def publicacion_para_mostrar(usuario, pk):
     """Una publicación con sus votos y respuestas, como en la lista."""
     return publicaciones(usuario).filter(pk=pk).first()
@@ -86,6 +210,52 @@ def publicacion_visible(pk):
     return Publicacion.objects.filter(
         pk=pk, estado=Publicacion.Estado.PUBLICADA
     ).first()
+
+
+def publicacion_propia(usuario, pk):
+    """Publicación que ``usuario`` escribió y puede editar o eliminar."""
+    return Publicacion.objects.filter(
+        pk=pk, autor=usuario, estado__in=Publicacion.ESTADOS_GESTIONABLES
+    ).select_related("instituto", "adjunto").defer(
+        "adjunto__contenido"
+    ).first()
+
+
+def adjunto_visible(pk, usuario=None, *, es_equipo=False):
+    """Archivo de una publicación a la vista. El equipo ve todos."""
+    adjuntos = AdjuntoPublicacion.objects.filter(pk=pk)
+    if not es_equipo:
+        adjuntos = adjuntos.filter(
+            publicacion__in=Publicacion.objects.filter(
+                _visibles_para(usuario)
+            )
+        )
+    return adjuntos.first()
+
+
+def foto_de_autor(autor_id, usuario=None):
+    """Foto de perfil de quien participa en la comunidad, o None.
+
+    Es pública solo si tiene algún aporte a la vista (una publicación, o
+    una respuesta en una publicación visible). La propia se ve siempre:
+    hace falta para los aportes en moderación.
+    """
+    es_propia = (
+        usuario is not None and usuario.is_authenticated
+        and usuario.pk == autor_id
+    )
+    if not (
+        es_propia
+        or Publicacion.objects.filter(
+            autor_id=autor_id, estado=Publicacion.Estado.PUBLICADA
+        ).exists()
+        or Respuesta.objects.filter(
+            autor_id=autor_id, estado=Respuesta.Estado.PUBLICADA,
+            publicacion__estado=Publicacion.Estado.PUBLICADA,
+        ).exists()
+    ):
+        return None
+    return AvatarUsuario.objects.filter(usuario_id=autor_id).first()
 
 
 # ---------------------------------------------------------------------
@@ -119,7 +289,9 @@ def cola_moderacion(filtro=FILTRO_MODERACION_INICIAL):
     return (
         _con_denuncias(Publicacion.objects.all())
         .filter(condicion)
-        .select_related("autor", "instituto", "moderada_por")
+        .select_related("autor", "instituto", "carrera", "moderada_por",
+                        "adjunto")
+        .defer("adjunto__contenido")
         .prefetch_related(
             Prefetch(
                 "denuncias",
@@ -151,10 +323,23 @@ def acciones_publicacion(publicacion):
 
 
 def respuestas_pendientes():
+    """Las que esperan al equipo: en moderación o con denuncias."""
     return (
-        Respuesta.objects.filter(estado=Respuesta.Estado.PENDIENTE)
+        _con_denuncias(Respuesta.objects.all())
+        .filter(
+            Q(estado=Respuesta.Estado.PENDIENTE)
+            | Q(estado=Respuesta.Estado.PUBLICADA,
+                denuncias_sin_revisar__gt=0)
+        )
         .select_related("autor", "publicacion")
-        .order_by("creada_en")
+        .prefetch_related(
+            Prefetch(
+                "denuncias",
+                queryset=DenunciaRespuesta.objects.filter(revisada=False),
+                to_attr="denuncias_pendientes",
+            )
+        )
+        .order_by("-denuncias_sin_revisar", "creada_en")
     )
 
 

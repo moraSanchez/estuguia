@@ -1,0 +1,22 @@
+{# Menú «···» de una respuesta, con las reglas de menu_publicacion.html. Usa "respuesta", "respuestas_denunciadas" y "volver" de web/comunidad.html. #}
+<details class="relative shrink-0" data-menu>
+  <summary class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition list-none cursor-pointer" aria-label="Opciones de la respuesta" title="Opciones de la respuesta"><i data-lucide="ellipsis" class="w-4 h-4"></i></summary>
+  <div class="absolute right-0 top-full z-20 mt-1 w-48 p-1.5 rounded-2xl bg-white border border-slate-100 shadow-xl">
+    {% if respuesta.autor_id == user.pk %}
+      <button type="button" data-abrir="dialogo-editar-respuesta" data-editar-respuesta="{% url 'web:comunidad_respuesta_editar' respuesta.pk %}" data-texto="{{ respuesta.texto }}" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i> Editar</button>
+    {% elif not user.is_authenticated %}
+      <a href="{% url 'web:ingresar' %}?next={{ volver|urlencode }}%23respuesta-{{ respuesta.pk }}" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-rose-600 hover:bg-rose-50 transition"><i data-lucide="flag" class="w-4 h-4"></i> Denunciar</a>
+    {% elif respuesta.pk in respuestas_denunciadas %}
+      <span class="w-full flex items-center gap-1.5 px-2.5 py-2 text-sm font-semibold text-slate-400"><i data-lucide="flag" class="w-4 h-4"></i> Ya la denunciaste</span>
+    {% else %}
+      <button type="button" data-abrir="dialogo-denunciar" data-denunciar="{% url 'web:comunidad_respuesta_denunciar' respuesta.pk %}" data-encabezado="Denunciar respuesta" data-titulo="la respuesta de {{ respuesta.alias_autor }}" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"><i data-lucide="flag" class="w-4 h-4"></i> Denunciar</button>
+    {% endif %}
+    {# El equipo puede eliminar cualquiera, aunque nadie la haya denunciado. #}
+    {% if respuesta.autor_id == user.pk or es_equipo %}
+      <form method="post" action="{% url 'web:comunidad_respuesta_eliminar' respuesta.pk %}" data-confirmar="Se borra de la publicación. No se puede deshacer." data-confirmar-titulo="¿Eliminar {% if respuesta.autor_id == user.pk %}tu{% else %}esta{% endif %} respuesta?" data-confirmar-accion="Eliminar">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ volver }}">
+        <button type="submit" class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-left text-sm font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i> Eliminar</button>
+      </form>
+    {% endif %}
+  </div>
+</details>

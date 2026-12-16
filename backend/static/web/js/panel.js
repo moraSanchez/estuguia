@@ -1,22 +1,7 @@
 // Panel del equipo.
-// - Formularios con data-confirmar: piden confirmación antes de enviarse
-//   (ej. "Eliminar" en Moderación).
 // - Revisión del catálogo: seleccionar todas las filas, contar la selección
 //   y habilitar "Publicar" solo cuando hay carreras marcadas.
 (function () {
-  document.querySelectorAll("form[data-confirmar]").forEach((formulario) => {
-    formulario.addEventListener("submit", (evento) => {
-      if (!window.confirm(formulario.dataset.confirmar)) evento.preventDefault();
-    });
-  });
-
-  // Botones que piden confirmación (ej. "Dar de baja" en el editor).
-  document.querySelectorAll("[data-confirmar-boton]").forEach((boton) => {
-    boton.addEventListener("click", (evento) => {
-      if (!window.confirm(boton.dataset.confirmarBoton)) evento.preventDefault();
-    });
-  });
-
   // Monitoreo: "Chequear ahora" puede tardar unos segundos; se evita el
   // doble envío y se muestra que está trabajando.
   document.querySelectorAll("form[data-chequear]").forEach((formulario) => {
