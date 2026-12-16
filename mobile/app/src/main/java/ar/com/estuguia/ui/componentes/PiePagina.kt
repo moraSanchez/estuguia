@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -27,20 +26,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ar.com.estuguia.data.api.UrlsWeb
 import ar.com.estuguia.ui.navigation.LocalNavegacion
 import ar.com.estuguia.ui.theme.EstuColores
 import ar.com.estuguia.ui.theme.Inter
@@ -51,8 +50,9 @@ import java.time.LocalDate
 fun PiePagina(modifier: Modifier = Modifier) {
     val navegacion = LocalNavegacion.current
     val uri = LocalUriHandler.current
-    val abrir: (String) -> Unit = { url -> runCatching { uri.openUri(url) } }
+    var legal by rememberSaveable { mutableStateOf<DocumentoLegal?>(null) }
 
+    legal?.let { ModalLegal(it, onCerrar = { legal = null }) }
     Column(modifier.fillMaxWidth().background(Color.White)) {
         HorizontalDivider(color = EstuColores.Slate100)
         Box(
@@ -103,36 +103,12 @@ fun PiePagina(modifier: Modifier = Modifier) {
                 }
             }
             ColumnaPie("Legal y contacto") {
-                EnlacePie(Icons.Outlined.Description, "Términos y Condiciones") { abrir(UrlsWeb.terminos()) }
-                EnlacePie(Icons.Outlined.Shield, "Política de privacidad") { abrir(UrlsWeb.privacidad()) }
+                EnlacePie(Icons.Outlined.Description, "Términos y Condiciones") { legal = DocumentoLegal.Terminos }
+                EnlacePie(Icons.Outlined.Shield, "Política de privacidad") { legal = DocumentoLegal.Privacidad }
                 val correo = navegacion.contactoEmail
                 if (correo.isNotBlank()) {
-                    EnlacePie(Icons.Outlined.Mail, correo) { abrir("mailto:$correo") }
+                    EnlacePie(Icons.Outlined.Mail, correo) { runCatching { uri.openUri("mailto:$correo") } }
                 }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(EstuColores.Slate50, FormaCaja)
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(Icons.Outlined.Info, null, tint = EstuColores.Slate400, modifier = Modifier.size(16.dp))
-                Text(
-                    buildAnnotatedString {
-                        append(
-                            "El equipo de EstuGuía carga y verifica la información a partir de fuentes " +
-                                "públicas oficiales y de lo que informan los institutos; cada ficha muestra " +
-                                "la fuente y la fecha de la última verificación. Los convenios no compran " +
-                                "posiciones en los resultados. Antes de inscribirte, confirmá los datos con " +
-                                "el instituto. Protección de datos personales conforme a la ",
-                        )
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Ley 25.326") }
-                        append(". Uso exclusivo para mayores de 18 años.")
-                    },
-                    style = estiloPie(12),
-                    color = EstuColores.Slate500,
-                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 HorizontalDivider(color = EstuColores.Slate100)

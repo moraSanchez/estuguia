@@ -192,13 +192,6 @@ const val MENSAJE_SESION_VENCIDA = "Tu sesión venció. Volvé a iniciar sesión
 const val MENSAJE_SOLO_EQUIPO = "Esa sección es solo para el equipo de EstuGuía."
 
 /**
- * Como `_inicio_de` de la web: al ingresar, el equipo va a Admin. Si pidió
- * ingresar desde otra página (una ficha, por ejemplo) vuelve a ella.
- */
-fun vaAlPanelAlIngresar(esEquipo: Boolean, vieneDeOtraPagina: Boolean): Boolean =
-    esEquipo && !vieneDeOtraPagina
-
-/**
  * El [Acceso] guardado en DataStore decide la navegación:
  * - **SinElegir**: login o registro, sin barras.
  * - **Invitada** y **Logueada**: las páginas del sitio con la barra
@@ -440,7 +433,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 }
                 composable<RutaNuevaCarrera> {
                     NuevaCarreraScreen(
-                        onSalir = { navController.popBackStack<RutaNuevaCarrera>(inclusive = true) },
+                        onSalir = { navController.salirDe<RutaNuevaCarrera>() },
                         onCarrera = { id ->
                             // «Atrás» desde el editor vuelve al catálogo, no al alta.
                             navController.navigate(RutaEditorCarrera(id)) {
@@ -451,7 +444,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 }
                 composable<RutaEditorCarrera> {
                     EditorCarreraScreen(
-                        onSalir = { navController.popBackStack<RutaEditorCarrera>(inclusive = true) },
+                        onSalir = { navController.salirDe<RutaEditorCarrera>() },
                         onFicha = navegacion::fichaCarrera,
                     )
                 }
@@ -492,7 +485,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 }
                 composable<RutaEditorInstituto> {
                     EditorInstitutoScreen(
-                        onSalir = { navController.popBackStack<RutaEditorInstituto>(inclusive = true) },
+                        onSalir = { navController.salirDe<RutaEditorInstituto>() },
                         onFicha = navegacion::fichaInstituto,
                     )
                 }
@@ -507,7 +500,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 }
                 composable<RutaEditorConvenio> {
                     EditorConvenioScreen(
-                        onSalir = { navController.popBackStack<RutaEditorConvenio>(inclusive = true) },
+                        onSalir = { navController.salirDe<RutaEditorConvenio>() },
                         onInstituto = { id ->
                             navController.navigate(RutaEditorInstituto(id)) { launchSingleTop = true }
                         },
@@ -540,19 +533,16 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
         if (acceso == Acceso.Logueada && actual.esAcceso()) {
             if (authRepository.consumirCuentaRecienCreada()) {
                 // Cuenta nueva con Google: como la web, al perfil.
-                navController.navigate(RutaPerfil) {
-                    popUpTo(navController.graph.id) { inclusive = true }
-                    launchSingleTop = true
-                }
+                // Con el inicio debajo, para que «atrás» no cierre la app.
+                navController.irAlInicio()
+                navController.irASeccion(RutaPerfil)
                 mensajero.mostrar(MENSAJE_CUENTA_GOOGLE_CREADA)
                 return@LaunchedEffect
             }
             // Como `?next=` de la web: vuelve a la página desde la que se
             // pidió ingresar (por ejemplo, la ficha); si no hay, al inicio.
-            // El equipo va a Admin, salvo que venga de otra página.
-            val alPanel = vaAlPanelAlIngresar(authRepository.esEquipo(), navController.vieneDeOtraPagina())
+            // Igual para el equipo: al panel se entra por la pestaña Admin.
             if (!navController.volverDesdeAcceso()) navController.irAlInicio()
-            if (alPanel) navController.irAPestana(Pestana.Admin)
         } else if (acceso == Acceso.SinElegir && !actual.esAcceso()) {
             navController.navigate(RutaLogin) {
                 popUpTo(navController.graph.id) { inclusive = true }
@@ -605,17 +595,10 @@ private fun NavHostController.irAlInicio() {
  * `false` si no había adónde volver.
  */
 private fun NavHostController.volverDesdeAcceso(): Boolean {
-    val anterior = paginaAntesDelAcceso() ?: return false
+    val anterior = currentBackStack.value.map { it.destination }
+        .lastOrNull { it !is NavGraph && !it.esAcceso() } ?: return false
     return popBackStack(anterior.id, inclusive = false)
 }
-
-/** La página que quedó debajo del login y el registro, o null. */
-private fun NavHostController.paginaAntesDelAcceso(): NavDestination? =
-    currentBackStack.value.map { it.destination }.lastOrNull { it !is NavGraph && !it.esAcceso() }
-
-/** El inicio no cuenta: es donde queda la app después de «Salir». */
-private fun NavHostController.vieneDeOtraPagina(): Boolean =
-    paginaAntesDelAcceso()?.esRuta(RutaInicio::class) == false
 
 /**
  * Login y registro se reemplazan entre sí, así "Atrás" no alterna entre
@@ -629,7 +612,13 @@ private fun NavHostController.irAAcceso(ruta: Any) {
     }
 }
 
-/** Navegación de barra inferior: guarda el estado de cada pestaña. */
+/**
+ * Navegación de barra inferior: guarda el estado de cada pestaña.
+ *
+ * El inicio nunca restaura: Navigation guarda lo que saca de la pila también
+ * a nombre del destino de `popUpTo`, así que con `restoreState` volvería a
+ * abrir la pantalla de la que se quiere salir.
+ */
 private fun NavHostController.irAPestana(pestana: Pestana) {
     val ruta: Any = when (pestana) {
         Pestana.Inicio -> RutaInicio
@@ -638,11 +627,30 @@ private fun NavHostController.irAPestana(pestana: Pestana) {
         Pestana.Comunidad -> RutaComunidad
         Pestana.Admin -> RutaAdmin
     }
+    cerrarSeccionesDeCuenta()
     navigate(ruta) {
+        // No es `findStartDestination()`: la app puede haber arrancado en el login.
         popUpTo<RutaInicio> { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        restoreState = pestana != Pestana.Inicio
     }
+}
+
+/**
+ * Saca Mis consultas, Mis favoritos y Perfil, con lo que se abrió encima.
+ * No son de ninguna pestaña: si se guardaran con ella, al tocarla se
+ * volverían a abrir.
+ */
+private fun NavHostController.cerrarSeccionesDeCuenta() {
+    while (true) {
+        val seccion = currentBackStack.value.lastOrNull { it.destination.seccionCuenta() != null } ?: return
+        if (!popBackStack(seccion.destination.id, inclusive = true)) return
+    }
+}
+
+/** El botón de volver de una pantalla; sin nada debajo, va al inicio. */
+private inline fun <reified T : Any> NavHostController.salirDe() {
+    if (previousBackStackEntry == null) irAlInicio() else popBackStack<T>(inclusive = true)
 }
 
 /** Mis consultas, Mis favoritos y Perfil: se abren sobre la pestaña actual. */

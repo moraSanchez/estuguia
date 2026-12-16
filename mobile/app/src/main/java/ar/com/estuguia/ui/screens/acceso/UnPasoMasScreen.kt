@@ -34,7 +34,7 @@ import ar.com.estuguia.ui.componentes.BotonPrincipal
 import ar.com.estuguia.ui.componentes.CajaAviso
 import ar.com.estuguia.ui.componentes.Casilla
 import ar.com.estuguia.ui.componentes.Tono
-import ar.com.estuguia.ui.screens.registro.textoTerminos
+import ar.com.estuguia.ui.screens.registro.CasillaTerminos
 import ar.com.estuguia.ui.theme.EstuColores
 import ar.com.estuguia.ui.theme.EstuGuiaTheme
 import kotlinx.coroutines.CancellationException
@@ -145,7 +145,6 @@ private fun UnPasoMasContenido(
     onTerminos: (Boolean) -> Unit,
     onCrear: () -> Unit,
     onCancelar: () -> Unit,
-    terminos: AnnotatedString = textoTerminos(),
 ) {
     val habilitado = !estado.enviando
     TarjetaAcceso {
@@ -174,8 +173,7 @@ private fun UnPasoMasContenido(
             habilitada = habilitado,
             modifier = Modifier.fillMaxWidth(),
         )
-        Casilla(
-            texto = terminos,
+        CasillaTerminos(
             marcada = estado.aceptaTerminos,
             onCambio = onTerminos,
             error = estado.faltantes.terminos,
@@ -215,7 +213,6 @@ private fun UnPasoMasPreview() {
             onTerminos = {},
             onCrear = {},
             onCancelar = {},
-            terminos = AnnotatedString("Acepto los Términos y Condiciones y la Política de privacidad"),
         )
     }
 }

@@ -226,7 +226,9 @@ class CarreraViewSet(_CatalogoViewSet):
             "para institutos con convenio vigente de captación o piloto "
             "(`acepta_leads` de la ficha). Responde 201 si creó la "
             "solicitud y 200 si ya había una vigente. Si no se puede, "
-            "responde 400 con `code: solicitud_no_permitida`."
+            "responde 400 con `code: solicitud_no_permitida`. En modo "
+            "desarrollo (`envio_simulado: true`) no se manda el correo al "
+            "instituto."
         ),
         request=SolicitudInformacionSerializer,
         responses={
@@ -258,7 +260,11 @@ class CarreraViewSet(_CatalogoViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response(
-            {"creado": creado, "lead": LeadResumenSerializer(lead).data},
+            {
+                "creado": creado,
+                "envio_simulado": interacciones_services.envio_simulado(),
+                "lead": LeadResumenSerializer(lead).data,
+            },
             status=status.HTTP_201_CREATED if creado else status.HTTP_200_OK,
         )
 

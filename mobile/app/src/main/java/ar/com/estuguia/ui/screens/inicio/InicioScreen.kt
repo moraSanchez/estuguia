@@ -165,7 +165,7 @@ private fun Hero(
             Row(
                 modifier = Modifier
                     .shadow(1.dp, CircleShape)
-                    .background(Color.White.copy(alpha = 0.75f), CircleShape)
+                    .background(Color.White, CircleShape)
                     .border(1.dp, Color.White, CircleShape)
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -268,7 +268,7 @@ private fun Hero(
             Row(
                 modifier = Modifier
                     .shadow(1.dp, CircleShape)
-                    .background(Color.White.copy(alpha = 0.8f), CircleShape)
+                    .background(Color.White, CircleShape)
                     .border(1.dp, Color.White, CircleShape)
                     .clip(CircleShape)
                     .clickable { navegacion.test() }

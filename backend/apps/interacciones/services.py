@@ -14,6 +14,10 @@ avisa a las administradoras y se reintenta con el comando
 le llegan el nombre, el correo y la carrera de la persona (y su consulta,
 si escribió una).
 
+Con ``LEADS_ENVIO_SIMULADO`` (modo desarrollo) no sale ningún correo a los
+institutos: se simulan la solicitud, los mensajes y el aviso de
+revocación, y el resto del circuito sigue igual.
+
 Hilo de consulta: la persona y el instituto conversan dentro de la
 plataforma. Ciclo de vida: enviado → visto por el instituto (al abrir
 el enlace) → en conversación (al responder) → cerrado. Si la persona
@@ -69,6 +73,21 @@ class SolicitudNoPermitida(Exception):
 
 class MensajeNoPermitido(Exception):
     """No se puede escribir en el hilo (revocado, cerrado, ajeno...)."""
+
+
+def envio_simulado():
+    """Los correos a los institutos se simulan (modo desarrollo)."""
+    return settings.LEADS_ENVIO_SIMULADO
+
+
+def _mandar_a_instituto(lead, correo):
+    """Único punto de salida de los correos a los institutos."""
+    if envio_simulado():
+        logger.info(
+            "Envío simulado: no se mandó el correo del lead %s", lead.pk
+        )
+        return
+    correo.send(fail_silently=False)
 
 
 def _vencimiento_token():
@@ -223,7 +242,7 @@ def enviar_lead(lead):
     """Manda la solicitud al contacto del convenio del instituto.
 
     Solo envía leads pendientes o con error y con el consentimiento
-    vigente. Devuelve True si el correo salió.
+    vigente. Devuelve True si el correo salió (o se simuló).
     """
     lead = _lead_completo(lead)
     if lead.estado not in ESTADOS_A_ENVIAR or lead.revocado_en:
@@ -259,7 +278,7 @@ def enviar_lead(lead):
         reply_to=[lead.usuario.email],
     )
     try:
-        correo.send(fail_silently=False)
+        _mandar_a_instituto(lead, correo)
     except Exception as error:  # SMTP caído, credenciales, etc.
         logger.exception("No se pudo enviar el lead %s", lead.pk)
         _pasar_a(lead, Lead.Estado.ERROR_ENVIO, ESTADOS_A_ENVIAR)
@@ -287,10 +306,13 @@ def reenviar_leads(leads):
         enviar_lead(lead)
         for lead in leads.filter(estado__in=ESTADOS_A_ENVIAR)
     )
-    return "exito" if enviados else "aviso", (
+    texto = (
         f"Se enviaron {enviados} solicitud(es). Las enviadas o "
         "revocadas no se reenvían."
     )
+    if enviados and envio_simulado():
+        texto += " Envío simulado: no salió ningún correo al instituto."
+    return "exito" if enviados else "aviso", texto
 
 
 def reenviar_leads_con_error():
@@ -343,18 +365,18 @@ def _avisar_revocacion(lead, convenio=None):
     if convenio is None:
         return False
     try:
-        send_mail(
+        _mandar_a_instituto(lead, EmailMessage(
             subject=(
                 "ESTUGUIA · Consentimiento revocado: "
                 f"{lead.carrera.nombre}"
             ),
-            message=render_to_string(
+            body=render_to_string(
                 "interacciones/correos/revocacion.txt",
                 {"lead": lead, "instituto": lead.carrera.instituto},
             ),
             from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[convenio.email_contacto],
-        )
+            to=[convenio.email_contacto],
+        ))
     except Exception:
         logger.exception("No se pudo avisar la revocación del lead %s",
                          lead.pk)
@@ -648,11 +670,11 @@ def _avisar_respuesta_a_estudiante(mensaje):
 def _avisar_mensaje_a_instituto(mensaje, convenio):
     lead = _lead_completo(mensaje.lead)
     try:
-        send_mail(
+        _mandar_a_instituto(lead, EmailMessage(
             subject=(
                 f"ESTUGUIA · Nuevo mensaje sobre {lead.carrera.nombre}"
             ),
-            message=render_to_string(
+            body=render_to_string(
                 "interacciones/correos/mensaje_estudiante.txt",
                 {
                     "lead": lead,
@@ -661,8 +683,8 @@ def _avisar_mensaje_a_instituto(mensaje, convenio):
                 },
             ),
             from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[convenio.email_contacto],
-        )
+            to=[convenio.email_contacto],
+        ))
     except Exception:
         logger.exception("No se pudo avisar el mensaje del lead %s",
                          lead.pk)

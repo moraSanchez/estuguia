@@ -461,4 +461,10 @@ class SolicitudCreadaSerializer(serializers.Serializer):
     creado = serializers.BooleanField(
         help_text="false si ya había una solicitud vigente."
     )
+    envio_simulado = serializers.BooleanField(
+        help_text=(
+            "true en modo desarrollo: la solicitud se registró, pero no "
+            "salió ningún correo al instituto."
+        )
+    )
     lead = LeadResumenSerializer()

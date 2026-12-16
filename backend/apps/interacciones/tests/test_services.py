@@ -184,3 +184,48 @@ class RevocacionTests:
         lead = Lead.objects.create(usuario=estudiante, carrera=publicada)
         assert services.revocar_consentimiento(lead)
         assert mail.outbox == []
+
+
+class EnvioSimuladoTests:
+    """Modo desarrollo: ningún correo sale hacia los institutos."""
+
+    @pytest.fixture(autouse=True)
+    def simulado(self, settings):
+        settings.LEADS_ENVIO_SIMULADO = True
+
+    def test_la_solicitud_queda_enviada_sin_mandar_el_correo(
+        self, publicada, convenio, estudiante
+    ):
+        lead, creado = solicitar(estudiante, publicada)
+        assert creado
+        assert lead.estado == Lead.Estado.ENVIADO
+        assert mail.outbox == []
+
+    def test_los_mensajes_y_la_revocacion_tampoco_salen(
+        self, publicada, convenio, estudiante
+    ):
+        lead, _ = solicitar(estudiante, publicada)
+        services.enviar_mensaje_estudiante(lead, estudiante, "¿Hay cupo?")
+        assert services.revocar_consentimiento(lead)
+        assert lead.mensajes.count() == 1
+        assert mail.outbox == []
+
+    def test_la_respuesta_del_instituto_avisa_a_la_persona(
+        self, publicada, convenio, estudiante
+    ):
+        lead, _ = solicitar(estudiante, publicada)
+        services.responder_como_instituto(lead, "Sí, hay cupo.")
+        assert [c.to for c in mail.outbox] == [[estudiante.email]]
+
+    def test_reenviar_aclara_que_fue_simulado(
+        self, publicada, convenio, estudiante
+    ):
+        Lead.objects.create(usuario=estudiante, carrera=publicada)
+        nivel, texto = services.reenviar_leads(Lead.objects.all())
+        assert nivel == "exito"
+        assert "Envío simulado" in texto
+        assert mail.outbox == []
+
+    def test_sin_convenio_sigue_sin_permitirse(self, publicada, estudiante):
+        with pytest.raises(services.SolicitudNoPermitida):
+            solicitar(estudiante, publicada)

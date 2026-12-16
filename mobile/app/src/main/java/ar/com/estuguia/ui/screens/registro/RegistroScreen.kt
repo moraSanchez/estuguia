@@ -23,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -42,12 +41,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ar.com.estuguia.data.api.UrlsWeb
 import ar.com.estuguia.ui.componentes.BotonPrincipal
 import ar.com.estuguia.ui.componentes.CajaAviso
 import ar.com.estuguia.ui.componentes.CampoTexto
 import ar.com.estuguia.ui.componentes.Casilla
+import ar.com.estuguia.ui.componentes.DocumentoLegal
 import ar.com.estuguia.ui.componentes.LocalMensajero
+import ar.com.estuguia.ui.componentes.ModalLegal
 import ar.com.estuguia.ui.componentes.PantallaAcceso
 import ar.com.estuguia.ui.componentes.PestanaAcceso
 import ar.com.estuguia.ui.componentes.TipoMensaje
@@ -230,8 +230,7 @@ private fun RegistroContenido(
             habilitada = habilitado,
             modifier = Modifier.fillMaxWidth(),
         )
-        Casilla(
-            texto = textoTerminos(),
+        CasillaTerminos(
             marcada = datos.aceptaTerminos,
             onCambio = { onCasilla(CampoRegistro.Terminos, it) },
             error = estado.errores[CampoRegistro.Terminos],
@@ -271,35 +270,49 @@ private fun RegistroContenido(
 
 /**
  * "Acepto los Términos y Condiciones y la Política de privacidad", como
- * `parciales/casilla.html`, con los enlaces a `/terminos/` y `/privacidad/`
- * de la web. Se abren en el navegador; si no hay ninguno, no pasa nada.
+ * `parciales/casilla.html`. Los enlaces abren el texto en una ventana
+ * dentro de la app, sin marcar la casilla: aceptar sigue siendo un paso
+ * expreso de la persona.
  */
 @Composable
-internal fun textoTerminos(): AnnotatedString {
-    val uriHandler = LocalUriHandler.current
-    return remember(uriHandler) {
-        val estilo = TextLinkStyles(
-            SpanStyle(
-                color = EstuColores.Brand600,
-                fontWeight = FontWeight.SemiBold,
-                textDecoration = TextDecoration.Underline,
-            ),
-        )
-        fun enlace(tag: String, url: String) = LinkAnnotation.Clickable(
-            tag = tag,
-            styles = estilo,
-            linkInteractionListener = { runCatching { uriHandler.openUri(url) } },
-        )
-        buildAnnotatedString {
-            append("Acepto los ")
-            withLink(enlace("terminos", UrlsWeb.terminos())) {
-                append("Términos y Condiciones")
-            }
-            append(" y la ")
-            withLink(enlace("privacidad", UrlsWeb.privacidad())) {
-                append("Política de privacidad")
-            }
-        }
+internal fun CasillaTerminos(
+    marcada: Boolean,
+    onCambio: (Boolean) -> Unit,
+    error: String?,
+    habilitada: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    var legal by rememberSaveable { mutableStateOf<DocumentoLegal?>(null) }
+    legal?.let { ModalLegal(it, onCerrar = { legal = null }) }
+    val texto = remember { textoTerminos(onAbrir = { legal = it }) }
+    Casilla(
+        texto = texto,
+        marcada = marcada,
+        onCambio = onCambio,
+        error = error,
+        habilitada = habilitada,
+        modifier = modifier,
+    )
+}
+
+private fun textoTerminos(onAbrir: (DocumentoLegal) -> Unit): AnnotatedString {
+    val estilo = TextLinkStyles(
+        SpanStyle(
+            color = EstuColores.Brand600,
+            fontWeight = FontWeight.SemiBold,
+            textDecoration = TextDecoration.Underline,
+        ),
+    )
+    fun enlace(documento: DocumentoLegal) = LinkAnnotation.Clickable(
+        tag = documento.name,
+        styles = estilo,
+        linkInteractionListener = { onAbrir(documento) },
+    )
+    return buildAnnotatedString {
+        append("Acepto los ")
+        withLink(enlace(DocumentoLegal.Terminos)) { append(DocumentoLegal.Terminos.titulo) }
+        append(" y la ")
+        withLink(enlace(DocumentoLegal.Privacidad)) { append(DocumentoLegal.Privacidad.titulo) }
     }
 }
 

@@ -240,6 +240,10 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 DEFAULT_FROM_EMAIL = env(
     "DEFAULT_FROM_EMAIL", default="ESTUGUIA <no-responder@estuguia.ar>"
 )
+# Modo desarrollo: los correos a los institutos se simulan (no sale
+# ninguno) y la solicitud sigue su curso como si se hubieran enviado. Los
+# correos a las personas usuarias y al equipo no cambian.
+LEADS_ENVIO_SIMULADO = env.bool("LEADS_ENVIO_SIMULADO", default=True)
 
 # ---------------------------------------------------------------------
 # IA (Gemini detrás de la capa de abstracción de apps/vocacional/ia/)

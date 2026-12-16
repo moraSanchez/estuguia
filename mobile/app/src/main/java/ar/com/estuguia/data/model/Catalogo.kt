@@ -310,6 +310,8 @@ data class SolicitudInformacionRequest(
 data class SolicitudCreada(
     val creado: Boolean,
     val lead: LeadResumen,
+    /** Modo desarrollo: se registró, pero no salió el correo al instituto. */
+    @SerialName("envio_simulado") val envioSimulado: Boolean = false,
 )
 
 /** Estados de `Lead.estado` que la app necesita distinguir. */

@@ -121,9 +121,6 @@ class AuthRepository(
         return IngresoConGoogle.Error(mensaje)
     }
 
-    /** Si la cuenta que ingresó es del equipo, según el login o el último perfil. */
-    suspend fun esEquipo(): Boolean = sesionStore.sesionActual()?.esEquipo == true
-
     suspend fun actualizarEsEquipo(esEquipo: Boolean) = sesionStore.actualizarEsEquipo(esEquipo)
 
     /** Volvió atrás desde «Un paso más» sin crear la cuenta. */

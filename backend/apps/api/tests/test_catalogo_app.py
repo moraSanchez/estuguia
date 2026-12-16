@@ -327,6 +327,7 @@ class SolicitudTests:
         )
         assert primera.status_code == 201
         assert primera.data["creado"] is True
+        assert primera.data["envio_simulado"] is False
         assert primera.data["lead"]["estado"] == Lead.Estado.ENVIADO
         lead = Lead.objects.get(usuario=estudiante)
         assert lead.mensajes.get().cuerpo == "¿Hay turno noche?"
@@ -338,6 +339,18 @@ class SolicitudTests:
         assert segunda.status_code == 200
         assert segunda.data["creado"] is False
         assert Lead.objects.count() == 1
+
+    def test_envio_simulado(
+        self, api_logueada, publicada, convenio, mailoutbox, settings
+    ):
+        settings.LEADS_ENVIO_SIMULADO = True
+        respuesta = api_logueada.post(
+            solicitar(publicada.pk), {"consentimiento": True}, format="json"
+        )
+        assert respuesta.status_code == 201
+        assert respuesta.data["envio_simulado"] is True
+        assert respuesta.data["lead"]["estado"] == Lead.Estado.ENVIADO
+        assert mailoutbox == []
 
 
 # ---------------------------------------------------------------------

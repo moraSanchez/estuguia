@@ -73,7 +73,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -93,7 +92,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ar.com.estuguia.data.api.UrlsWeb
 import ar.com.estuguia.data.model.Localidad
 import ar.com.estuguia.data.model.OpcionesPerfil
 import ar.com.estuguia.data.model.PerfilResumen
@@ -104,9 +102,11 @@ import ar.com.estuguia.ui.componentes.CampoTexto
 import ar.com.estuguia.ui.componentes.CargandoPantalla
 import ar.com.estuguia.ui.componentes.DegradePrincipal
 import ar.com.estuguia.ui.componentes.DialogoConfirmar
+import ar.com.estuguia.ui.componentes.DocumentoLegal
 import ar.com.estuguia.ui.componentes.ErrorCarga
 import ar.com.estuguia.ui.componentes.InvitacionCuenta
 import ar.com.estuguia.ui.componentes.LocalMensajero
+import ar.com.estuguia.ui.componentes.ModalLegal
 import ar.com.estuguia.ui.componentes.PantallaPestana
 import ar.com.estuguia.ui.componentes.PiePagina
 import ar.com.estuguia.ui.componentes.TipoMensaje
@@ -858,7 +858,8 @@ private fun FilaResultado(
 @Composable
 private fun Privacidad(descargando: FormatoDatos?, onDescargar: (FormatoDatos, android.net.Uri?) -> Unit) {
     var abierta by rememberSaveable { mutableStateOf(false) }
-    val uriHandler = LocalUriHandler.current
+    var verPolitica by rememberSaveable { mutableStateOf(false) }
+    if (verPolitica) ModalLegal(DocumentoLegal.Privacidad, onCerrar = { verPolitica = false })
     val alDescargar by rememberUpdatedState(onDescargar)
     val guardarJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FormatoDatos.Json.tipo)) {
         alDescargar(FormatoDatos.Json, it)
@@ -902,7 +903,7 @@ private fun Privacidad(descargando: FormatoDatos?, onDescargar: (FormatoDatos, a
                     },
                     style = estilo(12),
                     color = EstuColores.Slate500,
-                    modifier = Modifier.clickable { uriHandler.openUri(UrlsWeb.privacidad()) },
+                    modifier = Modifier.clickable { verPolitica = true },
                 )
                         FlowRow(
                     Modifier.padding(top = 16.dp),

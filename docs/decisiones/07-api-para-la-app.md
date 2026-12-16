@@ -27,6 +27,14 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 - **Enlaces de los correos** (activar la cuenta y restablecer la
   contraseña): abren la página de la web en el navegador, sin App Links.
   Después la persona inicia sesión en la app.
+- **Términos y Política de privacidad:** se leen en una ventana dentro de
+  la app (`ui/componentes/Legal.kt`). El texto es el de
+  `templates/web/terminos.html` y `privacidad.html`: si cambia uno, hay
+  que cambiar el otro.
+- **Correos a los institutos:** con `LEADS_ENVIO_SIMULADO=True` (valor por
+  defecto) no sale ninguno. La solicitud queda «enviada», la API responde
+  `envio_simulado: true` y la app muestra la confirmación de siempre. Para
+  mandarlos de verdad hay que ponerlo en `False`.
 
 ## Reglas que se mantienen
 
@@ -237,6 +245,7 @@ datos, áreas, localidades y accesos.
 5. **Comunidad.** El autor se muestra con el alias («Nombre I.»), nunca
    con el nombre completo ni el correo, igual que en la web.
 6. **Pestaña Admin.** La ve solo el equipo, como el menú móvil de la web.
-   Al ingresar, el equipo va a Admin; si pidió ingresar desde otra página
-   (por ejemplo, una ficha), vuelve a ella. Ocultar la pestaña es una
+   Al ingresar, el equipo va a Inicio, como cualquier usuaria (en la web,
+   en cambio, va al panel); si pidió ingresar desde otra página (por
+   ejemplo, una ficha), vuelve a ella. Ocultar la pestaña es una
    comodidad: el control real es el permiso del servidor.

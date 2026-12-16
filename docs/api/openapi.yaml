@@ -1475,7 +1475,8 @@ paths:
       description: 'RF10 / CU08. Requiere sesión y consentimiento expreso. Solo para
         institutos con convenio vigente de captación o piloto (`acepta_leads` de la
         ficha). Responde 201 si creó la solicitud y 200 si ya había una vigente. Si
-        no se puede, responde 400 con `code: solicitud_no_permitida`.'
+        no se puede, responde 400 con `code: solicitud_no_permitida`. En modo desarrollo
+        (`envio_simulado: true`) no se manda el correo al instituto.'
       summary: Pedir información al instituto (lead)
       parameters:
       - in: path
@@ -6184,10 +6185,15 @@ components:
         creado:
           type: boolean
           description: false si ya había una solicitud vigente.
+        envio_simulado:
+          type: boolean
+          description: 'true en modo desarrollo: la solicitud se registró, pero no
+            salió ningún correo al instituto.'
         lead:
           $ref: '#/components/schemas/LeadResumen'
       required:
       - creado
+      - envio_simulado
       - lead
     SolicitudInformacion:
       type: object
