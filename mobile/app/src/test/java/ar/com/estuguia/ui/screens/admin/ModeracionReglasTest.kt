@@ -28,7 +28,8 @@ class ModeracionReglasTest {
          "respuestas": [
            {"id": 3, "publicacion_titulo": "¿Turno noche?", "texto": "Sí.", "autor": "Luna",
             "autor_email": "luna@example.com", "relacion_nombre": "Estudiante",
-            "creada_en": "2027-03-05T12:05:00Z"}]}
+            "creada_en": "2027-03-05T12:05:00Z", "estado": "publicada", "estado_nombre": "Publicada",
+            "denuncias": [{"id": 4, "motivo": "Insultos o agresión", "creada_en": "2027-03-06T10:00:00-03:00"}]}]}
         """,
     )
     private val resena = datos.publicaciones.single()
@@ -42,7 +43,21 @@ class ModeracionReglasTest {
             listOf("Rechazar", "Ocultar", "Desestimar denuncias", "Eliminar"),
             accionesDe(resena).map { it.etiqueta },
         )
-        assertEquals(listOf("publicar", "rechazar", "eliminar"), ACCIONES_RESPUESTA.map { it.clave })
+    }
+
+    @Test
+    fun `botones de la respuesta segun su estado`() {
+        val publicada = datos.respuestas.single()
+        assertEquals(
+            listOf("Desestimar denuncias", "Rechazar", "Eliminar"),
+            accionesDe(publicada).map { it.etiqueta },
+        )
+        val oculta = publicada.copy(estado = "pendiente", estadoNombre = "Pendiente")
+        assertEquals(listOf("Publicar", "Rechazar", "Eliminar"), accionesDe(oculta).map { it.etiqueta })
+        // Las dos variantes envían la misma acción.
+        assertEquals(listOf("publicar", "rechazar", "eliminar"), accionesDe(publicada).map { it.clave })
+        assertEquals(listOf("publicar", "rechazar", "eliminar"), accionesDe(oculta).map { it.clave })
+        assertEquals("Insultos o agresión", motivoDe(publicada.denuncias.single()))
     }
 
     @Test
@@ -80,7 +95,10 @@ class ModeracionReglasTest {
         )
         assertEquals("Lucía M. (lucia@example.com) · Egresado/a · 05/03/2027 09:05", pieDe(consulta))
         // 12:05 UTC son las 09:05 en Buenos Aires.
-        assertEquals("Luna (luna@example.com) · Estudiante · 05/03/2027 09:05", pieDe(datos.respuestas.single()))
+        assertEquals(
+            "Luna (luna@example.com) · Estudiante · 05/03/2027 09:05 · Publicada",
+            pieDe(datos.respuestas.single()),
+        )
     }
 
     @Test

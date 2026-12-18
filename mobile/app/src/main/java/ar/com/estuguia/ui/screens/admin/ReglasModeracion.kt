@@ -28,6 +28,13 @@ enum class AccionModeracion(val clave: String, val etiqueta: String, val variant
     Ocultar("ocultar", "Ocultar", VarianteAccion.Neutro),
     Desestimar("desestimar", "Desestimar denuncias", VarianteAccion.Neutro),
     Eliminar("eliminar", "Eliminar", VarianteAccion.Peligro),
+
+    /**
+     * Respuesta publicada con denuncias: la web la llama «Desestimar
+     * denuncias», pero envía `publicar`. Va después de [Publicar] para que
+     * `accionesDe(publicacion)` siga eligiendo «Publicar» con esa clave.
+     */
+    DesestimarRespuesta("publicar", "Desestimar denuncias", VarianteAccion.Neutro),
 }
 
 /** Una acción sobre un elemento concreto, para confirmarla o ejecutarla. */
@@ -37,8 +44,15 @@ data class PedidoModeracion(val objeto: ObjetoModeracion, val id: Int, val accio
 fun accionesDe(publicacion: PublicacionModeracion): List<AccionModeracion> =
     publicacion.acciones.mapNotNull { clave -> AccionModeracion.entries.find { it.clave == clave } }
 
-/** Las respuestas por revisar (denunciadas) tienen siempre los mismos tres botones. */
-val ACCIONES_RESPUESTA = listOf(AccionModeracion.Publicar, AccionModeracion.Rechazar, AccionModeracion.Eliminar)
+/**
+ * Las respuestas por revisar (denunciadas) tienen tres botones; el primero
+ * depende del estado, como `panel_moderacion.html`. Los dos envían `publicar`.
+ */
+fun accionesDe(respuesta: RespuestaModeracion): List<AccionModeracion> = listOf(
+    if (respuesta.publicada) AccionModeracion.DesestimarRespuesta else AccionModeracion.Publicar,
+    AccionModeracion.Rechazar,
+    AccionModeracion.Eliminar,
+)
 
 /** Solo «Eliminar» pide confirmación (`data-confirmar`); el resto es inmediato. */
 fun textoConfirmacion(pedido: PedidoModeracion): String? = when {
@@ -70,8 +84,10 @@ fun pieDe(publicacion: PublicacionModeracion): String =
     pie(publicacion.autor, publicacion.autorEmail, publicacion.relacionNombre, publicacion.creadaEn) +
         publicacion.moderadaPor?.let { " · moderada por $it" }.orEmpty()
 
+/** El de la publicación más el estado: «… · 05/03/2027 09:05 · Publicada». */
 fun pieDe(respuesta: RespuestaModeracion): String =
-    pie(respuesta.autor, respuesta.autorEmail, respuesta.relacionNombre, respuesta.creadaEn)
+    pie(respuesta.autor, respuesta.autorEmail, respuesta.relacionNombre, respuesta.creadaEn) +
+        respuesta.estadoNombre.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
 
 private fun pie(autor: String, email: String, relacion: String, creadaEn: String) =
     "$autor ($email) · $relacion · ${fechaHoraDosDigitos(creadaEn)}"

@@ -57,8 +57,12 @@ class ComunidadReglasTest {
     @Test
     fun detalleMuyCorto() = assertEquals(
         "Asegúrese de que este valor tenga como mínimo 20 caracteres (tiene 5).",
-        validarPublicacion(valida.copy(texto = "corto"))[CAMPO_TEXTO],
+        validarPublicacion(valida.copy(texto = "corto"), minimo = 20)[CAMPO_TEXTO],
     )
+
+    @Test
+    fun detalleCortoSePublicaConElMinimoActual() =
+        assertNull(validarPublicacion(valida.copy(texto = "Sí"))[CAMPO_TEXTO])
 
     @Test
     fun consultaSinCategoria() =

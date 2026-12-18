@@ -3,6 +3,7 @@ package ar.com.estuguia.data.repository
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import ar.com.estuguia.data.api.EstuGuiaApi
+import ar.com.estuguia.data.model.ContrasenaRequest
 import ar.com.estuguia.data.model.EliminarCuentaRequest
 import ar.com.estuguia.data.model.OpcionesPerfil
 import ar.com.estuguia.data.model.PerfilResumen
@@ -82,6 +83,17 @@ class PerfilRepository(private val api: EstuGuiaApi) {
     suspend fun quitarFoto(): PerfilResumen = api.quitarFoto().also { recibir(it) }
 
     suspend fun misDatos(formato: String): ByteArray = api.misDatos(formato).use { it.bytes() }
+
+    /**
+     * Contraseña de «Privacidad y seguridad». Devuelve el aviso del servidor y deja el perfil
+     * al día (`tiene_contrasena` pasa a true al crear la primera). Lanza
+     * [HttpException]: 400 con los errores por campo o 429.
+     */
+    suspend fun cambiarContrasena(actual: String, nueva: String, repetida: String): String {
+        val respuesta = api.cambiarContrasena(ContrasenaRequest(actual, nueva, repetida))
+        recibir(respuesta.perfil)
+        return respuesta.mensaje
+    }
 
     /** Lanza [HttpException] (400 con el mensaje) si no se pudo. */
     suspend fun eliminarCuenta(confirmacion: String, contrasena: String) {

@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -42,16 +43,20 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -82,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -226,7 +232,13 @@ private fun Perfil(estado: PerfilUiState, perfil: PerfilResumen, opciones: Opcio
                     onVer = { navegacion.resultadoTest(it.id) },
                     onBorrar = viewModel::pedirBorrar,
                 )
-                Privacidad(estado.descargando, viewModel::descargar)
+                Privacidad(
+                    estado = estado,
+                    perfil = perfil,
+                    onDescargar = viewModel::descargar,
+                    onCambioContrasena = viewModel::editarContrasena,
+                    onGuardarContrasena = viewModel::guardarContrasena,
+                )
                 if (mostrarEliminarCuenta(perfil)) EliminarCuenta(estado, perfil, opciones, viewModel)
             }
             PiePagina()
@@ -551,6 +563,116 @@ private fun TusDatos(
     }
 }
 
+// ---------------------------------------------------------------------
+// Contraseña, dentro de «Privacidad y seguridad»
+// (`parciales/tarjeta_contrasena.html`)
+// ---------------------------------------------------------------------
+
+/** Cambiar la contraseña o crear la primera (`POST perfil/contrasena/`). */
+@Composable
+private fun Contrasena(
+    estado: PerfilUiState,
+    perfil: PerfilResumen,
+    onCambio: ((FormularioContrasena) -> FormularioContrasena) -> Unit,
+    onGuardar: () -> Unit,
+) {
+    val formulario = estado.formularioContrasena
+    val errores = estado.erroresContrasena
+    Column {
+        Text("Contraseña", style = estiloDisplay(14, FontWeight.Bold), color = EstuColores.Slate900)
+        Subtitulo(subtituloSeguridad(perfil), Modifier.padding(top = 2.dp))
+        estado.contrasenaGuardada?.let { mensaje ->
+            Row(
+                Modifier
+                    .padding(top = 16.dp)
+                    .fillMaxWidth()
+                    .background(EstuColores.Emerald50, RoundedCornerShape(16.dp))
+                    .border(1.dp, EstuColores.Emerald200, RoundedCornerShape(16.dp))
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    Icons.Outlined.CheckCircleOutline,
+                    null,
+                    tint = EstuColores.Emerald700,
+                    modifier = Modifier.padding(top = 2.dp).size(16.dp),
+                )
+                Text(mensaje, style = estilo(14, FontWeight.SemiBold), color = EstuColores.Emerald700)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (perfil.tieneContrasena) {
+                CampoContrasena(
+                    etiqueta = "Contraseña actual",
+                    valor = formulario.actual,
+                    onValor = { texto -> onCambio { it.copy(actual = texto) } },
+                    error = errores[CAMPO_ACTUAL],
+                    habilitado = !estado.guardandoContrasena,
+                )
+            }
+            Column {
+                CampoContrasena(
+                    etiqueta = "Nueva contraseña",
+                    valor = formulario.nueva,
+                    onValor = { texto -> onCambio { it.copy(nueva = texto) } },
+                    error = errores[CAMPO_NUEVA],
+                    habilitado = !estado.guardandoContrasena,
+                )
+                Ayuda("Al menos 8 caracteres, no solo números.")
+            }
+            CampoContrasena(
+                etiqueta = "Repetir nueva contraseña",
+                valor = formulario.repetida,
+                onValor = { texto -> onCambio { it.copy(repetida = texto) } },
+                error = errores[CAMPO_REPETIDA],
+                habilitado = !estado.guardandoContrasena,
+            )
+            errores[CAMPO_GENERAL]?.let { CajaError(it) }
+            BotonContorno(
+                texto = textoBotonContrasena(perfil.tieneContrasena),
+                icono = Icons.Outlined.Key,
+                onClick = onGuardar,
+                cargando = estado.guardandoContrasena,
+            )
+        }
+    }
+}
+
+/** `parciales/campo_contrasena.html`: con el ojito para ver lo escrito. */
+@Composable
+private fun CampoContrasena(
+    etiqueta: String,
+    valor: String,
+    onValor: (String) -> Unit,
+    error: String?,
+    habilitado: Boolean,
+) {
+    var ver by rememberSaveable { mutableStateOf(false) }
+    CampoTexto(
+        etiqueta = etiqueta,
+        valor = valor,
+        onValor = onValor,
+        error = error,
+        habilitado = habilitado,
+        transformacion = if (ver) VisualTransformation.None else PasswordVisualTransformation(),
+        iconoFin = {
+            IconButton(onClick = { ver = !ver }) {
+                Icon(
+                    if (ver) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                    contentDescription = if (ver) "Ocultar contraseña" else "Mostrar contraseña",
+                    tint = EstuColores.Slate400,
+                )
+            }
+        },
+        opcionesTeclado = KeyboardOptions(
+            keyboardType = KeyboardType.Password,
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+        ),
+    )
+}
+
 /** `str(Localidad)`: «Palermo (Comuna 14, CABA)». */
 fun textoLocalidad(localidad: Localidad) = "${localidad.nombre} (${localidad.partido}, ${localidad.provincia})"
 
@@ -856,7 +978,14 @@ private fun FilaResultado(
 // ---------------------------------------------------------------------
 
 @Composable
-private fun Privacidad(descargando: FormatoDatos?, onDescargar: (FormatoDatos, android.net.Uri?) -> Unit) {
+private fun Privacidad(
+    estado: PerfilUiState,
+    perfil: PerfilResumen,
+    onDescargar: (FormatoDatos, android.net.Uri?) -> Unit,
+    onCambioContrasena: ((FormularioContrasena) -> FormularioContrasena) -> Unit,
+    onGuardarContrasena: () -> Unit,
+) {
+    val descargando = estado.descargando
     var abierta by rememberSaveable { mutableStateOf(false) }
     var verPolitica by rememberSaveable { mutableStateOf(false) }
     if (verPolitica) ModalLegal(DocumentoLegal.Privacidad, onCerrar = { verPolitica = false })
@@ -905,7 +1034,7 @@ private fun Privacidad(descargando: FormatoDatos?, onDescargar: (FormatoDatos, a
                     color = EstuColores.Slate500,
                     modifier = Modifier.clickable { verPolitica = true },
                 )
-                        FlowRow(
+                FlowRow(
                     Modifier.padding(top = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -929,6 +1058,9 @@ private fun Privacidad(descargando: FormatoDatos?, onDescargar: (FormatoDatos, a
                         habilitado = descargando == null,
                     )
                 }
+                // Contraseña (`parciales/tarjeta_contrasena.html`), separada de las descargas.
+                Box(Modifier.padding(vertical = 20.dp).fillMaxWidth().height(1.dp).background(EstuColores.Slate100))
+                Contrasena(estado, perfil, onCambioContrasena, onGuardarContrasena)
             }
         }
     }

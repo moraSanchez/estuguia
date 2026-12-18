@@ -302,7 +302,8 @@ private fun TarjetaRespuesta(
             modifier = Modifier.padding(top = 6.dp),
         )
         Pie(pieDe(respuesta))
-        Botones(ObjetoModeracion.Respuesta, respuesta.id, ACCIONES_RESPUESTA, estado, onModerar)
+        if (respuesta.denuncias.isNotEmpty()) Denuncias(respuesta.denuncias)
+        Botones(ObjetoModeracion.Respuesta, respuesta.id, accionesDe(respuesta), estado, onModerar)
     }
 }
 
@@ -380,6 +381,6 @@ private fun iconoDe(accion: AccionModeracion): ImageVector = when (accion) {
     AccionModeracion.Publicar -> Icons.Outlined.Check
     AccionModeracion.Rechazar -> Icons.Outlined.Close
     AccionModeracion.Ocultar -> Icons.Outlined.VisibilityOff
-    AccionModeracion.Desestimar -> Icons.Outlined.OutlinedFlag
+    AccionModeracion.Desestimar, AccionModeracion.DesestimarRespuesta -> Icons.Outlined.OutlinedFlag
     AccionModeracion.Eliminar -> Icons.Outlined.DeleteOutline
 }

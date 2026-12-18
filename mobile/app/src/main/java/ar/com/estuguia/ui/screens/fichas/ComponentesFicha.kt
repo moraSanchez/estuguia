@@ -355,12 +355,21 @@ private fun Formulario(instituto: String, formulario: FormularioSolicitud) {
     }
 }
 
-/** `parciales/indicador_interes.html`. */
+/**
+ * `parciales/indicador_interes.html`. Con [siempre] (ficha del instituto)
+ * muestra el total aunque sea 0; la de carrera respeta el umbral.
+ */
 @Composable
-internal fun IndicadorInteres(titulo: String, texto: String, interesados: Int?, umbral: Int) {
+internal fun IndicadorInteres(
+    titulo: String,
+    texto: String,
+    interesados: Int?,
+    umbral: Int,
+    siempre: Boolean = false,
+) {
     TarjetaFicha {
         SubtituloFicha(titulo)
-        if (interesados != null && interesados > 0) {
+        if (interesados != null && (interesados > 0 || siempre)) {
             Row(
                 Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

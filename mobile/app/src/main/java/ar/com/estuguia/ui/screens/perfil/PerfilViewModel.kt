@@ -97,6 +97,44 @@ fun mostrarEliminarCuenta(perfil: PerfilResumen): Boolean = perfil.puedeEliminar
 /** «Mis consultas» no se muestra al lector institucional. */
 fun mostrarMisConsultas(perfil: PerfilResumen): Boolean = !perfil.esLectorInstitucional
 
+// --- Contraseña en «Privacidad y seguridad» (`tarjeta_contrasena.html`) --
+
+// Nombres de campo de `POST perfil/contrasena/`.
+const val CAMPO_ACTUAL = "actual"
+const val CAMPO_NUEVA = "nueva"
+const val CAMPO_REPETIDA = "repetida"
+
+/** Mensaje de Django para un campo obligatorio vacío (`es-ar`). */
+const val CONTRASENA_REQUERIDA = "Este campo es requerido."
+
+data class FormularioContrasena(
+    val actual: String = "",
+    val nueva: String = "",
+    val repetida: String = "",
+)
+
+/**
+ * Los `required` del formulario antes de enviar (así no se gasta uno de
+ * los 10 intentos por minuto). El resto lo valida el servidor.
+ */
+fun validarContrasena(formulario: FormularioContrasena, pideActual: Boolean): Map<String, String> = buildMap {
+    if (pideActual && formulario.actual.isEmpty()) put(CAMPO_ACTUAL, CONTRASENA_REQUERIDA)
+    if (formulario.nueva.isEmpty()) put(CAMPO_NUEVA, CONTRASENA_REQUERIDA)
+    if (formulario.repetida.isEmpty()) put(CAMPO_REPETIDA, CONTRASENA_REQUERIDA)
+}
+
+/** Título del botón, como la web. */
+fun textoBotonContrasena(tieneContrasena: Boolean): String =
+    if (tieneContrasena) "Cambiar contraseña" else "Crear contraseña"
+
+/** Bajada de la tarjeta, como la web. */
+fun subtituloSeguridad(perfil: PerfilResumen): String = when {
+    perfil.tieneContrasena -> "Cambiá la contraseña con la que ingresás a EstuGuía."
+    perfil.tieneGoogle ->
+        "Tu cuenta está vinculada con Google. Si querés, creá una contraseña para ingresar también con tu email."
+    else -> "Si querés, creá una contraseña para ingresar también con tu email."
+}
+
 // Nombres de campo de la API (`PATCH perfil/`).
 const val CAMPO_NOMBRE = "nombre"
 const val CAMPO_NOMBRE_VISIBLE = "nombre_visible"
@@ -160,6 +198,12 @@ data class PerfilUiState(
     val errorEliminar: String? = null,
     val confirmarEliminar: Boolean = false,
     val eliminando: Boolean = false,
+    val formularioContrasena: FormularioContrasena = FormularioContrasena(),
+    /** Por campo (`actual`, `nueva`, `repetida`) o [CAMPO_GENERAL] (429, sin red). */
+    val erroresContrasena: Map<String, String> = emptyMap(),
+    /** El aviso verde de la tarjeta después de guardar. */
+    val contrasenaGuardada: String? = null,
+    val guardandoContrasena: Boolean = false,
 )
 
 sealed interface EventoPerfil {
@@ -186,7 +230,19 @@ class PerfilViewModel(
         viewModelScope.launch {
             authRepository.sesion.collect { sesion ->
                 val antes = _estado.value
-                _estado.update { it.copy(listo = true, logueada = sesion != null) }
+                _estado.update {
+                    val conSesion = it.copy(listo = true, logueada = sesion != null)
+                    // Al salir no queda ninguna contraseña escrita para la próxima cuenta.
+                    if (sesion != null) {
+                        conSesion
+                    } else {
+                        conSesion.copy(
+                            formularioContrasena = FormularioContrasena(),
+                            erroresContrasena = emptyMap(),
+                            contrasenaGuardada = null,
+                        )
+                    }
+                }
                 if (sesion != null && (!antes.logueada || !antes.listo)) cargar()
             }
         }
@@ -431,6 +487,67 @@ class PerfilViewModel(
         }
     }
 
+    // --- Seguridad: cambiar o crear la contraseña ---------------------
+
+    fun editarContrasena(cambio: (FormularioContrasena) -> FormularioContrasena) = _estado.update {
+        val nuevo = cambio(it.formularioContrasena)
+        // Se borra el error del campo que se tocó, y el general.
+        val tocados = buildSet {
+            if (nuevo.actual != it.formularioContrasena.actual) add(CAMPO_ACTUAL)
+            if (nuevo.nueva != it.formularioContrasena.nueva) add(CAMPO_NUEVA)
+            if (nuevo.repetida != it.formularioContrasena.repetida) add(CAMPO_REPETIDA)
+        }
+        it.copy(
+            formularioContrasena = nuevo,
+            erroresContrasena = it.erroresContrasena - tocados - CAMPO_GENERAL,
+            contrasenaGuardada = null,
+        )
+    }
+
+    fun guardarContrasena() {
+        val estado = _estado.value
+        if (estado.guardandoContrasena) return
+        val pideActual = estado.perfil?.tieneContrasena == true
+        val formulario = estado.formularioContrasena
+        val errores = validarContrasena(formulario, pideActual)
+        if (errores.isNotEmpty()) {
+            _estado.update { it.copy(erroresContrasena = errores, contrasenaGuardada = null) }
+            return
+        }
+        _estado.update { it.copy(guardandoContrasena = true, erroresContrasena = emptyMap(), contrasenaGuardada = null) }
+        viewModelScope.launch {
+            try {
+                val mensaje = perfilRepository.cambiarContrasena(
+                    actual = if (pideActual) formulario.actual else "",
+                    nueva = formulario.nueva,
+                    repetida = formulario.repetida,
+                )
+                _estado.update { it.copy(formularioContrasena = FormularioContrasena(), contrasenaGuardada = mensaje) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: HttpException) {
+                val errores = if (error.code() == 400) {
+                    val porCampo = error.erroresDeCampo()
+                    val campos = porCampo.filterKeys { it in CAMPOS_CONTRASENA }
+                    val otros = porCampo.filterKeys { it !in CAMPOS_CONTRASENA }.values.joinToString(" ")
+                    campos + (if (otros.isNotBlank() || campos.isEmpty()) {
+                        mapOf(CAMPO_GENERAL to otros.ifBlank { "No pudimos guardar la contraseña. Revisá los datos." })
+                    } else {
+                        emptyMap()
+                    })
+                } else {
+                    // 429: «Demasiados intentos. Esperá un minuto y volvé a probar.»
+                    mapOf(CAMPO_GENERAL to error.mensajeParaUsuario())
+                }
+                _estado.update { it.copy(erroresContrasena = errores) }
+            } catch (error: Exception) {
+                _estado.update { it.copy(erroresContrasena = mapOf(CAMPO_GENERAL to error.mensajeParaUsuario())) }
+            } finally {
+                _estado.update { it.copy(guardandoContrasena = false) }
+            }
+        }
+    }
+
     // --- Eliminar mi cuenta ------------------------------------------
 
     fun cambiarConfirmacion(texto: String) = _estado.update { it.copy(confirmacion = texto, errorEliminar = null) }
@@ -474,6 +591,8 @@ class PerfilViewModel(
     }
 
     companion object {
+        private val CAMPOS_CONTRASENA = setOf(CAMPO_ACTUAL, CAMPO_NUEVA, CAMPO_REPETIDA)
+
         private val CAMPOS_FORMULARIO = setOf(CAMPO_NOMBRE, CAMPO_NOMBRE_VISIBLE, CAMPO_LOCALIDAD, CAMPO_RANGO, CAMPO_AREAS)
 
         /** El mensaje que da el navegador con `required`. */

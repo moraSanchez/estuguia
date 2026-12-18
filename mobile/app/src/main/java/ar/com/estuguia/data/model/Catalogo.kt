@@ -278,7 +278,8 @@ data class InstitutoFicha(
     val carreras: List<CarreraEnInstituto>,
     @SerialName("verificado_en") val verificadoEn: String? = null,
     @SerialName("pendiente_de_actualizacion") val pendienteDeActualizacion: Boolean,
-    val interesados: Int? = null,
+    /** Total de quienes guardaron alguna de sus carreras, sin umbral (también 0). */
+    val interesados: Int = 0,
     val umbral: Int = 0,
     @SerialName("acepta_leads") val aceptaLeads: Boolean = false,
 ) {

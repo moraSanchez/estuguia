@@ -69,7 +69,8 @@ data class OpcionesComunidad(
     val relaciones: List<Opcion>,
     val institutos: List<InstitutoResena>,
     @SerialName("temas_populares") val temasPopulares: List<String>,
-    @SerialName("minimo_caracteres") val minimoCaracteres: Int = 20,
+    /** Mínimo del detalle; hoy 1 (se publica al instante, como el sitio). */
+    @SerialName("minimo_caracteres") val minimoCaracteres: Int = 1,
 )
 
 /** Schema `NuevaPublicacion`. */

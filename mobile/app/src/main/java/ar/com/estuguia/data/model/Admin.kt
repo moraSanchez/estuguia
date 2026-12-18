@@ -100,7 +100,19 @@ data class RespuestaModeracion(
     @SerialName("autor_email") val autorEmail: String,
     @SerialName("relacion_nombre") val relacionNombre: String,
     @SerialName("creada_en") val creadaEn: String,
-)
+    /** `publicada` (botón «Desestimar denuncias») o `pendiente` (oculta por el umbral; «Publicar»). */
+    val estado: String = ESTADO_PENDIENTE,
+    @SerialName("estado_nombre") val estadoNombre: String = "",
+    /** Solo las denuncias que falta revisar. */
+    val denuncias: List<DenunciaPendiente> = emptyList(),
+) {
+    val publicada: Boolean get() = estado == ESTADO_PUBLICADA
+
+    companion object {
+        const val ESTADO_PUBLICADA = "publicada"
+        const val ESTADO_PENDIENTE = "pendiente"
+    }
+}
 
 @Serializable
 data class AccionModeracionRequest(val accion: String)

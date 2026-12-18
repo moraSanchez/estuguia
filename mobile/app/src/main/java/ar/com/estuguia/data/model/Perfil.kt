@@ -46,6 +46,21 @@ data class OpcionesPerfil(
     @SerialName("frase_confirmacion") val fraseConfirmacion: String,
 )
 
+/**
+ * `POST perfil/contrasena/` («Privacidad y seguridad» del perfil). `actual` solo cuenta
+ * si `tiene_contrasena` es true; con una cuenta solo de Google se ignora.
+ */
+@Serializable
+data class ContrasenaRequest(
+    val actual: String = "",
+    val nueva: String,
+    val repetida: String,
+)
+
+/** Respuesta de `POST perfil/contrasena/`: el aviso y el perfil al día. */
+@Serializable
+data class CambioContrasena(val mensaje: String, val perfil: PerfilResumen)
+
 /** `POST perfil/eliminar-cuenta/`. */
 @Serializable
 data class EliminarCuentaRequest(

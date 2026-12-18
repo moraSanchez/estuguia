@@ -47,7 +47,7 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Paid
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Checkbox
@@ -774,7 +774,11 @@ private fun Normas() {
             Norma(Icons.Outlined.Check, EstuColores.Emerald600, "Contá tu experiencia con respeto y aclará tu relación con el instituto.")
             Norma(Icons.Outlined.Close, EstuColores.Rose500, "Sin insultos, discriminación ni acusaciones sin sustento.")
             Norma(Icons.Outlined.Close, EstuColores.Rose500, "Sin datos personales de terceros (ni nombres de docentes o alumnos).")
-            Norma(Icons.Outlined.Schedule, EstuColores.Brand600, "Cada aporte nuevo pasa por moderación (hasta 72 h).")
+            Norma(
+                Icons.Outlined.Public,
+                EstuColores.Brand600,
+                "Las publicaciones y respuestas son públicas al instante y pueden ser denunciadas si incumplen las normas.",
+            )
             Norma(Icons.Outlined.Paid, EstuColores.Brand600, "Los institutos no pueden borrar ni pagar para ocultar reseñas.")
         }
     }
@@ -873,7 +877,7 @@ private fun FormularioPublicar(estado: ComunidadUiState, viewModel: ComunidadVie
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
-                    "Tu aporte se publica después de la moderación.",
+                    "Tu aporte se publica al instante y lo ven todos.",
                     style = estilo(14),
                     color = EstuColores.Slate500,
                     modifier = Modifier.padding(top = 4.dp),
@@ -996,7 +1000,7 @@ private fun FormularioPublicar(estado: ComunidadUiState, viewModel: ComunidadVie
                 value = formulario.texto,
                 onValueChange = { texto -> viewModel.cambiarFormulario { it.copy(texto = texto) } },
                 placeholder = {
-                    Text("Contá tu duda o tu experiencia (mínimo 20 caracteres).", style = estilo(14), color = EstuColores.Slate400)
+                    Text("Contá tu duda o tu experiencia…", style = estilo(14), color = EstuColores.Slate400)
                 },
                 minLines = 4,
                 isError = errores[CAMPO_TEXTO] != null,
@@ -1053,7 +1057,7 @@ private fun FormularioPublicar(estado: ComunidadUiState, viewModel: ComunidadVie
         }
 
         BotonPrincipal(
-            texto = "Enviar a moderación",
+            texto = "Publicar",
             onClick = viewModel::publicar,
             cargando = estado.enviando,
             icono = null,

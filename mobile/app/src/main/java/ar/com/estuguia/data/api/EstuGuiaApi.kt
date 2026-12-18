@@ -2,6 +2,7 @@ package ar.com.estuguia.data.api
 
 import ar.com.estuguia.data.model.AccionModeracionRequest
 import ar.com.estuguia.data.model.AporteEnviado
+import ar.com.estuguia.data.model.CambioContrasena
 import ar.com.estuguia.data.model.CarreraEditor
 import ar.com.estuguia.data.model.CarreraFicha
 import ar.com.estuguia.data.model.CarreraGuardada
@@ -10,6 +11,7 @@ import ar.com.estuguia.data.model.CerrarAlertaRequest
 import ar.com.estuguia.data.model.ConsultaCerrada
 import ar.com.estuguia.data.model.ConsultaDetalle
 import ar.com.estuguia.data.model.ConsultaLista
+import ar.com.estuguia.data.model.ContrasenaRequest
 import ar.com.estuguia.data.model.ConvenioEditor
 import ar.com.estuguia.data.model.ConvenioGuardado
 import ar.com.estuguia.data.model.ConveniosPanel
@@ -318,6 +320,13 @@ interface EstuGuiaApi {
     /** `json` o `csv` (ZIP). */
     @GET("perfil/mis-datos/")
     suspend fun misDatos(@Query("formato") formato: String): ResponseBody
+
+    /**
+     * Cambiar la contraseña o crear la primera. 400 `{actual|nueva|repetida:
+     * [mensajes]}`; 429 pasados los 10 intentos por minuto.
+     */
+    @POST("perfil/contrasena/")
+    suspend fun cambiarContrasena(@Body cuerpo: ContrasenaRequest): CambioContrasena
 
     /** 204; 400 `{detail, code: "cuenta_no_eliminable"}`. */
     @POST("perfil/eliminar-cuenta/")

@@ -158,6 +158,7 @@ private fun FichaInstituto(instituto: InstitutoFicha, navegacion: Navegacion) {
                 "guardaron carreras de este instituto",
                 instituto.interesados,
                 instituto.umbral,
+                siempre = true,
             )
 
             TarjetaFicha {

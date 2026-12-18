@@ -120,4 +120,39 @@ class PerfilReglasTest {
         assertFalse(leido.tieneContrasena)
         assertTrue(leido.puedeEliminarse)
     }
+
+    @Test
+    fun conContrasenaPideLosTresCampos() = assertEquals(
+        mapOf(
+            CAMPO_ACTUAL to CONTRASENA_REQUERIDA,
+            CAMPO_NUEVA to CONTRASENA_REQUERIDA,
+            CAMPO_REPETIDA to CONTRASENA_REQUERIDA,
+        ),
+        validarContrasena(FormularioContrasena(), pideActual = true),
+    )
+
+    @Test
+    fun soloGoogleNoPideLaActual() {
+        assertEquals(
+            setOf(CAMPO_NUEVA, CAMPO_REPETIDA),
+            validarContrasena(FormularioContrasena(), pideActual = false).keys,
+        )
+        assertTrue(
+            validarContrasena(FormularioContrasena(nueva = "clave1234", repetida = "clave1234"), pideActual = false)
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun textosDeSeguridadComoLaWeb() {
+        val conClave = perfil().copy(tieneContrasena = true)
+        val google = perfil().copy(tieneContrasena = false, tieneGoogle = true)
+        assertEquals("Cambiar contraseña", textoBotonContrasena(true))
+        assertEquals("Crear contraseña", textoBotonContrasena(false))
+        assertEquals("Cambiá la contraseña con la que ingresás a EstuGuía.", subtituloSeguridad(conClave))
+        assertEquals(
+            "Tu cuenta está vinculada con Google. Si querés, creá una contraseña para ingresar también con tu email.",
+            subtituloSeguridad(google),
+        )
+    }
 }

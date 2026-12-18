@@ -46,6 +46,9 @@ const val ESCRIBI_RESPUESTA = "Escribí una respuesta."
 const val LARGO_MAXIMO_TITULO = 120
 const val MINIMO_RESPUESTA = 5
 
+/** Mínimo del detalle hasta que llega `comunidad/opciones/` (`minimo_caracteres`). */
+const val MINIMO_PUBLICACION = 1
+
 /** `MinLengthValidator` de Django en `es-ar`. */
 fun textoMuyCorto(minimo: Int, largo: Int) =
     "Asegúrese de que este valor tenga como mínimo $minimo caracteres (tiene $largo)."
@@ -151,7 +154,7 @@ data class FormularioPublicacion(
  * formulario de Django (requeridos y largos) y después el servicio
  * (categoría, instituto y puntaje).
  */
-fun validarPublicacion(formulario: FormularioPublicacion, minimo: Int = 20): Map<String, String> {
+fun validarPublicacion(formulario: FormularioPublicacion, minimo: Int = MINIMO_PUBLICACION): Map<String, String> {
     val errores = mutableMapOf<String, String>()
     val titulo = formulario.titulo.trim()
     val texto = formulario.texto.trim()
@@ -458,7 +461,7 @@ class ComunidadViewModel(
     fun publicar() {
         val estado = _estado.value
         if (estado.enviando) return
-        val errores = validarPublicacion(estado.formulario, estado.opciones?.minimoCaracteres ?: 20)
+        val errores = validarPublicacion(estado.formulario, estado.opciones?.minimoCaracteres ?: MINIMO_PUBLICACION)
         if (errores.isNotEmpty()) {
             _estado.update { it.copy(errores = errores) }
             return
