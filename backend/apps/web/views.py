@@ -348,10 +348,10 @@ def ficha_instituto(request, pk):
         "web/ficha_instituto.html",
         {
             "instituto": instituto,
-            "interesados": estadisticas_selectors.interes_instituto(
-                instituto
+            # Total sin umbral, igual que en el panel del instituto.
+            "interesados": (
+                estadisticas_selectors.personas_favoritos_instituto(instituto)
             ),
-            "umbral": estadisticas_selectors.umbral_minimo(),
             "acepta_leads": interacciones_services.acepta_leads(instituto),
         },
     )
@@ -874,12 +874,8 @@ def privacidad(request):
 # Cuenta: ingresar, registrarse, Google, salir
 # ---------------------------------------------------------------------
 def _bienvenida_equipo(request, usuario):
-    if es_lector_institucional(usuario):
-        messages.success(
-            request,
-            f"Hola, {usuario.nombre or usuario.email}. Este es el panel de "
-            "estadísticas de tu instituto (solo lectura).",
-        )
+    # Al lector institucional no se le muestra aviso: entra directo a su
+    # panel de estadísticas.
     if es_equipo(usuario):
         messages.success(
             request,

@@ -12,6 +12,7 @@ from apps.catalogo.models import Carrera, Instituto, OfertaSede, Sede
 from apps.cuentas.models import Usuario
 from apps.estadisticas import reporte
 from apps.estadisticas.models import AccesoInstitucional, EventoUso
+from apps.interacciones.models import Favorito
 
 pytestmark = pytest.mark.django_db
 Tipo = EventoUso.Tipo
@@ -119,6 +120,38 @@ class PerfilTests:
         assert reporte.reporte_institucional(
             publicada.instituto
         ).perfil is None
+
+
+class PersonasFavoritosTests:
+    def test_cuenta_cada_persona_una_vez(self, publicada, crear_usuarios,
+                                         localidad):
+        segunda = Carrera.objects.create(
+            instituto=publicada.instituto, area=publicada.area,
+            nombre="Otra", titulo="Otra", duracion_anios=2,
+            fuente=publicada.fuente, estado=Carrera.Estado.PUBLICADA,
+            verificado_en=timezone.now(),
+        )
+        ana, beto, otra = crear_usuarios(3)
+        Favorito.objects.create(usuario=ana, carrera=publicada)
+        Favorito.objects.create(usuario=ana, carrera=segunda)
+        Favorito.objects.create(usuario=beto, carrera=publicada)
+        # Favorito de otro instituto: no suma.
+        ajena = otra_carrera("Ajeno", publicada.area, publicada.fuente,
+                             localidad)
+        Favorito.objects.create(usuario=otra, carrera=ajena)
+
+        r = reporte.reporte_institucional(publicada.instituto)
+        assert r.personas_favoritos == 2
+        salida = io.StringIO()
+        reporte.escribir_csv(r, salida)
+        assert (
+            "Personas con carreras del instituto en favoritos (total);2"
+            in salida.getvalue()
+        )
+
+    def test_sin_favoritos(self, publicada):
+        r = reporte.reporte_institucional(publicada.instituto)
+        assert r.personas_favoritos == 0
 
 
 class ComparacionTests:

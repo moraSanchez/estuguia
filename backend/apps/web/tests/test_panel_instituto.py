@@ -6,6 +6,7 @@ from django.urls import reverse
 from apps.catalogo.models import Instituto
 from apps.cuentas.models import Usuario
 from apps.estadisticas.models import AccesoInstitucional, EventoUso
+from apps.interacciones.models import Favorito
 
 pytestmark = pytest.mark.django_db
 URL = "web:panel_instituto"
@@ -151,7 +152,8 @@ def test_perfil_respeta_el_umbral(client, lector, publicada,
     settings.ESTADISTICAS_UMBRAL_MINIMO = 2
     client.force_login(lector)
     html = client.get(reverse(URL)).content.decode()
-    assert "Por ahora hay menos" in html
+    assert "Por ahora hay menos" not in html
+    assert 'id="grafico-edad"' not in html
 
     for i in range(2):
         usuario = django_user_model.objects.create_user(
@@ -168,3 +170,37 @@ def test_perfil_respeta_el_umbral(client, lector, publicada,
         ("21 a 24 años", 2)
     ]
     assert 'id="grafico-edad"' in respuesta.content.decode()
+
+
+def test_login_del_lector_sin_cartel_de_bienvenida(client, lector):
+    respuesta = client.post(
+        reverse("web:ingresar"),
+        {"email": lector.email, "password": "clave-segura-123"},
+        follow=True,
+    )
+    assert respuesta.redirect_chain[-1][0] == reverse(URL)
+    assert list(respuesta.context["messages"]) == []
+    assert "Este es el panel de" not in respuesta.content.decode()
+
+
+def test_textos_limpios_y_personas_en_favoritos(client, lector, publicada,
+                                                django_user_model):
+    for i in range(3):
+        Favorito.objects.create(
+            carrera=publicada,
+            usuario=django_user_model.objects.create_user(
+                email=f"f{i}@example.com", password="clave-segura-123",
+                nombre=f"F {i}",
+            ),
+        )
+    client.force_login(lector)
+    respuesta = client.get(reverse(URL))
+    html = respuesta.content.decode()
+    assert respuesta.context["reporte"].personas_favoritos == 3
+    assert "data-personas-favoritos>3<" in html
+    assert "personas guardaron tu instituto en favoritos" in html
+    assert "canal definido en el convenio" not in html
+    assert "anonimizado" not in html
+    assert "de otros institutos.</p>" in html
+    assert "Por ahora hay menos" not in html
+    assert "f0@example.com" not in html

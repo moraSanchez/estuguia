@@ -20,7 +20,11 @@ from apps.cuentas.models import RangoEtario, Usuario
 from apps.interacciones.models import Lead
 
 from .models import EventoUso
-from .selectors import umbral_minimo, zona_de_localidad
+from .selectors import (
+    personas_favoritos_instituto,
+    umbral_minimo,
+    zona_de_localidad,
+)
 
 Tipo = EventoUso.Tipo
 PUBLICADA = Carrera.Estado.PUBLICADA
@@ -55,6 +59,9 @@ class Reporte:
     perfil: dict | None = None
     interesados: int = 0
     umbral: int = 0
+    # Personas que hoy tienen alguna carrera publicada del instituto en
+    # favoritos (el mismo número que la ficha pública).
+    personas_favoritos: int = 0
     leads_por_estado: list = field(default_factory=list)
 
 
@@ -257,6 +264,7 @@ def reporte_institucional(instituto, periodo=PERIODO_POR_DEFECTO, hoy=None):
         perfil=perfil,
         interesados=interesados,
         umbral=umbral,
+        personas_favoritos=personas_favoritos_instituto(instituto),
         leads_por_estado=[
             (etiqueta, por_estado.get(valor, 0))
             for valor, etiqueta in Lead.Estado.choices
@@ -307,6 +315,8 @@ def escribir_csv(reporte, salida):
         ("Vistas de la ficha del instituto", t["vistas_ficha"]),
         ("Vistas de fichas de carreras", t["vistas_carreras"]),
         ("Favoritos", t["favoritos"]),
+        ("Personas con carreras del instituto en favoritos (total)",
+         reporte.personas_favoritos),
         ("Solicitudes de información", t["solicitudes"]),
         ("Visitantes únicos por día", t["visitantes"]),
         ("Tasa de conversión (%)",

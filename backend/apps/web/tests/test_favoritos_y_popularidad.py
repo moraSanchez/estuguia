@@ -115,6 +115,24 @@ class IndicadorInteresTests:
         assert "Interés en este instituto" in html
         assert "Interés en ESTUGUIA" not in html
 
+    def test_ficha_de_instituto_muestra_el_total_sin_umbral(
+        self, client, publicada, usuarios, settings
+    ):
+        settings.ESTADISTICAS_UMBRAL_MINIMO = 10
+        url = reverse("web:ficha_instituto", args=[publicada.instituto.pk])
+        html = client.get(url).content.decode()
+        assert "0 estudiantes guardaron carreras de este instituto" in html
+        assert "Todavía no hay suficientes datos" not in html
+
+        for usuario in usuarios(2):
+            Favorito.objects.create(usuario=usuario, carrera=publicada)
+        respuesta = client.get(url)
+        html = respuesta.content.decode()
+        assert respuesta.context["interesados"] == 2
+        assert "2 estudiantes guardaron carreras de este instituto" in html
+        assert "Todavía no hay suficientes datos" not in html
+        assert "@example.com" not in html
+
 
 # ---------------------------------------------------------------------
 # Favoritos

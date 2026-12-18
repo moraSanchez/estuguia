@@ -179,13 +179,22 @@ def interes_carrera(carrera):
     return cantidad if supera_umbral(cantidad) else None
 
 
-def interes_instituto(instituto):
-    """Personas que guardaron alguna carrera publicada del instituto, o
-    None si no supera el umbral."""
-    cantidad = (
+def personas_favoritos_instituto(instituto):
+    """Personas que guardaron alguna carrera publicada del instituto.
+
+    Total sin umbral, contando cada persona una vez y sin datos
+    personales. Lo usan la ficha pública y el panel del instituto.
+    """
+    return (
         Favorito.objects.filter(
             carrera__instituto=instituto, carrera__estado=PUBLICADA
         )
         .values("usuario").distinct().count()
     )
+
+
+def interes_instituto(instituto):
+    """Como ``personas_favoritos_instituto``, o None si no supera el
+    umbral (lo usa la API de la app)."""
+    cantidad = personas_favoritos_instituto(instituto)
     return cantidad if supera_umbral(cantidad) else None

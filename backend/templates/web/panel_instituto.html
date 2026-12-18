@@ -83,7 +83,7 @@
     <!-- Ranking de carreras -->
     <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 p-4 sm:p-6" aria-labelledby="titulo-carreras">
       <h2 id="titulo-carreras" class="font-display font-bold text-lg text-slate-900">Carreras más consultadas</h2>
-      <p class="text-xs text-slate-500">Comparadas con el promedio de vistas de carreras de la misma área en tu zona, de otros institutos (anonimizado; se muestra si hay al menos {{ min_institutos }} institutos para comparar).</p>
+      <p class="text-xs text-slate-500">Comparadas con el promedio de vistas de carreras de la misma área en tu zona, de otros institutos.</p>
       {% if reporte.carreras %}
         <div class="mt-4 relative" style="height: {% widthratio graficos.carreras.etiquetas|length 1 44 %}px; min-height: 12rem;"><canvas id="grafico-carreras" role="img" aria-label="Vistas por carrera comparadas con el promedio de la zona"></canvas></div>
         <div class="mt-4 overflow-x-auto">
@@ -110,7 +110,14 @@
     <!-- Perfil de interesados -->
     <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 p-4 sm:p-6" aria-labelledby="titulo-perfil">
       <h2 id="titulo-perfil" class="font-display font-bold text-lg text-slate-900">Perfil de los interesados</h2>
-      <p class="text-xs text-slate-500">Personas con cuenta que miraron, guardaron o pidieron información sobre tus carreras. Sin datos personales: los grupos con menos de {{ reporte.umbral }} personas se suman en «Otros».</p>
+      <p class="text-xs text-slate-500">Personas con cuenta que guardaron al menos una carrera de tu instituto en favoritos. Se muestra solo el total, sin datos personales.</p>
+      <div class="mt-4 inline-flex items-center gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+        <span class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-500 inline-flex items-center justify-center shrink-0"><i data-lucide="heart" class="w-5 h-5"></i></span>
+        <div>
+          <span class="block font-display font-extrabold text-3xl text-slate-900 tabular-nums" data-personas-favoritos>{{ reporte.personas_favoritos }}</span>
+          <span class="block text-xs font-semibold text-slate-500">{% if reporte.personas_favoritos == 1 %}persona guardó{% else %}personas guardaron{% endif %} tu instituto en favoritos</span>
+        </div>
+      </div>
       {% if reporte.perfil %}
         <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div>
@@ -124,9 +131,7 @@
             {% include "web/parciales/tabla_distribucion.html" with filas=reporte.perfil.zona encabezado="Zona" %}
           </div>
         </div>
-        <p class="mt-3 text-[11px] text-slate-400">{{ reporte.interesados }} personas en el período. La edad y la zona son datos opcionales del perfil.</p>
-      {% else %}
-        <p class="mt-4 flex items-start gap-2 p-4 rounded-2xl bg-slate-50 text-sm text-slate-600"><i data-lucide="lock" class="w-4 h-4 mt-0.5 shrink-0 text-slate-400"></i> <span>Para cuidar la privacidad de los estudiantes (Ley 25.326), el perfil se muestra cuando hay al menos {{ reporte.umbral }} personas interesadas en el período. Por ahora hay menos.</span></p>
+        <p class="mt-3 text-[11px] text-slate-400">{{ reporte.interesados }} personas que miraron, guardaron o pidieron información en el período. La edad y la zona son datos opcionales del perfil; los grupos con menos de {{ reporte.umbral }} personas se suman en «Otros».</p>
       {% endif %}
     </section>
 
@@ -150,7 +155,6 @@
       </ul>
     </section>
 
-    <p class="text-xs text-slate-500">Este panel es de solo lectura. Para corregir o actualizar datos de tus carreras, escribinos por el canal definido en el convenio.</p>
   </div>
 </main>
 {{ graficos|json_script:"datos-graficos" }}

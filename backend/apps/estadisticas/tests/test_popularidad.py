@@ -175,5 +175,12 @@ class InteresTests:
         guardar(otra, usuarios)
         # 2 personas (4 favoritos): no supera el umbral de 3.
         assert selectors.interes_instituto(publicada.instituto) is None
+        # Sin umbral, el total ya se ve (cada persona una vez).
+        assert selectors.personas_favoritos_instituto(
+            publicada.instituto
+        ) == 2
         guardar(otra, crear_usuarios(1))
         assert selectors.interes_instituto(publicada.instituto) == 3
+        assert selectors.personas_favoritos_instituto(
+            publicada.instituto
+        ) == 3

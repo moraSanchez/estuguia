@@ -99,7 +99,6 @@ def panel_instituto(request, instituto):
                 ("365", "Último año"),
             ],
             "url_exportar": f"{exportar}?periodo={periodo}",
-            "min_institutos": reporte_institucional.MIN_INSTITUTOS_COMPARACION,
             "consultas_pendientes": (
                 interacciones.consultas_pendientes_del_instituto(instituto)
             ),
