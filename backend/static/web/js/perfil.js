@@ -6,7 +6,8 @@
   const formPerfil = document.getElementById("perfil-form");
   if (!input || !dialogo || !formPerfil) return;
 
-  // Los mismos límites que valida el servidor (cuentas/avatar.py).
+  // Formatos y peso: los mismos que valida el servidor (cuentas/avatar.py).
+  // El límite de píxeles es solo del navegador: se envía ya recortada.
   const FORMATOS = ["image/jpeg", "image/png", "image/webp", "image/gif"];
   const PESO_MAXIMO = 5 * 1024 * 1024;
   const PIXELES_MAXIMOS = 40000000;
