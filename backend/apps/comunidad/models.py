@@ -5,7 +5,8 @@ reseñas son de la Fase 2 y el foro de la Fase 3; el equipo decidió
 incluirlos. Las reglas siguen la Sección 6.2:
 
 - Solo usuarios registrados publican. Lo publicado desde el sitio se ve al
-  instante; lo de la app y las respuestas pasan antes por moderación.
+  instante; lo de la app pasa antes por moderación. Las respuestas se ven
+  siempre al instante y el equipo solo revisa las denunciadas.
 - Una reseña por usuario e instituto, con puntaje de 1 a 5.
 - El autor declara su relación (aspirante, estudiante, egresado/a).
 - Las denuncias ocultan el contenido al llegar al umbral, hasta revisión.
@@ -172,8 +173,10 @@ class Respuesta(models.Model):
         "relación con el tema", max_length=12, choices=Relacion.choices
     )
     texto = models.TextField()
+    # Se publica al instante; vuelve a moderación solo si las denuncias
+    # llegan al umbral (``services.denunciar_respuesta``).
     estado = models.CharField(
-        max_length=10, choices=Estado.choices, default=Estado.PENDIENTE
+        max_length=10, choices=Estado.choices, default=Estado.PUBLICADA
     )
     creada_en = models.DateTimeField(auto_now_add=True)
 

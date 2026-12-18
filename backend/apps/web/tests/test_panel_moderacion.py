@@ -3,7 +3,12 @@ import pytest
 
 from django.urls import reverse
 
-from apps.comunidad.models import Denuncia, Publicacion, Respuesta
+from apps.comunidad.models import (
+    Denuncia,
+    DenunciaRespuesta,
+    Publicacion,
+    Respuesta,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -69,8 +74,11 @@ def test_respuestas(cliente_admin, publicacion, estudiante):
     publicacion.save()
     respuesta = Respuesta.objects.create(
         publicacion=publicacion, autor=estudiante, texto="Sí, hay turno.",
-        relacion="estudiante",
+        relacion="estudiante", estado=Respuesta.Estado.PENDIENTE,
     )
+    # En moderación pero sin denuncias: no llega al panel.
+    assert cliente_admin.get(reverse(URL)).context["respuestas"] == []
+    DenunciaRespuesta.objects.create(respuesta=respuesta, usuario=estudiante)
     assert cliente_admin.get(reverse(URL)).context["respuestas"] == [
         respuesta
     ]

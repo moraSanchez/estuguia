@@ -612,7 +612,7 @@ def comunidad_responder(request, pk):
     publicacion = _publicacion_o_404(pk)
     try:
         respuesta = comunidad_services.responder(
-            publicacion, request.user, publicar=True,
+            publicacion, request.user,
             texto=request.POST.get("texto", ""),
             relacion=request.POST.get("relacion", ""),
         )

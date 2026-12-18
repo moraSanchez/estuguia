@@ -5,7 +5,12 @@ import pytest
 
 from django.urls import reverse
 
-from apps.comunidad.models import Denuncia, Publicacion, Respuesta
+from apps.comunidad.models import (
+    Denuncia,
+    DenunciaRespuesta,
+    Publicacion,
+    Respuesta,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -105,12 +110,20 @@ def test_consulta_sin_instituto_ni_moderadora(equipo, estudiante):
     assert dato["instituto"] is dato["puntaje"] is dato["moderada_por"] is None
 
 
-def test_respuestas_en_moderacion(equipo, estudiante):
+def test_solo_respuestas_denunciadas(equipo, administradora, estudiante):
     publicacion = crear(estudiante, estado="publicada")
-    pendiente = responder(publicacion, estudiante)
-    responder(publicacion, estudiante, estado="publicada")
-    dato, = equipo.get(URL).json()["respuestas"]
-    assert dato["id"] == pendiente.pk
+    denunciada = responder(publicacion, estudiante)
+    DenunciaRespuesta.objects.create(respuesta=denunciada,
+                                     usuario=administradora, motivo="spam")
+    responder(publicacion, estudiante)
+    responder(publicacion, estudiante, estado="pendiente")
+    revisada = responder(publicacion, estudiante)
+    DenunciaRespuesta.objects.create(respuesta=revisada,
+                                     usuario=administradora, revisada=True)
+    datos = equipo.get(URL).json()
+    dato, = datos["respuestas"]
+    assert datos["resumen"]["respuestas"] == 1
+    assert dato["id"] == denunciada.pk
     assert dato["publicacion_titulo"] == "¿Turno noche?"
     assert dato["relacion_nombre"] == "Estudiante"
 
@@ -159,11 +172,17 @@ def test_consultas_constantes(equipo, estudiante, django_assert_num_queries):
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
 
-    responder(crear(estudiante), estudiante)
+    def denunciada():
+        DenunciaRespuesta.objects.create(
+            respuesta=responder(crear(estudiante), estudiante),
+            usuario=estudiante,
+        )
+
+    denunciada()
     with CaptureQueriesContext(connection) as antes:
         equipo.get(URL)
     for _ in range(5):
-        responder(crear(estudiante), estudiante)
+        denunciada()
     with django_assert_num_queries(len(antes)):
         equipo.get(URL)
 
@@ -226,7 +245,7 @@ def test_eliminar_publicacion_borra_solo_lo_suyo(equipo, estudiante):
 ])
 def test_moderar_respuesta(equipo, estudiante, accion, estado, mensaje):
     publicacion = crear(estudiante, estado="publicada")
-    pk = responder(publicacion, estudiante).pk
+    pk = responder(publicacion, estudiante, estado="pendiente").pk
     respuesta = equipo.post(url_respuesta(pk), {"accion": accion},
                             format="json")
     assert respuesta.json() == {"mensaje": mensaje}

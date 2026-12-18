@@ -323,13 +323,17 @@ def acciones_publicacion(publicacion):
 
 
 def respuestas_pendientes():
-    """Las que esperan al equipo: en moderación o con denuncias."""
+    """Las que esperan al equipo: solo las que tienen denuncias sin revisar.
+
+    Siguen publicadas o, si llegaron al umbral, en moderación. Una
+    respuesta sin denuncias nunca llega acá.
+    """
     return (
         _con_denuncias(Respuesta.objects.all())
         .filter(
-            Q(estado=Respuesta.Estado.PENDIENTE)
-            | Q(estado=Respuesta.Estado.PUBLICADA,
-                denuncias_sin_revisar__gt=0)
+            estado__in=(Respuesta.Estado.PUBLICADA,
+                        Respuesta.Estado.PENDIENTE),
+            denuncias_sin_revisar__gt=0,
         )
         .select_related("autor", "publicacion")
         .prefetch_related(

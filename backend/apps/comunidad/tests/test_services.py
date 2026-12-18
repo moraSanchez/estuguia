@@ -204,13 +204,43 @@ class InteraccionesTests:
             services.responder(publicacion, estudiante, texto="Hola, sí.",
                                relacion="estudiante")
 
-    def test_respuesta_queda_en_moderacion(self, estudiante, otra_persona):
+    def test_respuesta_se_publica_sin_moderacion(self, estudiante,
+                                                 otra_persona):
         publicacion = _publicada(otra_persona)
         respuesta = services.responder(
             publicacion, estudiante, texto="Yo curso de noche.",
             relacion="estudiante",
         )
-        assert respuesta.estado == Respuesta.Estado.PENDIENTE
+        assert respuesta.estado == Respuesta.Estado.PUBLICADA
+        assert Respuesta._meta.get_field("estado").default == (
+            Respuesta.Estado.PUBLICADA
+        )
+        assert not selectors.respuestas_pendientes().exists()
+
+    def test_respuesta_denunciada_va_al_panel(self, estudiante,
+                                              otra_persona):
+        publicacion = _publicada(otra_persona)
+        respuesta = services.responder(
+            publicacion, estudiante, texto="Yo curso de noche.",
+            relacion="estudiante",
+        )
+        services.denunciar_respuesta(respuesta, otra_persona, motivo="spam")
+        respuesta.refresh_from_db()
+        assert respuesta.estado == Respuesta.Estado.PUBLICADA
+        assert list(selectors.respuestas_pendientes()) == [respuesta]
+
+    def test_editar_respuesta_no_la_manda_a_moderacion(self, estudiante,
+                                                       otra_persona):
+        publicacion = _publicada(otra_persona)
+        respuesta = services.responder(
+            publicacion, estudiante, texto="Yo curso de noche.",
+            relacion="estudiante",
+        )
+        services.editar_respuesta(respuesta, estudiante,
+                                  texto="Curso de noche, sí.")
+        respuesta.refresh_from_db()
+        assert respuesta.estado == Respuesta.Estado.PUBLICADA
+        assert not selectors.respuestas_pendientes().exists()
 
     def test_denuncias_ocultan_al_llegar_al_umbral(
         self, estudiante, django_user_model

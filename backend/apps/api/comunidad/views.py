@@ -42,9 +42,7 @@ PUBLICACION_ENVIADA = (
     "Publicación enviada. Se verá para todos después de la moderación "
     "(hasta 72 h)."
 )
-RESPUESTA_ENVIADA = (
-    "Respuesta enviada. Se verá para todos después de la moderación."
-)
+RESPUESTA_ENVIADA = "Respuesta publicada. Ya la ven todos."
 DENUNCIA_NUEVA = (
     "Gracias. El equipo revisa las denuncias en un plazo máximo de 72 h."
 )
@@ -246,7 +244,8 @@ class RespuestasView(APIView):
     @extend_schema(
         tags=ETIQUETA,
         summary="Responder una publicación",
-        description="Queda en moderación. 400 `{texto}` o `{relacion}`.",
+        description="Se publica al instante, como en el sitio. "
+                    "400 `{texto}` o `{relacion}`.",
         request=NuevaRespuestaSerializer,
         responses={201: AporteEnviadoSerializer, 404: OpenApiResponse(
             description="La publicación no está publicada.")},

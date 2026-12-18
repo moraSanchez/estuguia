@@ -125,9 +125,11 @@ class ListaTests:
                                  relacion="egresado", texto="Sí, hay.",
                                  estado=Respuesta.Estado.PUBLICADA)
         Respuesta.objects.create(publicacion=publicacion, autor=estudiante,
-                                 relacion="aspirante", texto="Gracias!")
+                                 relacion="aspirante", texto="Gracias!",
+                                 estado=Respuesta.Estado.PENDIENTE)
         Respuesta.objects.create(publicacion=publicacion, autor=otra,
-                                 relacion="aspirante", texto="Pendiente")
+                                 relacion="aspirante", texto="Pendiente",
+                                 estado=Respuesta.Estado.PENDIENTE)
         respuestas = api_logueada.get(LISTA).json()["results"][0][
             "respuestas"]
         assert [r["texto"] for r in respuestas] == ["Sí, hay.", "Gracias!"]
@@ -242,9 +244,9 @@ class ParticiparTests:
         )
         assert respuesta.status_code == 201
         datos = respuesta.json()
-        assert datos["mensaje"].startswith("Respuesta enviada.")
+        assert datos["mensaje"] == "Respuesta publicada. Ya la ven todos."
         assert datos["publicacion"]["respuestas"][0]["estado"] == (
-            "pendiente")
+            "publicada")
 
     def test_respuesta_corta(self, api_logueada, otra):
         publicacion = consulta(otra)

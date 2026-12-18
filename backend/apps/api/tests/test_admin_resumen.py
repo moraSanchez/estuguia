@@ -8,7 +8,12 @@ from django.urls import reverse
 
 from apps.api.permisos import es_equipo
 from apps.catalogo.models import Carrera
-from apps.comunidad.models import Denuncia, Publicacion, Respuesta
+from apps.comunidad.models import (
+    Denuncia,
+    DenunciaRespuesta,
+    Publicacion,
+    Respuesta,
+)
 from apps.cuentas import google
 from apps.monitoreo.models import AlertaCambio, MonitorFuente
 from apps.web.context_processors import es_equipo as es_equipo_web
@@ -171,8 +176,16 @@ def test_resumen_con_los_mismos_numeros_que_la_web(
         for estado in ("pendiente", "publicada", "oculta")
     ]
     Denuncia.objects.create(publicacion=publicaciones[1], usuario=estudiante)
+    DenunciaRespuesta.objects.create(
+        respuesta=Respuesta.objects.create(
+            publicacion=publicaciones[1], autor=estudiante, texto="Es linda.",
+            relacion="aspirante",
+        ),
+        usuario=estudiante,
+    )
+    # Sin denuncias no suma: se publica al instante.
     Respuesta.objects.create(
-        publicacion=publicaciones[1], autor=estudiante, texto="Es linda.",
+        publicacion=publicaciones[1], autor=estudiante, texto="Otra.",
         relacion="aspirante",
     )
 

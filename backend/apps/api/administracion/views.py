@@ -361,7 +361,7 @@ class ModeracionView(_EquipoView):
         summary="Moderación de la comunidad",
         description="Lo mismo que `/panel/moderacion/`: contadores, "
                     "publicaciones del filtro (15 por página, primero las más "
-                    "denunciadas) y respuestas en moderación. Un filtro "
+                    "denunciadas) y respuestas denunciadas. Un filtro "
                     "desconocido usa `pendientes` y una página inexistente, "
                     "la más cercana.",
         parameters=[

@@ -181,11 +181,10 @@ def _errores_de_respuesta(texto):
     return {} if len(texto) >= 5 else {"texto": "Escribí una respuesta."}
 
 
-def responder(publicacion, autor, *, texto, relacion, publicar=False):
-    """Agrega una respuesta.
+def responder(publicacion, autor, *, texto, relacion):
+    """Agrega una respuesta, a la vista de todos al instante (sitio y app).
 
-    Con ``publicar`` se ve para todos al instante (así responde el sitio);
-    si no, queda en moderación (así responde la app).
+    No pasa por moderación previa: el equipo solo revisa las denunciadas.
     """
     texto = (texto or "").strip()
     if publicacion.estado != Publicacion.Estado.PUBLICADA:
@@ -197,9 +196,7 @@ def responder(publicacion, autor, *, texto, relacion, publicar=False):
         raise ValidationError({"relacion": "Indicá tu relación."})
     return Respuesta.objects.create(
         publicacion=publicacion, autor=autor, texto=texto,
-        relacion=relacion,
-        estado=(Respuesta.Estado.PUBLICADA if publicar
-                else Respuesta.Estado.PENDIENTE),
+        relacion=relacion, estado=Respuesta.Estado.PUBLICADA,
     )
 
 
