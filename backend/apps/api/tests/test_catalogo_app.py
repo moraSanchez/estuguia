@@ -255,11 +255,37 @@ class FichaCarreraTests:
         assert datos["umbral"] == 2
 
 
+def test_interes_del_instituto_sin_umbral(api, publicada, django_user_model,
+                                          settings):
+    """El instituto muestra el total; la carrera conserva el umbral."""
+    settings.ESTADISTICAS_UMBRAL_MINIMO = 10
+    otra = Carrera.objects.create(
+        instituto=publicada.instituto, area=publicada.area, nombre="Otra",
+        titulo="Otra", duracion_anios=2, fuente=publicada.fuente,
+        estado=Carrera.Estado.PUBLICADA, verificado_en=timezone.now(),
+    )
+    usuarios = [
+        django_user_model.objects.create_user(
+            email=f"i{numero}@example.com", password="x", nombre="I",
+        )
+        for numero in range(2)
+    ]
+    for usuario in usuarios:
+        Favorito.objects.create(usuario=usuario, carrera=publicada)
+    # La misma persona con dos carreras cuenta una vez.
+    Favorito.objects.create(usuario=usuarios[0], carrera=otra)
+
+    instituto = api.get(ficha_instituto(publicada.instituto_id)).data
+    assert instituto["interesados"] == 2
+    assert api.get(ficha_carrera(publicada.pk)).data["interesados"] is None
+
+
 def test_ficha_de_instituto(api, publicada, convenio):
     datos = api.get(ficha_instituto(publicada.instituto_id), **APP).data
 
     assert datos["acepta_leads"] is True
-    assert datos["interesados"] is None
+    # Total sin umbral, como la ficha del sitio: 0 todavía.
+    assert datos["interesados"] == 0
     assert datos["umbral"] == 10
     assert EventoUso.objects.filter(
         tipo=EventoUso.Tipo.VISTA_INSTITUTO

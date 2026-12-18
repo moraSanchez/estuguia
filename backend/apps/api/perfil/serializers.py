@@ -168,3 +168,18 @@ class EliminarCuentaSerializer(serializers.Serializer):
         allow_blank=True, required=False, default="",
         help_text="Solo si la cuenta tiene contraseña.",
     )
+
+
+class ContrasenaSerializer(serializers.Serializer):
+    """Solo para la documentación: la validación es la del sitio."""
+
+    actual = serializers.CharField(
+        required=False, help_text="Solo si `tiene_contrasena` es true."
+    )
+    nueva = serializers.CharField()
+    repetida = serializers.CharField()
+
+
+class CambioContrasenaSerializer(serializers.Serializer):
+    mensaje = serializers.CharField()
+    perfil = PerfilSerializer()

@@ -41,6 +41,7 @@ PUBLICAS = {
     ("get", "comunidad/publicaciones/"),
     ("get", "comunidad/opciones/"),
     ("get", "comunidad/autores/1/foto/"),
+    ("get", "comunidad/adjuntos/1/"),
     ("get", "schema/"),
     ("get", "docs/"),
 }
