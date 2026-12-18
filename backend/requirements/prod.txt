@@ -1,3 +1,5 @@
 -r base.txt
 
 gunicorn==23.0.0
+# Archivos estáticos (CSS, JS, admin) servidos desde Django
+whitenoise==6.12.0
