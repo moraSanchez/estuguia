@@ -3,6 +3,8 @@ package ar.com.estuguia.data.local
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -22,7 +24,8 @@ class ArchivoElegido(
  */
 class Archivos(context: Context) {
 
-    private val resolver = context.applicationContext.contentResolver
+    private val contexto = context.applicationContext
+    private val resolver = contexto.contentResolver
 
     /** Lee hasta [maximo] bytes (+1 para saber si se pasa). */
     suspend fun leer(uri: Uri, maximo: Int): ArchivoElegido? = withContext(Dispatchers.IO) {
@@ -44,6 +47,22 @@ class Archivos(context: Context) {
                 buffer.toByteArray()
             } ?: return@runCatching null
             ArchivoElegido(nombre, tipo, bytes, excedido = bytes.size > maximo)
+        }.getOrNull()
+    }
+
+    /**
+     * Guarda [bytes] en la caché de la app (`cache/<carpeta>/`) y devuelve
+     * una `content://` que otra app puede leer (para abrir un PDF adjunto
+     * con el visor del teléfono). Null si no se pudo escribir.
+     */
+    suspend fun compartible(carpeta: String, nombre: String, bytes: ByteArray): Uri? = withContext(Dispatchers.IO) {
+        runCatching {
+            val directorio = File(contexto.cacheDir, carpeta).apply { mkdirs() }
+            // Solo el nombre, sin rutas: viene del servidor.
+            val seguro = nombre.substringAfterLast('/').substringAfterLast('\\').ifBlank { "archivo" }
+            val archivo = File(directorio, seguro)
+            archivo.writeBytes(bytes)
+            FileProvider.getUriForFile(contexto, "${contexto.packageName}.archivos", archivo)
         }.getOrNull()
     }
 

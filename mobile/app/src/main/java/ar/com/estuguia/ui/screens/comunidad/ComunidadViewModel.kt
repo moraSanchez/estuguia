@@ -1,6 +1,7 @@
 package ar.com.estuguia.ui.screens.comunidad
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -9,13 +10,21 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import ar.com.estuguia.EstuGuiaApp
 import ar.com.estuguia.data.api.erroresDeCampo
 import ar.com.estuguia.data.api.mensajeParaUsuario
+import ar.com.estuguia.data.local.Archivos
+import ar.com.estuguia.data.model.AdjuntoPublicacion
+import ar.com.estuguia.data.model.CarreraConsulta
+import ar.com.estuguia.data.model.EdicionPublicacion
 import ar.com.estuguia.data.model.InstitutoResena
 import ar.com.estuguia.data.model.NuevaPublicacion
 import ar.com.estuguia.data.model.OpcionesComunidad
 import ar.com.estuguia.data.model.Publicacion
+import ar.com.estuguia.data.model.RespuestaComunidad
+import ar.com.estuguia.data.repository.AdjuntoNuevo
 import ar.com.estuguia.data.repository.AuthRepository
 import ar.com.estuguia.data.repository.ComunidadRepository
 import ar.com.estuguia.data.repository.FiltrosComunidad
+import ar.com.estuguia.data.repository.TAMANIO_MAXIMO_ADJUNTO
+import ar.com.estuguia.data.repository.errorAdjunto
 import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.screens.fichas.Aviso
 import kotlinx.coroutines.CancellationException
@@ -82,6 +91,190 @@ val MOTIVOS_DENUNCIA = listOf(
 fun inicialesAutor(alias: String): String =
     alias.split(" ").filter { it.isNotBlank() }.joinToString("") { it.take(1) }.uppercase()
 
+// --- Menú «···» (`menu_publicacion.html` y `menu_respuesta.html`) ------
+
+enum class OpcionMenu(val etiqueta: String) {
+    Guardar("Guardar"),
+    QuitarGuardada("Quitar de guardadas"),
+    Editar("Editar"),
+    Eliminar("Eliminar"),
+    Denunciar("Denunciar"),
+
+    /** Se ve apagada, sin acción. */
+    YaDenunciada("Ya la denunciaste"),
+}
+
+/** Las opciones del menú de una publicación, en el orden del sitio. */
+fun opcionesPublicacion(publicacion: Publicacion, logueada: Boolean): List<OpcionMenu> = buildList {
+    if (logueada) add(if (publicacion.guardada) OpcionMenu.QuitarGuardada else OpcionMenu.Guardar)
+    when {
+        publicacion.esPropia -> addAll(listOf(OpcionMenu.Editar, OpcionMenu.Eliminar))
+        // Sin sesión, «Denunciar» lleva a ingresar.
+        !logueada -> add(OpcionMenu.Denunciar)
+        publicacion.yaDenunciada -> add(OpcionMenu.YaDenunciada)
+        publicacion.publicada -> add(OpcionMenu.Denunciar)
+    }
+}
+
+/** Las opciones del menú de una respuesta. */
+fun opcionesRespuesta(respuesta: RespuestaComunidad, logueada: Boolean): List<OpcionMenu> = when {
+    respuesta.esPropia -> listOf(OpcionMenu.Editar, OpcionMenu.Eliminar)
+    !logueada -> listOf(OpcionMenu.Denunciar)
+    respuesta.yaDenunciada -> listOf(OpcionMenu.YaDenunciada)
+    else -> listOf(OpcionMenu.Denunciar)
+}
+
+/** Aviso al guardar o quitar (el sitio vuelve a la lista sin mensaje). */
+fun textoGuardada(guardada: Boolean) =
+    if (guardada) "Guardaste la publicación. La encontrás en «Guardadas»." else "La quitaste de tus guardadas."
+
+const val PUBLICACION_ELIMINADA = "Publicación eliminada."
+
+/**
+ * Avisos cortos al publicar: reemplazan el `mensaje` del servidor
+ * (más largo), que queda solo para el sitio.
+ */
+const val PUBLICACION_CREADA = "Publicación creada"
+const val RESPUESTA_PUBLICADA = "Respuesta publicada"
+
+/** `apps.comunidad.services.eliminar_respuesta_propia`. */
+const val RESPUESTA_ELIMINADA = "Respuesta eliminada."
+const val FALTA_MOTIVO = "Elegí un motivo para denunciar."
+const val LARGO_MAXIMO_DETALLE = 150
+
+/** Lo que se denuncia: una publicación o una de sus respuestas. */
+data class DenunciaEnCurso(
+    val publicacionId: Int,
+    val respuestaId: Int? = null,
+    /** «Denunciar publicación» o «Denunciar respuesta». */
+    val encabezado: String,
+    /** «¿Qué problema tiene X?»: «Título» o «la respuesta de Lucía M.». */
+    val denunciado: String,
+    val enviando: Boolean = false,
+)
+
+fun denunciaDe(publicacion: Publicacion) = DenunciaEnCurso(
+    publicacionId = publicacion.id,
+    encabezado = "Denunciar publicación",
+    denunciado = "«${publicacion.titulo}»",
+)
+
+fun denunciaDe(publicacion: Publicacion, respuesta: RespuestaComunidad) = DenunciaEnCurso(
+    publicacionId = publicacion.id,
+    respuestaId = respuesta.id,
+    encabezado = "Denunciar respuesta",
+    denunciado = "la respuesta de ${respuesta.autor}",
+)
+
+/** «Eliminar» siempre pide confirmación (`data-confirmar`). */
+sealed class Confirmacion(val titulo: String, val texto: String) {
+    class EliminarPublicacion(val id: Int, tituloPublicacion: String) : Confirmacion(
+        "¿Eliminar publicación?",
+        "¿Eliminar «$tituloPublicacion»? También se borran sus respuestas y votos. No se puede deshacer.",
+    )
+
+    class EliminarRespuesta(val publicacionId: Int, val id: Int) : Confirmacion(
+        "¿Eliminar tu respuesta?",
+        "Se borra de la publicación. No se puede deshacer.",
+    )
+}
+
+/** «Editar respuesta» (`dialogo_editar_respuesta.html`). */
+data class EdicionRespuestaEnCurso(
+    val id: Int,
+    val texto: String,
+    val error: String? = null,
+    val enviando: Boolean = false,
+)
+
+/** «Editar consulta / reseña» (`comunidad_editar.html`). */
+data class EdicionPublicacionEnCurso(
+    val id: Int,
+    val esResena: Boolean,
+    val categoria: String,
+    val titulo: String,
+    val texto: String,
+    val adjuntoActual: AdjuntoPublicacion?,
+    val quitarAdjunto: Boolean = false,
+    val adjuntoNuevo: AdjuntoNuevo? = null,
+    val errores: Map<String, String> = emptyMap(),
+    val enviando: Boolean = false,
+) {
+    fun aEnviar() = EdicionPublicacion(
+        titulo = titulo.trim(),
+        texto = texto.trim(),
+        categoria = if (esResena) "" else categoria,
+        // Un archivo nuevo ya reemplaza al actual.
+        quitarAdjunto = quitarAdjunto && adjuntoNuevo == null,
+    )
+
+    companion object {
+        fun de(publicacion: Publicacion) = EdicionPublicacionEnCurso(
+            id = publicacion.id,
+            esResena = publicacion.esResena,
+            categoria = publicacion.categoria,
+            titulo = publicacion.titulo,
+            texto = publicacion.texto,
+            adjuntoActual = publicacion.adjunto,
+        )
+    }
+}
+
+/** «Editar consulta» o «Editar reseña». */
+fun tituloEdicion(esResena: Boolean) = if (esResena) "Editar reseña" else "Editar consulta"
+
+/** Lo que valida el formulario de edición antes de enviar. */
+fun validarEdicion(edicion: EdicionPublicacionEnCurso, minimo: Int = MINIMO_PUBLICACION): Map<String, String> {
+    val errores = mutableMapOf<String, String>()
+    errorTitulo(edicion.titulo)?.let { errores[CAMPO_TITULO] = it }
+    errorTexto(edicion.texto, minimo)?.let { errores[CAMPO_TEXTO] = it }
+    if (errores.isEmpty() && !edicion.esResena && edicion.categoria.isBlank()) errores[CAMPO_CATEGORIA] = ELEGI_CATEGORIA
+    return errores
+}
+
+private fun errorTitulo(titulo: String): String? {
+    val limpio = titulo.trim()
+    return when {
+        limpio.isEmpty() -> CAMPO_REQUERIDO
+        limpio.length > LARGO_MAXIMO_TITULO ->
+            "Asegúrese de que este valor tenga como máximo $LARGO_MAXIMO_TITULO caracteres (tiene ${limpio.length})."
+        else -> null
+    }
+}
+
+private fun errorTexto(texto: String, minimo: Int): String? {
+    val limpio = texto.trim()
+    return when {
+        limpio.isEmpty() -> CAMPO_REQUERIDO
+        limpio.length < minimo -> textoMuyCorto(minimo, limpio.length)
+        else -> null
+    }
+}
+
+// --- Instituto y carrera de la consulta (`comunidad.js`) ---------------
+
+/** Reseña: cualquier instituto reseñable. Consulta: los que tienen carreras publicadas. */
+fun institutosPara(tipo: String, opciones: OpcionesComunidad?): List<InstitutoResena> = when {
+    opciones == null -> emptyList()
+    tipo == Publicacion.TIPO_RESENA -> opciones.institutos
+    else -> opciones.institutosConsulta
+}
+
+/** La carrera se elige después del instituto, entre las suyas. */
+fun carrerasDe(instituto: InstitutoResena?, opciones: OpcionesComunidad?): List<CarreraConsulta> =
+    if (instituto == null) emptyList() else opciones?.carrerasConsulta.orEmpty().filter { it.institutoId == instituto.id }
+
+/** Al cambiar el tipo se conserva el instituto si sigue entre los ofrecidos. */
+fun conTipo(formulario: FormularioPublicacion, tipo: String, opciones: OpcionesComunidad?): FormularioPublicacion {
+    val instituto = formulario.instituto?.takeIf { elegido -> institutosPara(tipo, opciones).any { it.id == elegido.id } }
+    val carrera = if (tipo == Publicacion.TIPO_RESENA) null else formulario.carrera?.takeIf { it.institutoId == instituto?.id }
+    return formulario.copy(tipo = tipo, instituto = instituto, carrera = carrera)
+}
+
+/** Otro instituto: la carrera elegida solo queda si es de ese instituto. */
+fun conInstituto(formulario: FormularioPublicacion, instituto: InstitutoResena?): FormularioPublicacion =
+    formulario.copy(instituto = instituto, carrera = formulario.carrera?.takeIf { it.institutoId == instituto?.id })
+
 /** El voto se ve al instante; si el servidor falla, se vuelve atrás. */
 fun conVotoAlternado(publicacion: Publicacion) = publicacion.copy(
     votada = !publicacion.votada,
@@ -114,29 +307,47 @@ const val CAMPO_TITULO = "titulo"
 const val CAMPO_TEXTO = "texto"
 const val CAMPO_RELACION = "relacion"
 const val CAMPO_NORMAS = "normas"
+const val CAMPO_CARRERA = "carrera"
+const val CAMPO_ADJUNTO = "adjunto"
 const val CAMPO_GENERAL = "general"
 
 private val CAMPOS_FORMULARIO = setOf(
-    CAMPO_TIPO, CAMPO_CATEGORIA, CAMPO_INSTITUTO, CAMPO_PUNTAJE, CAMPO_TITULO, CAMPO_TEXTO, CAMPO_RELACION, CAMPO_NORMAS,
+    CAMPO_TIPO, CAMPO_CATEGORIA, CAMPO_INSTITUTO, CAMPO_CARRERA, CAMPO_PUNTAJE, CAMPO_TITULO, CAMPO_TEXTO,
+    CAMPO_RELACION, CAMPO_NORMAS, CAMPO_ADJUNTO,
 )
+
+private val CAMPOS_EDICION = setOf(CAMPO_CATEGORIA, CAMPO_TITULO, CAMPO_TEXTO, CAMPO_ADJUNTO)
+
+/** Errores de un 400: los de [campos] por campo y el resto juntos en [CAMPO_GENERAL]. */
+private fun repartirErrores(porCampo: Map<String, String>, campos: Set<String>): Map<String, String> {
+    val generales = porCampo.filterKeys { it !in campos }.values.joinToString(" ")
+    return porCampo.filterKeys { it in campos } +
+        (if (generales.isNotBlank()) mapOf(CAMPO_GENERAL to generales) else emptyMap())
+}
 
 data class FormularioPublicacion(
     val tipo: String = Publicacion.TIPO_CONSULTA,
     val categoria: String = "",
+    /** Reseña: el reseñado (obligatorio). Consulta: opcional («Ninguno / General»). */
     val instituto: InstitutoResena? = null,
+    /** Solo consultas, opcional, entre las del instituto elegido. */
+    val carrera: CarreraConsulta? = null,
     val puntaje: Int? = null,
     val titulo: String = "",
     val texto: String = "",
     /** El `<select>` de la web arranca en la primera opción. */
     val relacion: String = RELACION_INICIAL,
     val normas: Boolean = false,
+    /** «Adjuntar resumen o imagen» (opcional). */
+    val adjunto: AdjuntoNuevo? = null,
 ) {
     val esResena: Boolean get() = tipo == Publicacion.TIPO_RESENA
 
     fun aEnviar() = NuevaPublicacion(
         tipo = tipo,
         categoria = if (esResena) "" else categoria,
-        institutoId = if (esResena) instituto?.id else null,
+        institutoId = instituto?.id,
+        carreraId = if (esResena) null else carrera?.id,
         puntaje = if (esResena) puntaje else null,
         titulo = titulo.trim(),
         texto = texto.trim(),
@@ -156,18 +367,8 @@ data class FormularioPublicacion(
  */
 fun validarPublicacion(formulario: FormularioPublicacion, minimo: Int = MINIMO_PUBLICACION): Map<String, String> {
     val errores = mutableMapOf<String, String>()
-    val titulo = formulario.titulo.trim()
-    val texto = formulario.texto.trim()
-    when {
-        titulo.isEmpty() -> errores[CAMPO_TITULO] = CAMPO_REQUERIDO
-        titulo.length > LARGO_MAXIMO_TITULO ->
-            errores[CAMPO_TITULO] =
-                "Asegúrese de que este valor tenga como máximo $LARGO_MAXIMO_TITULO caracteres (tiene ${titulo.length})."
-    }
-    when {
-        texto.isEmpty() -> errores[CAMPO_TEXTO] = CAMPO_REQUERIDO
-        texto.length < minimo -> errores[CAMPO_TEXTO] = textoMuyCorto(minimo, texto.length)
-    }
+    errorTitulo(formulario.titulo)?.let { errores[CAMPO_TITULO] = it }
+    errorTexto(formulario.texto, minimo)?.let { errores[CAMPO_TEXTO] = it }
     if (formulario.relacion.isBlank()) errores[CAMPO_RELACION] = CAMPO_REQUERIDO
     if (!formulario.normas) errores[CAMPO_NORMAS] = CAMPO_REQUERIDO
     if (errores.isNotEmpty()) return errores
@@ -207,13 +408,33 @@ data class ComunidadUiState(
     val formulario: FormularioPublicacion = FormularioPublicacion(),
     val errores: Map<String, String> = emptyMap(),
     val enviando: Boolean = false,
+    val denuncia: DenunciaEnCurso? = null,
+    val confirmacion: Confirmacion? = null,
+    val edicion: EdicionPublicacionEnCurso? = null,
+    val edicionRespuesta: EdicionRespuestaEnCurso? = null,
+    /** Id del adjunto (PDF) que se está bajando para abrir. */
+    val abriendoAdjunto: Int? = null,
 ) {
     val paginas: Int get() = paginasDe(cantidad)
+
+    /** El chip «Guardadas» está elegido. */
+    val enGuardadas: Boolean
+        get() = filtros.categoria.isNotEmpty() && filtros.categoria == (opciones?.filtroGuardadas ?: FILTRO_GUARDADAS)
+
+    /** Motivos de `comunidad/opciones/`, o los del sitio hasta que lleguen. */
+    val motivosDenuncia: List<String>
+        get() = opciones?.motivosDenuncia?.takeIf { it.isNotEmpty() } ?: MOTIVOS_DENUNCIA
+
+    val minimoTexto: Int get() = opciones?.minimoCaracteres ?: MINIMO_PUBLICACION
 }
+
+/** Valor de `categoria` de «Guardadas» hasta que llegan las opciones. */
+const val FILTRO_GUARDADAS = "guardadas"
 
 class ComunidadViewModel(
     private val comunidad: ComunidadRepository,
     authRepository: AuthRepository,
+    private val archivos: Archivos,
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(ComunidadUiState())
@@ -221,6 +442,10 @@ class ComunidadViewModel(
 
     private val _avisos = Channel<Aviso>(Channel.BUFFERED)
     val avisos: Flow<Aviso> = _avisos.receiveAsFlow()
+
+    /** PDF adjunto ya bajado: la pantalla lo abre con la app del teléfono. */
+    private val _pdfs = Channel<Uri>(Channel.BUFFERED)
+    val pdfs: Flow<Uri> = _pdfs.receiveAsFlow()
 
     private var trabajo: Job? = null
     private var sesionAnterior: Boolean? = null
@@ -237,7 +462,19 @@ class ComunidadViewModel(
                 if (antes == null) {
                     pedir()
                 } else if (antes != ahora) {
-                    _estado.update { it.copy(formularioAbierto = false, borradores = emptyMap()) }
+                    _estado.update {
+                        it.copy(
+                            formularioAbierto = false,
+                            borradores = emptyMap(),
+                            denuncia = null,
+                            confirmacion = null,
+                            edicion = null,
+                            edicionRespuesta = null,
+                            // «Guardadas» pide sesión: al salir se vuelve a «Todas».
+                            filtros = if (!ahora && it.enGuardadas) it.filtros.copy(categoria = "") else it.filtros,
+                            pagina = if (!ahora && it.enGuardadas) 1 else it.pagina,
+                        )
+                    }
                     pedir()
                 }
             }
@@ -318,6 +555,12 @@ class ComunidadViewModel(
 
     fun elegirOrden(orden: String) = aplicar { it.copy(orden = orden) }
 
+    /** Chip de carrera o instituto de una publicación: `?q=nombre&orden=…`, como el sitio. */
+    fun buscarVinculo(nombre: String) {
+        _estado.update { it.copy(textoBuscador = nombre) }
+        aplicar { FiltrosComunidad(texto = nombre, orden = it.orden) }
+    }
+
     /** «Temas populares»: `?q=tema`, sin categoría ni orden (como el enlace de la web). */
     fun buscarTema(tema: String) {
         _estado.update { it.copy(textoBuscador = tema) }
@@ -383,7 +626,7 @@ class ComunidadViewModel(
                 val enviada = comunidad.responder(publicacion.id, borrador.texto, borrador.relacion)
                 reemplazar(enviada.publicacion)
                 _estado.update { it.copy(borradores = it.borradores - publicacion.id) }
-                _avisos.send(Aviso(enviada.mensaje, TipoMensaje.Exito))
+                _avisos.send(Aviso(RESPUESTA_PUBLICADA, TipoMensaje.Exito))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: HttpException) {
@@ -404,23 +647,271 @@ class ComunidadViewModel(
     /** Foto de perfil de un autor; null si no tiene o no se pudo bajar. */
     suspend fun fotoAutor(url: String): Bitmap? = comunidad.fotoAutor(url)
 
-    /** Con uno de `MOTIVOS_DENUNCIA`, elegido en el diálogo, como la web. */
-    fun denunciar(publicacion: Publicacion, motivo: String) {
+    // --- Denunciar (publicación o respuesta) ------------------------------
+
+    fun abrirDenuncia(denuncia: DenunciaEnCurso) = _estado.update { it.copy(denuncia = denuncia) }
+
+    fun cerrarDenuncia() = _estado.update { if (it.denuncia?.enviando == true) it else it.copy(denuncia = null) }
+
+    /** Con uno de `motivos_denuncia` y el detalle opcional, como el diálogo del sitio. */
+    fun enviarDenuncia(motivo: String?, detalle: String) {
+        val denuncia = _estado.value.denuncia ?: return
+        if (denuncia.enviando) return
+        if (motivo.isNullOrBlank()) {
+            viewModelScope.launch { _avisos.send(Aviso(FALTA_MOTIVO, TipoMensaje.Error)) }
+            return
+        }
+        _estado.update { it.copy(denuncia = denuncia.copy(enviando = true)) }
+        viewModelScope.launch {
+            try {
+                val respuesta = if (denuncia.respuestaId == null) {
+                    comunidad.denunciar(denuncia.publicacionId, motivo, detalle.take(LARGO_MAXIMO_DETALLE))
+                } else {
+                    comunidad.denunciarRespuesta(denuncia.respuestaId, motivo, detalle.take(LARGO_MAXIMO_DETALLE))
+                }
+                _estado.update { it.copy(denuncia = null) }
+                // `messages.info`: se ve con el tilde verde, como los demás avisos.
+                _avisos.send(Aviso(respuesta.mensaje, TipoMensaje.Exito))
+                // Marca «Ya la denunciaste» y, con 3 denuncias, puede haber quedado oculta.
+                pedir()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: HttpException) {
+                _estado.update { it.copy(denuncia = null) }
+                if (error.code() == 400) {
+                    val mensaje = error.erroresDeCampo().values.joinToString(" ").ifBlank { FALTA_MOTIVO }
+                    _avisos.send(Aviso(mensaje, TipoMensaje.Error))
+                } else {
+                    noDisponible(error)
+                }
+            } catch (error: Exception) {
+                _estado.update { it.copy(denuncia = it.denuncia?.copy(enviando = false)) }
+                _avisos.send(Aviso(error.mensajeParaUsuario(), TipoMensaje.Error))
+            }
+        }
+    }
+
+    // --- Guardadas ---------------------------------------------------------
+
+    fun alternarGuardada(publicacion: Publicacion) {
         if (_estado.value.ocupada != null) return
         _estado.update { it.copy(ocupada = publicacion.id) }
         viewModelScope.launch {
             try {
-                val denuncia = comunidad.denunciar(publicacion.id, motivo)
-                // `messages.info`: se ve con el tilde verde, como los demás avisos.
-                _avisos.send(Aviso(denuncia.mensaje, TipoMensaje.Exito))
-                // Puede haber quedado oculta (3 denuncias): se recarga la página.
-                if (denuncia.nueva) pedir()
+                val guardada = comunidad.alternarGuardada(publicacion.id)
+                reemplazar(publicacion.copy(guardada = guardada))
+                _avisos.send(Aviso(textoGuardada(guardada), TipoMensaje.Exito))
+                // En «Guardadas», la que se quita deja de estar en la lista.
+                if (!guardada && _estado.value.enGuardadas) pedir()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 noDisponible(error)
             } finally {
                 _estado.update { it.copy(ocupada = null) }
+            }
+        }
+    }
+
+    // --- Eliminar (siempre con confirmación) --------------------------------
+
+    fun pedirConfirmacion(confirmacion: Confirmacion) = _estado.update { it.copy(confirmacion = confirmacion) }
+
+    fun cancelarConfirmacion() = _estado.update { it.copy(confirmacion = null) }
+
+    fun confirmar() {
+        val confirmacion = _estado.value.confirmacion ?: return
+        _estado.update { it.copy(confirmacion = null) }
+        when (confirmacion) {
+            is Confirmacion.EliminarPublicacion -> eliminar(confirmacion.id, PUBLICACION_ELIMINADA) {
+                comunidad.eliminarPublicacion(confirmacion.id)
+            }
+            is Confirmacion.EliminarRespuesta -> eliminar(confirmacion.publicacionId, RESPUESTA_ELIMINADA) {
+                comunidad.eliminarRespuesta(confirmacion.id)
+            }
+        }
+    }
+
+    private fun eliminar(publicacionId: Int, mensaje: String, accion: suspend () -> Unit) {
+        if (_estado.value.ocupada != null) return
+        _estado.update { it.copy(ocupada = publicacionId) }
+        viewModelScope.launch {
+            try {
+                accion()
+                _avisos.send(Aviso(mensaje, TipoMensaje.Exito))
+                pedir()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                noDisponible(error)
+            } finally {
+                _estado.update { it.copy(ocupada = null) }
+            }
+        }
+    }
+
+    // --- Editar respuesta ----------------------------------------------------
+
+    fun abrirEdicionRespuesta(respuesta: RespuestaComunidad) =
+        _estado.update { it.copy(edicionRespuesta = EdicionRespuestaEnCurso(respuesta.id, respuesta.texto)) }
+
+    fun cambiarEdicionRespuesta(texto: String) =
+        _estado.update { it.copy(edicionRespuesta = it.edicionRespuesta?.copy(texto = texto, error = null)) }
+
+    fun cerrarEdicionRespuesta() =
+        _estado.update { if (it.edicionRespuesta?.enviando == true) it else it.copy(edicionRespuesta = null) }
+
+    fun guardarEdicionRespuesta() {
+        val edicion = _estado.value.edicionRespuesta ?: return
+        if (edicion.enviando) return
+        // `required minlength="5"` del diálogo.
+        if (edicion.texto.trim().length < MINIMO_RESPUESTA) {
+            _estado.update { it.copy(edicionRespuesta = edicion.copy(error = ESCRIBI_RESPUESTA)) }
+            return
+        }
+        _estado.update { it.copy(edicionRespuesta = edicion.copy(enviando = true)) }
+        viewModelScope.launch {
+            try {
+                val editada = comunidad.editarRespuesta(edicion.id, edicion.texto)
+                reemplazar(editada.publicacion)
+                _estado.update { it.copy(edicionRespuesta = null) }
+                _avisos.send(Aviso(editada.mensaje, TipoMensaje.Exito))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: HttpException) {
+                if (error.code() == 400) {
+                    val mensaje = error.erroresDeCampo().values.joinToString(" ").ifBlank { ESCRIBI_RESPUESTA }
+                    _estado.update { it.copy(edicionRespuesta = it.edicionRespuesta?.copy(error = mensaje, enviando = false)) }
+                } else {
+                    _estado.update { it.copy(edicionRespuesta = null) }
+                    noDisponible(error)
+                }
+            } catch (error: Exception) {
+                _estado.update { it.copy(edicionRespuesta = it.edicionRespuesta?.copy(enviando = false)) }
+                _avisos.send(Aviso(error.mensajeParaUsuario(), TipoMensaje.Error))
+            }
+        }
+    }
+
+    // --- Editar publicación --------------------------------------------------
+
+    fun abrirEdicion(publicacion: Publicacion) =
+        _estado.update { it.copy(edicion = EdicionPublicacionEnCurso.de(publicacion)) }
+
+    fun cerrarEdicion() = _estado.update { if (it.edicion?.enviando == true) it else it.copy(edicion = null) }
+
+    fun cambiarEdicion(cambio: (EdicionPublicacionEnCurso) -> EdicionPublicacionEnCurso) = _estado.update { estado ->
+        val anterior = estado.edicion ?: return@update estado
+        val nueva = cambio(anterior)
+        val corregidos = buildSet {
+            if (nueva.categoria != anterior.categoria) add(CAMPO_CATEGORIA)
+            if (nueva.titulo != anterior.titulo) add(CAMPO_TITULO)
+            if (nueva.texto != anterior.texto) add(CAMPO_TEXTO)
+            if (nueva.adjuntoNuevo != anterior.adjuntoNuevo || nueva.quitarAdjunto != anterior.quitarAdjunto) {
+                add(CAMPO_ADJUNTO)
+            }
+        }
+        estado.copy(edicion = nueva.copy(errores = nueva.errores - corregidos - CAMPO_GENERAL))
+    }
+
+    fun guardarEdicion() {
+        val estado = _estado.value
+        val edicion = estado.edicion ?: return
+        if (edicion.enviando) return
+        val errores = validarEdicion(edicion, estado.minimoTexto)
+        if (errores.isNotEmpty()) {
+            _estado.update { it.copy(edicion = edicion.copy(errores = errores)) }
+            return
+        }
+        _estado.update { it.copy(edicion = edicion.copy(enviando = true, errores = emptyMap())) }
+        viewModelScope.launch {
+            try {
+                val editada = comunidad.editarPublicacion(edicion.id, edicion.aEnviar(), edicion.adjuntoNuevo)
+                reemplazar(editada.publicacion)
+                _estado.update { it.copy(edicion = null) }
+                _avisos.send(Aviso(editada.mensaje, TipoMensaje.Exito))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: HttpException) {
+                if (error.code() == 400) {
+                    val errores = repartirErrores(error.erroresDeCampo(), CAMPOS_EDICION)
+                    _estado.update { it.copy(edicion = it.edicion?.copy(errores = errores, enviando = false)) }
+                } else {
+                    _estado.update { it.copy(edicion = null) }
+                    noDisponible(error)
+                }
+            } catch (error: Exception) {
+                _estado.update { it.copy(edicion = it.edicion?.copy(enviando = false)) }
+                _avisos.send(Aviso(error.mensajeParaUsuario(), TipoMensaje.Error))
+            }
+        }
+    }
+
+    // --- Adjuntos ------------------------------------------------------------
+
+    /** El archivo elegido para el formulario de publicar. */
+    fun elegirAdjunto(uri: Uri?) = leerAdjunto(uri) { adjunto, error ->
+        _estado.update {
+            it.copy(
+                formulario = if (adjunto != null) it.formulario.copy(adjunto = adjunto) else it.formulario,
+                errores = if (error != null) it.errores + (CAMPO_ADJUNTO to error) else it.errores - CAMPO_ADJUNTO,
+            )
+        }
+    }
+
+    fun quitarAdjuntoElegido() = cambiarFormulario { it.copy(adjunto = null) }
+
+    /** El archivo elegido para reemplazar el actual al editar. */
+    fun elegirAdjuntoEdicion(uri: Uri?) = leerAdjunto(uri) { adjunto, error ->
+        if (adjunto != null) cambiarEdicion { it.copy(adjuntoNuevo = adjunto, quitarAdjunto = false) }
+        if (error != null) {
+            _estado.update { estado ->
+                estado.copy(edicion = estado.edicion?.let { it.copy(errores = it.errores + (CAMPO_ADJUNTO to error)) })
+            }
+        }
+    }
+
+    private fun leerAdjunto(uri: Uri?, alTerminar: (AdjuntoNuevo?, String?) -> Unit) {
+        if (uri == null) return
+        viewModelScope.launch {
+            val archivo = archivos.leer(uri, TAMANIO_MAXIMO_ADJUNTO)
+            when {
+                archivo == null -> alTerminar(null, "No pudimos leer el archivo. Probá con otro.")
+                else -> {
+                    val tamanio = if (archivo.excedido) TAMANIO_MAXIMO_ADJUNTO + 1 else archivo.bytes.size
+                    val error = errorAdjunto(archivo.nombre, archivo.tipo, tamanio)
+                    if (error != null) {
+                        alTerminar(null, error)
+                    } else {
+                        alTerminar(AdjuntoNuevo(archivo.nombre, archivo.tipo, archivo.bytes), null)
+                    }
+                }
+            }
+        }
+    }
+
+    /** La imagen adjunta para mostrar en la tarjeta; null si no se pudo bajar. */
+    suspend fun imagenAdjunta(url: String): Bitmap? = comunidad.imagenAdjunta(url)
+
+    /** Baja el PDF y lo pasa a la pantalla para abrirlo con la app del teléfono. */
+    fun abrirPdf(adjunto: AdjuntoPublicacion) {
+        if (_estado.value.abriendoAdjunto != null) return
+        _estado.update { it.copy(abriendoAdjunto = adjunto.id) }
+        viewModelScope.launch {
+            try {
+                val bytes = comunidad.archivoAdjunto(adjunto.url)
+                val uri = archivos.compartible("adjuntos", adjunto.nombre.ifBlank { "adjunto.pdf" }, bytes)
+                if (uri == null) {
+                    _avisos.send(Aviso("No pudimos abrir el archivo. Probá de nuevo.", TipoMensaje.Error))
+                } else {
+                    _pdfs.send(uri)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _avisos.send(Aviso(error.mensajeParaUsuario(), TipoMensaje.Error))
+            } finally {
+                _estado.update { it.copy(abriendoAdjunto = null) }
             }
         }
     }
@@ -449,6 +940,8 @@ class ComunidadViewModel(
             if (nuevo.tipo != anterior.tipo) add(CAMPO_TIPO)
             if (nuevo.categoria != anterior.categoria) add(CAMPO_CATEGORIA)
             if (nuevo.instituto != anterior.instituto) add(CAMPO_INSTITUTO)
+            if (nuevo.carrera != anterior.carrera) add(CAMPO_CARRERA)
+            if (nuevo.adjunto != anterior.adjunto) add(CAMPO_ADJUNTO)
             if (nuevo.puntaje != anterior.puntaje) add(CAMPO_PUNTAJE)
             if (nuevo.titulo != anterior.titulo) add(CAMPO_TITULO)
             if (nuevo.texto != anterior.texto) add(CAMPO_TEXTO)
@@ -461,7 +954,7 @@ class ComunidadViewModel(
     fun publicar() {
         val estado = _estado.value
         if (estado.enviando) return
-        val errores = validarPublicacion(estado.formulario, estado.opciones?.minimoCaracteres ?: MINIMO_PUBLICACION)
+        val errores = validarPublicacion(estado.formulario, estado.minimoTexto)
         if (errores.isNotEmpty()) {
             _estado.update { it.copy(errores = errores) }
             return
@@ -469,7 +962,7 @@ class ComunidadViewModel(
         _estado.update { it.copy(enviando = true, errores = emptyMap()) }
         viewModelScope.launch {
             try {
-                val enviada = comunidad.publicar(estado.formulario.aEnviar())
+                val enviada = comunidad.publicar(estado.formulario.aEnviar(), estado.formulario.adjunto)
                 // Como el redirect de la web a `web:comunidad`: sin filtros, página 1.
                 _estado.update {
                     it.copy(
@@ -481,20 +974,14 @@ class ComunidadViewModel(
                         abiertas = emptySet(),
                     )
                 }
-                _avisos.send(Aviso(enviada.mensaje, TipoMensaje.Exito))
+                _avisos.send(Aviso(PUBLICACION_CREADA, TipoMensaje.Exito))
                 pedir()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: HttpException) {
                 if (error.code() == 400) {
-                    val porCampo = error.erroresDeCampo()
-                    val generales = porCampo.filterKeys { it !in CAMPOS_FORMULARIO }.values.joinToString(" ")
-                    _estado.update {
-                        it.copy(
-                            errores = porCampo.filterKeys { campo -> campo in CAMPOS_FORMULARIO } +
-                                (if (generales.isNotBlank()) mapOf(CAMPO_GENERAL to generales) else emptyMap()),
-                        )
-                    }
+                    val errores = repartirErrores(error.erroresDeCampo(), CAMPOS_FORMULARIO)
+                    _estado.update { it.copy(errores = errores) }
                 } else {
                     _avisos.send(Aviso(error.mensajeParaUsuario(), TipoMensaje.Error))
                 }
@@ -513,7 +1000,11 @@ class ComunidadViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as EstuGuiaApp
-                ComunidadViewModel(app.contenedor.comunidadRepository, app.contenedor.authRepository)
+                ComunidadViewModel(
+                    app.contenedor.comunidadRepository,
+                    app.contenedor.authRepository,
+                    app.contenedor.archivos,
+                )
             }
         }
     }

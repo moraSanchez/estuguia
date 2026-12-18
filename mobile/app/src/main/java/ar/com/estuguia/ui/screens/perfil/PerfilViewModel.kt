@@ -1,7 +1,6 @@
 package ar.com.estuguia.ui.screens.perfil
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -45,6 +44,13 @@ const val PERFIL_GUARDADO = "¡Listo! Guardamos tu perfil."
 const val NOMBRE_VACIO = "El nombre no puede quedar vacío."
 const val FOTO_MUY_GRANDE = "La foto no puede pesar más de 5 MB."
 const val FOTO_ILEGIBLE = "El archivo no es una imagen válida."
+
+/** El sitio recarga la página sin aviso; en la app se confirma con un mensaje. */
+const val FOTO_GUARDADA = "Guardamos tu foto."
+const val FOTO_QUITADA = "Quitamos tu foto. Ahora se ven tus iniciales."
+const val CONFIRMAR_QUITAR_FOTO_TITULO = "¿Quitar tu foto?"
+const val CONFIRMAR_QUITAR_FOTO =
+    "Vamos a mostrar tus iniciales en su lugar. Podés subir otra foto cuando quieras."
 const val CONFIRMAR_BORRAR_RESULTADO = "¿Borrar este resultado? No se puede deshacer."
 const val RESULTADO_BORRADO = "Borramos ese resultado, con tus respuestas y la devolución."
 const val CONFIRMAR_ELIMINAR = "¿Seguro que querés eliminar tu cuenta? No se puede deshacer."
@@ -170,8 +176,8 @@ data class FormularioPerfil(
     }
 }
 
-/** La foto elegida con el selector, todavía sin subir. */
-class FotoElegida(val nombre: String, val tipo: String, val bytes: ByteArray, val vista: Bitmap?)
+/** La foto elegida, lista para encuadrar en «Encuadrá tu foto». */
+class FotoParaEncuadrar(val imagen: Bitmap)
 
 data class PerfilUiState(
     /** `false` mientras se lee DataStore. */
@@ -185,8 +191,13 @@ data class PerfilUiState(
     val opciones: OpcionesPerfil? = null,
     val formulario: FormularioPerfil = FormularioPerfil(),
     val errores: Map<String, String> = emptyMap(),
-    val fotoElegida: FotoElegida? = null,
-    val quitarFoto: Boolean = false,
+    /** El diálogo de encuadre está abierto con esta foto. */
+    val encuadre: FotoParaEncuadrar? = null,
+    val guardandoFoto: Boolean = false,
+    /** El error del servidor, dentro del diálogo (`data-error-encuadre`). */
+    val errorEncuadre: String? = null,
+    val confirmarQuitarFoto: Boolean = false,
+    val quitandoFoto: Boolean = false,
     val guardando: Boolean = false,
     /** `null` mientras carga (o si falló). */
     val historial: List<ResultadoHistorial>? = null,
@@ -345,38 +356,96 @@ class PerfilViewModel(
 
     // --- Foto ----------------------------------------------------------
 
+    /** Como `perfil.js`: se valida y se abre «Encuadrá tu foto». */
     fun elegirFoto(uri: Uri?) {
         if (uri == null) return
         viewModelScope.launch {
             val archivo = archivos.leer(uri, TAMANIO_MAXIMO_FOTO)
-            when {
-                archivo == null -> _estado.update {
-                    it.copy(fotoElegida = null, errores = it.errores + (CAMPO_FOTO to FOTO_ILEGIBLE))
-                }
-                archivo.excedido -> _estado.update {
-                    it.copy(fotoElegida = null, errores = it.errores + (CAMPO_FOTO to FOTO_MUY_GRANDE))
-                }
-                else -> {
-                    val vista = withContext(Dispatchers.Default) { vistaPrevia(archivo.bytes) }
-                    _estado.update {
-                        it.copy(
-                            fotoElegida = FotoElegida(archivo.nombre, archivo.tipo, archivo.bytes, vista),
-                            errores = it.errores - CAMPO_FOTO,
-                        )
-                    }
+            val error = when {
+                archivo == null -> FOTO_ILEGIBLE
+                archivo.tipo.isNotBlank() && archivo.tipo.lowercase() !in FORMATOS_FOTO -> FOTO_FORMATO_NO_ADMITIDO
+                archivo.excedido -> FOTO_MUY_GRANDE
+                else -> null
+            }
+            val imagen = if (error == null && archivo != null) {
+                withContext(Dispatchers.Default) { runCatching { imagenParaEncuadrar(archivo.bytes) }.getOrNull() }
+            } else {
+                null
+            }
+            _estado.update {
+                when {
+                    error != null -> it.copy(errores = it.errores + (CAMPO_FOTO to error))
+                    imagen == null -> it.copy(errores = it.errores + (CAMPO_FOTO to FOTO_ILEGIBLE))
+                    else -> it.copy(
+                        encuadre = FotoParaEncuadrar(imagen),
+                        errorEncuadre = null,
+                        errores = it.errores - CAMPO_FOTO,
+                    )
                 }
             }
         }
     }
 
-    fun cambiarQuitarFoto(quitar: Boolean) = _estado.update { it.copy(quitarFoto = quitar) }
+    fun cancelarEncuadre() = _estado.update { if (it.guardandoFoto) it else it.copy(encuadre = null, errorEncuadre = null) }
+
+    /**
+     * «Guardar foto»: se sube al instante, como el sitio, sin tocar lo
+     * que se haya escrito en el resto del formulario.
+     */
+    fun guardarFoto(region: RegionFoto) {
+        val encuadre = _estado.value.encuadre ?: return
+        if (_estado.value.guardandoFoto) return
+        _estado.update { it.copy(guardandoFoto = true, errorEncuadre = null) }
+        viewModelScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.Default) { recortarFoto(encuadre.imagen, region) }
+                val perfil = perfilRepository.subirFoto("foto.png", "image/png", bytes)
+                _estado.update { it.copy(perfil = perfil, encuadre = null) }
+                _eventos.send(EventoPerfil.Mensaje(Aviso(FOTO_GUARDADA, TipoMensaje.Exito)))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: HttpException) {
+                val mensaje = if (error.code() == 400) {
+                    error.erroresDeCampo().let { it["detail"] ?: it.values.firstOrNull() } ?: FOTO_ILEGIBLE
+                } else {
+                    error.mensajeParaUsuario()
+                }
+                _estado.update { it.copy(errorEncuadre = mensaje) }
+            } catch (error: Exception) {
+                _estado.update { it.copy(errorEncuadre = error.mensajeParaUsuario()) }
+            } finally {
+                _estado.update { it.copy(guardandoFoto = false) }
+            }
+        }
+    }
+
+    // «Quitar foto»: directo, con confirmación (`data-quitar-foto`).
+
+    fun pedirQuitarFoto() = _estado.update { it.copy(confirmarQuitarFoto = true) }
+
+    fun cancelarQuitarFoto() = _estado.update { it.copy(confirmarQuitarFoto = false) }
+
+    fun quitarFoto() {
+        if (_estado.value.quitandoFoto) return
+        _estado.update { it.copy(confirmarQuitarFoto = false, quitandoFoto = true) }
+        viewModelScope.launch {
+            try {
+                val perfil = perfilRepository.quitarFoto()
+                _estado.update { it.copy(perfil = perfil, errores = it.errores - CAMPO_FOTO) }
+                _eventos.send(EventoPerfil.Mensaje(Aviso(FOTO_QUITADA, TipoMensaje.Exito)))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _eventos.send(EventoPerfil.Mensaje(Aviso(error.mensajeParaUsuario(), TipoMensaje.Error)))
+            } finally {
+                _estado.update { it.copy(quitandoFoto = false) }
+            }
+        }
+    }
 
     // --- Guardar -------------------------------------------------------
 
-    /**
-     * "Guardar cambios": como el formulario de la web, primero la foto
-     * (si hay un error, no se guarda nada) y después los datos.
-     */
+    /** "Guardar cambios": los datos (la foto ya se guarda desde su diálogo). */
     fun guardar() {
         val estado = _estado.value
         if (estado.guardando || estado.perfil == null) return
@@ -388,31 +457,8 @@ class PerfilViewModel(
         _estado.update { it.copy(guardando = true, errores = emptyMap()) }
         viewModelScope.launch {
             try {
-                val foto = estado.fotoElegida
-                if (foto != null) {
-                    try {
-                        perfilRepository.subirFoto(foto.nombre, foto.tipo, foto.bytes)
-                    } catch (error: HttpException) {
-                        if (error.code() != 400) throw error
-                        val mensaje = error.erroresDeCampo()["detail"] ?: FOTO_ILEGIBLE
-                        _estado.update { it.copy(errores = mapOf(CAMPO_FOTO to mensaje)) }
-                        return@launch
-                    }
-                }
                 val perfil = perfilRepository.editar(estado.formulario.aCambios())
-                val final = if (foto == null && estado.quitarFoto && perfil.tieneAvatar) {
-                    perfilRepository.quitarFoto()
-                } else {
-                    perfil
-                }
-                _estado.update {
-                    it.copy(
-                        perfil = final,
-                        formulario = FormularioPerfil.de(final),
-                        fotoElegida = null,
-                        quitarFoto = false,
-                    )
-                }
+                _estado.update { it.copy(perfil = perfil, formulario = FormularioPerfil.de(perfil)) }
                 _eventos.send(EventoPerfil.Mensaje(Aviso(PERFIL_GUARDADO, TipoMensaje.Exito)))
             } catch (error: CancellationException) {
                 throw error
@@ -611,14 +657,4 @@ class PerfilViewModel(
             }
         }
     }
-}
-
-/** Achica la foto para la vista previa (el círculo es de 96 dp). */
-private fun vistaPrevia(bytes: ByteArray): Bitmap? {
-    val medidas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, medidas)
-    if (medidas.outWidth <= 0 || medidas.outHeight <= 0) return null
-    var muestra = 1
-    while (minOf(medidas.outWidth, medidas.outHeight) / (muestra * 2) >= 512) muestra *= 2
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = muestra })
 }

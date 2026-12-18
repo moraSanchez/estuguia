@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,8 +49,6 @@ import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -76,8 +73,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -177,6 +172,22 @@ fun PerfilScreen(
     if (estado.confirmarEliminar) {
         DialogoConfirmar(CONFIRMAR_ELIMINAR, onAceptar = viewModel::eliminar, onCancelar = viewModel::cancelarEliminar)
     }
+    if (estado.confirmarQuitarFoto) {
+        DialogoConfirmar(
+            "$CONFIRMAR_QUITAR_FOTO_TITULO $CONFIRMAR_QUITAR_FOTO",
+            onAceptar = viewModel::quitarFoto,
+            onCancelar = viewModel::cancelarQuitarFoto,
+        )
+    }
+    estado.encuadre?.let { foto ->
+        DialogoEncuadre(
+            imagen = foto.imagen,
+            guardando = estado.guardandoFoto,
+            error = estado.errorEncuadre,
+            onGuardar = viewModel::guardarFoto,
+            onCancelar = viewModel::cancelarEncuadre,
+        )
+    }
 }
 
 @Composable
@@ -202,7 +213,7 @@ private fun Perfil(estado: PerfilUiState, perfil: PerfilResumen, opciones: Opcio
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 estado.errores[CAMPO_GENERAL]?.let { CajaError(it) }
-                Encabezado(estado, perfil, abrirSelector, viewModel::cambiarQuitarFoto)
+                Encabezado(estado, perfil, abrirSelector, viewModel::pedirQuitarFoto)
                 TusDatos(estado, perfil, opciones, viewModel::cambiarFormulario)
                 Areas(estado, opciones, viewModel::alternar)
                 Acciones(estado.guardando, onExplorar = { navegacion.buscar() }, onGuardar = viewModel::guardar)
@@ -319,36 +330,20 @@ private fun Encabezado(
     estado: PerfilUiState,
     perfil: PerfilResumen,
     onElegirFoto: () -> Unit,
-    onQuitarFoto: (Boolean) -> Unit,
+    onQuitarFoto: () -> Unit,
 ) {
     Seccion(relleno = 0.dp, alto = 16.dp) {
         // Banda `h-24` y la foto montada encima (`-mt-12`).
         Box(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().height(96.dp).background(DegradePrincipal))
             Box(Modifier.padding(start = 24.dp, top = 48.dp).size(96.dp)) {
-                val vista = estado.fotoElegida?.vista
-                if (vista != null) {
-                    val imagen = remember(vista) { vista.asImageBitmap() }
-                    Image(
-                        imagen,
-                        contentDescription = "Vista previa de tu nueva foto",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(96.dp)
-                            .shadow(1.dp, CircleShape)
-                            .background(Color.White, CircleShape)
-                            .padding(4.dp)
-                            .clip(CircleShape),
-                    )
-                } else {
-                    AvatarUsuario(
-                        foto = if (perfil.tieneAvatar) estado.foto else null,
-                        iniciales = perfil.iniciales,
-                        tamanio = 96.dp,
-                        tamanioTexto = 30.sp,
-                        anillo = 4.dp,
-                    )
-                }
+                AvatarUsuario(
+                    foto = if (perfil.tieneAvatar) estado.foto else null,
+                    iniciales = perfil.iniciales,
+                    tamanio = 96.dp,
+                    tamanioTexto = 30.sp,
+                    anillo = 4.dp,
+                )
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -400,27 +395,31 @@ private fun Encabezado(
                 texto = if (perfil.tieneAvatar) "Cambiar foto" else "Subir foto",
                 icono = Icons.Outlined.FileUpload,
                 onClick = onElegirFoto,
+                habilitado = !estado.quitandoFoto,
             )
-            estado.fotoElegida?.let { Text(it.nombre, style = estilo(12), color = EstuColores.Slate500) }
             if (perfil.tieneAvatar) {
+                // `border-rose-200 bg-rose-50 text-rose-700`, como el sitio.
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .toggleable(value = estado.quitarFoto, role = Role.Checkbox, onValueChange = onQuitarFoto),
+                        .clip(CircleShape)
+                        .background(EstuColores.Rose50, CircleShape)
+                        .border(1.dp, EstuColores.Rose200, CircleShape)
+                        .clickable(enabled = !estado.quitandoFoto, role = Role.Button, onClick = onQuitarFoto)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Checkbox(
-                        checked = estado.quitarFoto,
-                        onCheckedChange = null,
-                        colors = CheckboxDefaults.colors(checkedColor = EstuColores.Brand600, uncheckedColor = EstuColores.Slate300),
-                        modifier = Modifier.size(32.dp),
-                    )
-                    Text("Quitar la foto actual", style = estilo(12, FontWeight.SemiBold), color = EstuColores.Slate500)
+                    if (estado.quitandoFoto) {
+                        CircularProgressIndicator(Modifier.size(16.dp), color = EstuColores.Rose700, strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Outlined.DeleteOutline, null, tint = EstuColores.Rose700, modifier = Modifier.size(16.dp))
+                    }
+                    Text("Quitar foto", style = estilo(14, FontWeight.SemiBold), color = EstuColores.Rose700)
                 }
             }
             Column(Modifier.fillMaxWidth()) {
                 Text(
-                    "JPG, PNG, WebP o GIF, hasta 5 MB. Se recorta cuadrada. Solo vos ves tu foto.",
+                    "JPG, PNG, WebP o GIF, hasta 5 MB. Después elegís el encuadre. Solo vos ves tu foto.",
                     style = estilo(11),
                     color = EstuColores.Slate400,
                 )

@@ -17,6 +17,8 @@ import ar.com.estuguia.data.model.ConvenioGuardado
 import ar.com.estuguia.data.model.ConveniosPanel
 import ar.com.estuguia.data.model.Cuestionario
 import ar.com.estuguia.data.model.DenunciaComunidad
+import ar.com.estuguia.data.model.EdicionPublicacion
+import ar.com.estuguia.data.model.EdicionRespuesta
 import ar.com.estuguia.data.model.Detalle
 import ar.com.estuguia.data.model.EliminarCuentaRequest
 import ar.com.estuguia.data.model.EmailRequest
@@ -25,6 +27,7 @@ import ar.com.estuguia.data.model.FavoritoEstado
 import ar.com.estuguia.data.model.FichaInvitada
 import ar.com.estuguia.data.model.FuentesMonitoreo
 import ar.com.estuguia.data.model.GoogleRequest
+import ar.com.estuguia.data.model.GuardadaComunidad
 import ar.com.estuguia.data.model.Inicio
 import ar.com.estuguia.data.model.InstitutoEditor
 import ar.com.estuguia.data.model.InstitutoFicha
@@ -74,6 +77,7 @@ import ar.com.estuguia.data.model.Tokens
 import ar.com.estuguia.data.model.VotoComunidad
 import kotlinx.serialization.json.JsonObject
 import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Call
 import retrofit2.Response
@@ -86,6 +90,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
+import retrofit2.http.PartMap
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.QueryMap
@@ -270,6 +275,35 @@ interface EstuGuiaApi {
     @POST("comunidad/publicaciones/")
     suspend fun publicar(@Body publicacion: NuevaPublicacion): AporteEnviado
 
+    /** Igual que [publicar], en multipart porque lleva `adjunto`. */
+    @Multipart
+    @POST("comunidad/publicaciones/")
+    suspend fun publicarConAdjunto(
+        @PartMap campos: Map<String, @JvmSuppressWildcards RequestBody>,
+        @Part adjunto: MultipartBody.Part,
+    ): AporteEnviado
+
+    /** Solo su autor (404 si no). Lo que no se manda queda igual. */
+    @PATCH("comunidad/publicaciones/{id}/")
+    suspend fun editarPublicacion(@Path("id") id: Int, @Body cambios: EdicionPublicacion): AporteEnviado
+
+    /** Igual que [editarPublicacion], en multipart para reemplazar el `adjunto`. */
+    @Multipart
+    @PATCH("comunidad/publicaciones/{id}/")
+    suspend fun editarPublicacionConAdjunto(
+        @Path("id") id: Int,
+        @PartMap campos: Map<String, @JvmSuppressWildcards RequestBody>,
+        @Part adjunto: MultipartBody.Part,
+    ): AporteEnviado
+
+    /** 204; se borra con sus respuestas, votos y adjunto. */
+    @DELETE("comunidad/publicaciones/{id}/")
+    suspend fun eliminarPublicacion(@Path("id") id: Int): Response<Unit>
+
+    /** Alterna «Guardar» / «Quitar de guardadas». */
+    @POST("comunidad/publicaciones/{id}/guardada/")
+    suspend fun alternarGuardada(@Path("id") id: Int): GuardadaComunidad
+
     /** Alterna el voto. 404 si no está publicada. */
     @POST("comunidad/publicaciones/{id}/voto/")
     suspend fun votar(@Path("id") id: Int): VotoComunidad
@@ -280,6 +314,22 @@ interface EstuGuiaApi {
 
     @POST("comunidad/publicaciones/{id}/denuncia/")
     suspend fun denunciar(@Path("id") id: Int, @Body denuncia: NuevaDenuncia): DenunciaComunidad
+
+    /** Solo su autor. 400 `{texto}`; 404 si no es propia. */
+    @PATCH("comunidad/respuestas/{id}/")
+    suspend fun editarRespuesta(@Path("id") id: Int, @Body cambios: EdicionRespuesta): AporteEnviado
+
+    /** 204; solo su autor. */
+    @DELETE("comunidad/respuestas/{id}/")
+    suspend fun eliminarRespuesta(@Path("id") id: Int): Response<Unit>
+
+    /** `motivo` obligatorio (400 `{motivo}`); 404 si no está publicada o es propia. */
+    @POST("comunidad/respuestas/{id}/denuncia/")
+    suspend fun denunciarRespuesta(@Path("id") id: Int, @Body denuncia: NuevaDenuncia): DenunciaComunidad
+
+    /** El adjunto de una publicación (`adjunto.url`): WebP o PDF. */
+    @GET
+    suspend fun adjuntoComunidad(@Url ruta: String): ResponseBody
 
     /**
      * Foto de un autor (`autor_foto`): WebP de 256 × 256; 404 sin foto.

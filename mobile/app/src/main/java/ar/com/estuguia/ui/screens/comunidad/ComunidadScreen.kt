@@ -1,7 +1,15 @@
 package ar.com.estuguia.ui.screens.comunidad
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +22,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,18 +48,28 @@ import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Paid
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +82,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -74,11 +95,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -89,15 +114,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ar.com.estuguia.data.model.AdjuntoPublicacion
 import ar.com.estuguia.data.model.InstitutoResena
 import ar.com.estuguia.data.model.Publicacion
 import ar.com.estuguia.data.model.RespuestaComunidad
+import ar.com.estuguia.data.repository.AdjuntoNuevo
+import ar.com.estuguia.data.repository.TIPOS_ADJUNTO
 import ar.com.estuguia.ui.componentes.AvatarUsuario
 import ar.com.estuguia.ui.componentes.BotonPrincipal
 import ar.com.estuguia.ui.componentes.CargandoPantalla
@@ -106,6 +137,7 @@ import ar.com.estuguia.ui.componentes.ErrorCarga
 import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.PiePagina
 import ar.com.estuguia.ui.componentes.SelectorPildora
+import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.componentes.coloresCampo
 import ar.com.estuguia.ui.componentes.fondoCielo
 import ar.com.estuguia.ui.formato.tiempoDesde
@@ -124,7 +156,13 @@ fun ComunidadScreen(viewModel: ComunidadViewModel = viewModel(factory = Comunida
     val mensajero = LocalMensajero.current
     val scroll = rememberScrollState()
 
+    val contexto = LocalContext.current
     LaunchedEffect(viewModel) { viewModel.avisos.collect { mensajero.mostrar(it.texto, it.tipo) } }
+    LaunchedEffect(viewModel) {
+        viewModel.pdfs.collect { uri ->
+            if (!abrirPdf(contexto, uri)) mensajero.mostrar(SIN_VISOR_PDF, TipoMensaje.Error)
+        }
+    }
     // Al cambiar de página o de filtro se vuelve arriba, como al recargar la web.
     LaunchedEffect(estado.pagina, estado.filtros) { if (scroll.value > 0) scroll.scrollTo(0) }
 
@@ -150,13 +188,18 @@ fun ComunidadScreen(viewModel: ComunidadViewModel = viewModel(factory = Comunida
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 40.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Buscador(estado, viewModel)
+                    Buscador(estado, navegacion.logueada, viewModel)
                     if (estado.cargando) {
                         Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(Modifier.size(28.dp), color = EstuColores.Brand600, strokeWidth = 2.dp)
                         }
                     } else if (publicaciones.isEmpty()) {
-                        SinPublicaciones(navegacion.logueada, viewModel::abrirFormulario)
+                        SinPublicaciones(
+                            logueada = navegacion.logueada,
+                            enGuardadas = estado.enGuardadas,
+                            conBusqueda = estado.filtros.texto.isNotEmpty(),
+                            onCrear = viewModel::abrirFormulario,
+                        )
                     } else {
                         publicaciones.forEach { publicacion ->
                             TarjetaPublicacion(
@@ -194,6 +237,49 @@ fun ComunidadScreen(viewModel: ComunidadViewModel = viewModel(factory = Comunida
         ) {
             FormularioPublicar(estado, viewModel)
         }
+    }
+
+    val edicion = estado.edicion
+    if (edicion != null && navegacion.logueada) {
+        val hoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = viewModel::cerrarEdicion,
+            sheetState = hoja,
+            containerColor = Color.White,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        ) {
+            FormularioEditar(edicion, estado, viewModel)
+        }
+    }
+    estado.denuncia?.let { denuncia ->
+        DialogoDenunciar(denuncia, estado.motivosDenuncia, viewModel::enviarDenuncia, viewModel::cerrarDenuncia)
+    }
+    estado.edicionRespuesta?.let { edicionRespuesta ->
+        DialogoEditarRespuesta(
+            edicion = edicionRespuesta,
+            onTexto = viewModel::cambiarEdicionRespuesta,
+            onGuardar = viewModel::guardarEdicionRespuesta,
+            onCancelar = viewModel::cerrarEdicionRespuesta,
+        )
+    }
+    estado.confirmacion?.let { confirmacion ->
+        DialogoEliminar(confirmacion, viewModel::confirmar, viewModel::cancelarConfirmacion)
+    }
+}
+
+private const val SIN_VISOR_PDF = "No encontramos una app para abrir PDF en este teléfono."
+
+/** Abre el PDF adjunto con el visor del teléfono; false si no hay ninguno. */
+private fun abrirPdf(contexto: Context, uri: Uri): Boolean {
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, "application/pdf")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    if (contexto !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return try {
+        contexto.startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 }
 
@@ -265,7 +351,7 @@ private fun Encabezado(logueada: Boolean, onCrear: () -> Unit, onIngresar: () ->
 // ---------------------------------------------------------------------
 
 @Composable
-private fun Buscador(estado: ComunidadUiState, viewModel: ComunidadViewModel) {
+private fun Buscador(estado: ComunidadUiState, logueada: Boolean, viewModel: ComunidadViewModel) {
     Tarjeta(relleno = 12) {
         OutlinedTextField(
             value = estado.textoBuscador,
@@ -287,12 +373,20 @@ private fun Buscador(estado: ComunidadUiState, viewModel: ComunidadViewModel) {
                 Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                opciones?.categorias?.forEach { categoria ->
+                opciones?.categorias?.forEachIndexed { indice, categoria ->
                     ChipFiltro(
                         texto = categoria.etiqueta,
                         activo = categoria.valor == estado.filtros.categoria,
                         onClick = { viewModel.elegirCategoria(categoria.valor) },
                     )
+                    // «Guardadas» va después de «Todas», solo con sesión (como el sitio).
+                    if (indice == 0 && logueada) {
+                        ChipFiltro(
+                            texto = "Guardadas",
+                            activo = estado.enGuardadas,
+                            onClick = { viewModel.elegirCategoria(estado.opciones?.filtroGuardadas ?: FILTRO_GUARDADAS) },
+                        )
+                    }
                 }
             }
             if (opciones != null) {
@@ -319,38 +413,39 @@ private fun TarjetaPublicacion(
     viewModel: ComunidadViewModel,
 ) {
     val ocupada = estado.ocupada == publicacion.id
-    var denunciando by rememberSaveable(publicacion.id) { mutableStateOf(false) }
-    if (denunciando) {
-        DialogoDenunciar(
-            titulo = publicacion.titulo,
-            onDenunciar = { motivo ->
-                denunciando = false
-                viewModel.denunciar(publicacion, motivo)
-            },
-            onCancelar = { denunciando = false },
-        )
-    }
     Tarjeta {
         // Cabecera, título y texto a todo el ancho, sin columna lateral.
         Column(Modifier.fillMaxWidth()) {
-            Metadatos(publicacion, viewModel::fotoAutor)
+            Row(verticalAlignment = Alignment.Top) {
+                Box(Modifier.weight(1f)) {
+                    Metadatos(publicacion, viewModel::fotoAutor, viewModel::buscarVinculo)
+                }
+                MenuOpciones(
+                    opciones = opcionesPublicacion(publicacion, navegacion.logueada),
+                    descripcion = "Más opciones",
+                    tamanio = 36.dp,
+                    habilitado = !ocupada,
+                ) { opcion ->
+                    when (opcion) {
+                        OpcionMenu.Guardar, OpcionMenu.QuitarGuardada -> viewModel.alternarGuardada(publicacion)
+                        OpcionMenu.Editar -> viewModel.abrirEdicion(publicacion)
+                        OpcionMenu.Eliminar ->
+                            viewModel.pedirConfirmacion(Confirmacion.EliminarPublicacion(publicacion.id, publicacion.titulo))
+                        OpcionMenu.Denunciar ->
+                            if (navegacion.logueada) viewModel.abrirDenuncia(denunciaDe(publicacion)) else navegacion.ingresar()
+                        OpcionMenu.YaDenunciada -> Unit
+                    }
+                }
+            }
             Text(
                 publicacion.titulo,
                 style = estiloDisplay(16, FontWeight.Bold).copy(lineHeight = 22.sp),
                 color = EstuColores.Slate900,
                 modifier = Modifier.padding(top = 6.dp),
             )
+            // El instituto reseñado va en la cabecera, como un chip.
             if (publicacion.esResena) {
-                Row(
-                    Modifier.padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Estrellas(publicacion.puntaje ?: 0)
-                    publicacion.instituto?.let {
-                        Text(it.nombre, style = estilo(12), color = EstuColores.Slate500, maxLines = 2)
-                    }
-                }
+                Box(Modifier.padding(top = 4.dp)) { Estrellas(publicacion.puntaje ?: 0) }
             }
             Text(
                 publicacion.texto,
@@ -358,6 +453,14 @@ private fun TarjetaPublicacion(
                 color = EstuColores.Slate600,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            publicacion.adjunto?.let { adjunto ->
+                Adjunto(
+                    adjunto = adjunto,
+                    abriendo = estado.abriendoAdjunto == adjunto.id,
+                    cargarImagen = viewModel::imagenAdjunta,
+                    onAbrirPdf = { viewModel.abrirPdf(adjunto) },
+                )
+            }
             // El voto va en una pastilla junto a «N respuestas», sobre la lista.
             Respuestas(
                 publicacion = publicacion,
@@ -367,18 +470,157 @@ private fun TarjetaPublicacion(
                 onVotar = { if (navegacion.logueada) viewModel.votar(publicacion) else navegacion.ingresar() },
                 votoHabilitado = !ocupada,
             )
-            if (puedeDenunciar(publicacion, navegacion.logueada)) {
-                Row(
+        }
+    }
+}
+
+/** Menú «···» (`menu_publicacion.html` / `menu_respuesta.html`). */
+@Composable
+private fun MenuOpciones(
+    opciones: List<OpcionMenu>,
+    descripcion: String,
+    tamanio: Dp,
+    habilitado: Boolean,
+    onElegir: (OpcionMenu) -> Unit,
+) {
+    if (opciones.isEmpty()) return
+    var abierto by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier
+                .size(tamanio)
+                .clip(CircleShape)
+                .clickable(enabled = habilitado, role = Role.Button) { abierto = true }
+                .semantics { contentDescription = descripcion },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.MoreHoriz, null, tint = EstuColores.Slate400, modifier = Modifier.size(20.dp))
+        }
+        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }, containerColor = Color.White) {
+            opciones.forEach { opcion ->
+                val (icono, color) = aspectoOpcion(opcion)
+                DropdownMenuItem(
+                    text = { Text(opcion.etiqueta, style = estilo(14, FontWeight.SemiBold), color = color) },
+                    leadingIcon = { Icon(icono, null, tint = color, modifier = Modifier.size(16.dp)) },
+                    enabled = opcion != OpcionMenu.YaDenunciada,
+                    onClick = {
+                        abierto = false
+                        onElegir(opcion)
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun aspectoOpcion(opcion: OpcionMenu): Pair<ImageVector, Color> = when (opcion) {
+    OpcionMenu.Guardar -> Icons.Outlined.BookmarkBorder to EstuColores.Slate700
+    OpcionMenu.QuitarGuardada -> Icons.Outlined.Bookmark to EstuColores.Indigo600
+    OpcionMenu.Editar -> Icons.Outlined.Edit to EstuColores.Slate700
+    OpcionMenu.Eliminar -> Icons.Outlined.DeleteOutline to EstuColores.Slate700
+    OpcionMenu.Denunciar -> Icons.Outlined.Flag to EstuColores.Rose600
+    OpcionMenu.YaDenunciada -> Icons.Outlined.Flag to EstuColores.Slate400
+}
+
+/** `parciales/adjunto_publicacion.html`: la imagen (se amplía al tocarla) o el PDF. */
+@Composable
+private fun Adjunto(
+    adjunto: AdjuntoPublicacion,
+    abriendo: Boolean,
+    cargarImagen: suspend (String) -> Bitmap?,
+    onAbrirPdf: () -> Unit,
+) {
+    val forma = RoundedCornerShape(16.dp)
+    if (!adjunto.esImagen) {
+        Row(
+            Modifier
+                .padding(top = 12.dp)
+                .clip(forma)
+                .background(EstuColores.Slate50, forma)
+                .border(1.dp, EstuColores.Slate200, forma)
+                .clickable(enabled = !abriendo, role = Role.Button, onClick = onAbrirPdf)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                Modifier.size(36.dp).background(EstuColores.Rose50, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (abriendo) {
+                    CircularProgressIndicator(Modifier.size(16.dp), color = EstuColores.Rose600, strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Outlined.Description, null, tint = EstuColores.Rose600, modifier = Modifier.size(16.dp))
+                }
+            }
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(
+                    adjunto.nombre,
+                    style = estilo(14, FontWeight.SemiBold),
+                    color = EstuColores.Slate700,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text("Ver / descargar resumen (PDF)", style = estilo(12), color = EstuColores.Slate500)
+            }
+        }
+        return
+    }
+    val imagen by produceState<Bitmap?>(initialValue = null, adjunto.url) { value = cargarImagen(adjunto.url) }
+    var ampliada by rememberSaveable(adjunto.id) { mutableStateOf(false) }
+    val actual = imagen
+    Box(
+        Modifier
+            .padding(top = 12.dp)
+            .clip(forma)
+            .background(EstuColores.Slate50, forma)
+            .border(1.dp, EstuColores.Slate200, forma)
+            .clickable(enabled = actual != null, role = Role.Button) { ampliada = true },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (actual == null) {
+            Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = EstuColores.Slate400, strokeWidth = 2.dp)
+            }
+        } else {
+            val mapa = remember(actual) { actual.asImageBitmap() }
+            Image(
+                mapa,
+                contentDescription = "Imagen adjunta: ${adjunto.nombre}",
+                contentScale = ContentScale.Fit,
+                // `max-height: 20rem`, sin deformarla.
+                modifier = Modifier.heightIn(max = 320.dp).aspectRatio(actual.width.toFloat() / actual.height),
+            )
+        }
+    }
+    if (ampliada && actual != null) {
+        Dialog(onDismissRequest = { ampliada = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.9f))
+                    .clickable { ampliada = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                val mapa = remember(actual) { actual.asImageBitmap() }
+                Image(
+                    mapa,
+                    contentDescription = "Imagen adjunta: ${adjunto.nombre}",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                )
+                Box(
                     Modifier
-                        .padding(top = 8.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(enabled = !ocupada) { denunciando = true }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .align(Alignment.TopEnd)
+                        .padding(16.dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f), CircleShape)
+                        .clickable { ampliada = false }
+                        .semantics { contentDescription = "Cerrar" },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.Flag, null, tint = EstuColores.Slate400, modifier = Modifier.size(14.dp))
-                    Text("Denunciar", style = estilo(12, FontWeight.SemiBold), color = EstuColores.Slate400)
+                    Icon(Icons.Outlined.Close, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -431,7 +673,11 @@ private fun BotonVoto(publicacion: Publicacion, habilitado: Boolean, onVotar: ()
 }
 
 @Composable
-private fun Metadatos(publicacion: Publicacion, cargarFoto: suspend (String) -> Bitmap?) {
+private fun Metadatos(
+    publicacion: Publicacion,
+    cargarFoto: suspend (String) -> Bitmap?,
+    onVinculo: (String) -> Unit,
+) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -443,12 +689,39 @@ private fun Metadatos(publicacion: Publicacion, cargarFoto: suspend (String) -> 
         } else {
             Pastilla(publicacion.categoriaNombre, EstuColores.Brand50, EstuColores.Brand700)
         }
+        // Carrera e instituto: llevan a las publicaciones sobre cada uno.
+        publicacion.carrera?.let { Vinculo(Icons.Outlined.School, it.nombre, onVinculo) }
+        publicacion.instituto?.let { Vinculo(Icons.Outlined.Apartment, it.nombre, onVinculo) }
         if (publicacion.estado == Publicacion.ESTADO_PENDIENTE) {
             Pastilla("En moderación", EstuColores.Slate100, EstuColores.Slate600)
         }
         Text(publicacion.autor, style = estilo(11, FontWeight.SemiBold), color = EstuColores.Slate700)
         Text("· ${publicacion.relacionNombre}", style = estilo(11), color = EstuColores.Slate400)
         Text("· hace ${tiempoDesde(publicacion.creadaEn)}", style = estilo(11), color = EstuColores.Slate400)
+    }
+}
+
+/** Chip de carrera o instituto (`truncatechars:64`). */
+@Composable
+private fun Vinculo(icono: ImageVector, nombre: String, onVinculo: (String) -> Unit) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(EstuColores.Slate50, RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button) { onVinculo(nombre) }
+            .semantics { contentDescription = "Ver publicaciones sobre $nombre" }
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icono, null, tint = EstuColores.Slate600, modifier = Modifier.size(12.dp))
+        Text(
+            nombre,
+            style = estilo(11, FontWeight.SemiBold),
+            color = EstuColores.Slate600,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -513,7 +786,26 @@ private fun Respuestas(
                 Modifier.weight(1f).padding(start = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                publicacion.respuestas.forEach { FilaRespuesta(it, viewModel::fotoAutor) }
+                publicacion.respuestas.forEach { respuesta ->
+                    FilaRespuesta(
+                        respuesta = respuesta,
+                        cargarFoto = viewModel::fotoAutor,
+                        opciones = opcionesRespuesta(respuesta, navegacion.logueada),
+                        habilitado = estado.ocupada != publicacion.id,
+                    ) { opcion ->
+                        when (opcion) {
+                            OpcionMenu.Editar -> viewModel.abrirEdicionRespuesta(respuesta)
+                            OpcionMenu.Eliminar ->
+                                viewModel.pedirConfirmacion(Confirmacion.EliminarRespuesta(publicacion.id, respuesta.id))
+                            OpcionMenu.Denunciar -> if (navegacion.logueada) {
+                                viewModel.abrirDenuncia(denunciaDe(publicacion, respuesta))
+                            } else {
+                                navegacion.ingresar()
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
                 if (puedeInteractuar(publicacion)) {
                     if (navegacion.logueada) {
                         CampoResponder(publicacion, estado, viewModel)
@@ -532,7 +824,13 @@ private fun Respuestas(
 }
 
 @Composable
-private fun FilaRespuesta(respuesta: RespuestaComunidad, cargarFoto: suspend (String) -> Bitmap?) {
+private fun FilaRespuesta(
+    respuesta: RespuestaComunidad,
+    cargarFoto: suspend (String) -> Bitmap?,
+    opciones: List<OpcionMenu>,
+    habilitado: Boolean,
+    onOpcion: (OpcionMenu) -> Unit,
+) {
     // `flex items-start gap-2 p-3 rounded-2xl bg-slate-50`.
     Row(
         Modifier
@@ -556,6 +854,7 @@ private fun FilaRespuesta(respuesta: RespuestaComunidad, cargarFoto: suspend (St
             )
             Text(respuesta.texto, style = estilo(14), color = EstuColores.Slate600, modifier = Modifier.padding(top = 2.dp))
         }
+        MenuOpciones(opciones, "Opciones de la respuesta", 32.dp, habilitado, onOpcion)
     }
 }
 
@@ -571,16 +870,23 @@ private fun AvatarAutor(url: String?, alias: String, cargarFoto: suspend (String
     AvatarUsuario(foto, inicialesAutor(alias), tamanio = 32.dp, tamanioTexto = 12.sp)
 }
 
-/** `parciales/dialogo_denunciar.html`: elegir el motivo antes de enviar. */
+/** `parciales/dialogo_denunciar.html`: el motivo (obligatorio) y un detalle opcional. */
 @Composable
-private fun DialogoDenunciar(titulo: String, onDenunciar: (String) -> Unit, onCancelar: () -> Unit) {
-    var motivo by rememberSaveable { mutableStateOf<String?>(null) }
+private fun DialogoDenunciar(
+    denuncia: DenunciaEnCurso,
+    motivos: List<String>,
+    onDenunciar: (String?, String) -> Unit,
+    onCancelar: () -> Unit,
+) {
+    var motivo by rememberSaveable(denuncia.publicacionId, denuncia.respuestaId) { mutableStateOf<String?>(null) }
+    var detalle by rememberSaveable(denuncia.publicacionId, denuncia.respuestaId) { mutableStateOf("") }
     Dialog(onDismissRequest = onCancelar) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .background(Color.White, FormaTarjeta)
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(24.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -591,9 +897,9 @@ private fun DialogoDenunciar(titulo: String, onDenunciar: (String) -> Unit, onCa
                     Icon(Icons.Outlined.Flag, null, tint = EstuColores.Rose600, modifier = Modifier.size(20.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Denunciar publicación", style = estiloDisplay(20, FontWeight.ExtraBold), color = EstuColores.Slate900)
+                    Text(denuncia.encabezado, style = estiloDisplay(20, FontWeight.ExtraBold), color = EstuColores.Slate900)
                     Text(
-                        "¿Qué problema tiene «$titulo»? El equipo la va a revisar.",
+                        "¿Qué problema tiene ${denuncia.denunciado}? El equipo la va a revisar.",
                         style = estilo(14),
                         color = EstuColores.Slate600,
                         modifier = Modifier.padding(top = 4.dp),
@@ -601,7 +907,7 @@ private fun DialogoDenunciar(titulo: String, onDenunciar: (String) -> Unit, onCa
                 }
             }
             Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MOTIVOS_DENUNCIA.forEach { opcion ->
+                motivos.forEach { opcion ->
                     val elegido = opcion == motivo
                     Row(
                         Modifier
@@ -622,18 +928,126 @@ private fun DialogoDenunciar(titulo: String, onDenunciar: (String) -> Unit, onCa
                     }
                 }
             }
+            Text(
+                "Detalle (opcional)",
+                style = estilo(12, FontWeight.SemiBold),
+                color = EstuColores.Slate600,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            OutlinedTextField(
+                value = detalle,
+                onValueChange = { detalle = it.take(LARGO_MAXIMO_DETALLE) },
+                placeholder = { Text("Contanos un poco más…", style = estilo(14), color = EstuColores.Slate400) },
+                singleLine = true,
+                textStyle = estilo(14),
+                shape = RoundedCornerShape(12.dp),
+                colors = coloresCampo(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+            Text(
+                "${detalle.length}/$LARGO_MAXIMO_DETALLE",
+                style = estilo(11),
+                color = EstuColores.Slate400,
+                modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
+            )
             Row(
-                Modifier.fillMaxWidth().padding(top = 24.dp),
+                Modifier.fillMaxWidth().padding(top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             ) {
-                BotonDialogo("Cancelar", fondo = Color.White, color = EstuColores.Slate700, borde = true, onClick = onCancelar)
-                val elegido = motivo
                 BotonDialogo(
-                    "Denunciar",
-                    fondo = if (elegido != null) EstuColores.Rose600 else EstuColores.Rose300,
+                    "Cancelar",
+                    fondo = Color.White,
+                    color = EstuColores.Slate700,
+                    borde = true,
+                    habilitado = !denuncia.enviando,
+                    onClick = onCancelar,
+                )
+                val listo = motivo != null && !denuncia.enviando
+                BotonDialogo(
+                    if (denuncia.enviando) "Enviando…" else "Denunciar",
+                    fondo = if (listo) EstuColores.Rose600 else EstuColores.Rose300,
                     color = Color.White,
-                    habilitado = elegido != null,
-                    onClick = { if (elegido != null) onDenunciar(elegido) },
+                    habilitado = listo,
+                    onClick = { onDenunciar(motivo, detalle) },
+                )
+            }
+        }
+    }
+}
+
+/** `parciales/dialogo_confirmar.html`: título, texto y Cancelar / Eliminar. */
+@Composable
+private fun DialogoEliminar(confirmacion: Confirmacion, onEliminar: () -> Unit, onCancelar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        containerColor = Color.White,
+        title = { Text(confirmacion.titulo, style = estiloDisplay(18, FontWeight.Bold), color = EstuColores.Slate900) },
+        text = { Text(confirmacion.texto, style = estilo(14), color = EstuColores.Slate600) },
+        confirmButton = {
+            TextButton(onClick = onEliminar) {
+                Text("Eliminar", style = estilo(14, FontWeight.SemiBold), color = EstuColores.Rose600)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar) {
+                Text("Cancelar", style = estilo(14, FontWeight.SemiBold), color = EstuColores.Slate600)
+            }
+        },
+    )
+}
+
+/** `parciales/dialogo_editar_respuesta.html`. */
+@Composable
+private fun DialogoEditarRespuesta(
+    edicion: EdicionRespuestaEnCurso,
+    onTexto: (String) -> Unit,
+    onGuardar: () -> Unit,
+    onCancelar: () -> Unit,
+) {
+    Dialog(onDismissRequest = onCancelar) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Color.White, FormaTarjeta)
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(24.dp),
+        ) {
+            Text("Editar respuesta", style = estiloDisplay(20, FontWeight.ExtraBold), color = EstuColores.Slate900)
+            OutlinedTextField(
+                value = edicion.texto,
+                onValueChange = onTexto,
+                minLines = 5,
+                isError = edicion.error != null,
+                textStyle = estilo(14),
+                shape = RoundedCornerShape(12.dp),
+                colors = coloresCampo(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp)
+                    .semantics { contentDescription = "Tu respuesta" },
+            )
+            edicion.error?.let { ErrorCampo(it) }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                BotonDialogo(
+                    "Cancelar",
+                    fondo = Color.White,
+                    color = EstuColores.Slate700,
+                    borde = true,
+                    habilitado = !edicion.enviando,
+                    onClick = onCancelar,
+                )
+                BotonDialogo(
+                    if (edicion.enviando) "Guardando…" else "Guardar cambios",
+                    fondo = EstuColores.Indigo600,
+                    color = Color.White,
+                    habilitado = !edicion.enviando,
+                    onClick = onGuardar,
                 )
             }
         }
@@ -714,17 +1128,27 @@ private fun CampoResponder(publicacion: Publicacion, estado: ComunidadUiState, v
 }
 
 @Composable
-private fun SinPublicaciones(logueada: Boolean, onCrear: () -> Unit) {
+private fun SinPublicaciones(logueada: Boolean, enGuardadas: Boolean, conBusqueda: Boolean, onCrear: () -> Unit) {
     Tarjeta(relleno = 40) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Todavía no hay publicaciones acá", style = estiloDisplay(16, FontWeight.Bold), color = EstuColores.Slate900)
+            val titulo = when {
+                !enGuardadas -> "Todavía no hay publicaciones acá"
+                conBusqueda -> "No hay guardadas con esa búsqueda"
+                else -> "Todavía no guardaste publicaciones"
+            }
+            Text(titulo, style = estiloDisplay(16, FontWeight.Bold), color = EstuColores.Slate900, textAlign = TextAlign.Center)
             Text(
-                "Sé la primera persona en preguntar.",
+                if (enGuardadas) {
+                    "Para guardar una, abrí su menú de tres puntos y elegí «Guardar»."
+                } else {
+                    "Sé la primera persona en preguntar."
+                },
                 style = estilo(14),
                 color = EstuColores.Slate500,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            if (logueada) {
+            if (logueada && !enGuardadas) {
                 BotonPrincipal("Crear consulta", onClick = onCrear, icono = null, modifier = Modifier.padding(top = 16.dp))
             }
         }
@@ -876,12 +1300,6 @@ private fun FormularioPublicar(estado: ComunidadUiState, viewModel: ComunidadVie
                     color = EstuColores.Slate900,
                     modifier = Modifier.padding(top = 4.dp),
                 )
-                Text(
-                    "Tu aporte se publica al instante y lo ven todos.",
-                    style = estilo(14),
-                    color = EstuColores.Slate500,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
             }
             Box(
                 Modifier
@@ -922,7 +1340,7 @@ private fun FormularioPublicar(estado: ComunidadUiState, viewModel: ComunidadVie
                             .border(1.dp, if (elegido) EstuColores.Indigo200 else EstuColores.Slate200, RoundedCornerShape(12.dp))
                             .background(if (elegido) EstuColores.Indigo50 else Color.White, RoundedCornerShape(12.dp))
                             .selectable(selected = elegido, role = Role.RadioButton) {
-                                viewModel.cambiarFormulario { it.copy(tipo = tipo.valor) }
+                                viewModel.cambiarFormulario { conTipo(it, tipo.valor, opciones) }
                             }
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -944,10 +1362,10 @@ private fun FormularioPublicar(estado: ComunidadUiState, viewModel: ComunidadVie
                 Column(Modifier.weight(2f)) {
                     Etiqueta("Instituto")
                     SelectorInstituto(
-                        institutos = opciones?.institutos.orEmpty(),
+                        institutos = institutosPara(formulario.tipo, opciones),
                         elegido = formulario.instituto,
                         error = errores[CAMPO_INSTITUTO] != null,
-                        onElegir = { instituto -> viewModel.cambiarFormulario { it.copy(instituto = instituto) } },
+                        onElegir = { instituto -> viewModel.cambiarFormulario { conInstituto(it, instituto) } },
                     )
                     errores[CAMPO_INSTITUTO]?.let { ErrorCampo(it) }
                 }
@@ -975,6 +1393,38 @@ private fun FormularioPublicar(estado: ComunidadUiState, viewModel: ComunidadVie
                     onElegir = { categoria -> viewModel.cambiarFormulario { it.copy(categoria = categoria) } },
                 )
                 errores[CAMPO_CATEGORIA]?.let { ErrorCampo(it) }
+            }
+            // Instituto y carrera opcionales (`comunidad.js`): la carrera, después del instituto.
+            Column {
+                Etiqueta("Instituto (opcional)")
+                SelectorInstituto(
+                    institutos = institutosPara(formulario.tipo, opciones),
+                    elegido = formulario.instituto,
+                    error = errores[CAMPO_INSTITUTO] != null,
+                    vacio = "Ninguno / General",
+                    onElegir = { instituto -> viewModel.cambiarFormulario { conInstituto(it, instituto) } },
+                )
+                errores[CAMPO_INSTITUTO]?.let { ErrorCampo(it) }
+            }
+            Column {
+                Etiqueta("Carrera (opcional)")
+                val instituto = formulario.instituto
+                if (instituto == null) {
+                    CajaSelector("Primero elegí un instituto", errores[CAMPO_CARRERA] != null, "Carrera", habilitado = false) {}
+                } else {
+                    SelectorCampo(
+                        opciones = listOf<Pair<Int?, String>>(null to "Ninguna / General") +
+                            carrerasDe(instituto, opciones).map { it.id to it.nombre },
+                        elegida = formulario.carrera?.id,
+                        descripcion = "Carrera",
+                        error = errores[CAMPO_CARRERA] != null,
+                        onElegir = { id ->
+                            val carrera = carrerasDe(instituto, opciones).firstOrNull { it.id == id }
+                            viewModel.cambiarFormulario { it.copy(carrera = carrera) }
+                        },
+                    )
+                }
+                errores[CAMPO_CARRERA]?.let { ErrorCampo(it) }
             }
         }
 
@@ -1024,6 +1474,14 @@ private fun FormularioPublicar(estado: ComunidadUiState, viewModel: ComunidadVie
             errores[CAMPO_RELACION]?.let { ErrorCampo(it) }
         }
 
+        CampoAdjunto(
+            elegido = formulario.adjunto,
+            actual = null,
+            error = errores[CAMPO_ADJUNTO],
+            onElegir = viewModel::elegirAdjunto,
+            onQuitarElegido = viewModel::quitarAdjuntoElegido,
+        )
+
         Column {
             Row(
                 Modifier
@@ -1066,6 +1524,205 @@ private fun FormularioPublicar(estado: ComunidadUiState, viewModel: ComunidadVie
     }
 }
 
+/**
+ * `parciales/campo_adjunto.html`: elegir (o reemplazar) un PDF o una
+ * imagen de hasta 10 MB. [actual] es el archivo ya publicado, al editar.
+ */
+@Composable
+private fun CampoAdjunto(
+    elegido: AdjuntoNuevo?,
+    actual: AdjuntoPublicacion?,
+    error: String?,
+    onElegir: (Uri?) -> Unit,
+    onQuitarElegido: (() -> Unit)? = null,
+    quitarActual: Boolean = false,
+    onQuitarActual: ((Boolean) -> Unit)? = null,
+) {
+    val selector = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), onElegir)
+    val forma = RoundedCornerShape(12.dp)
+    Column {
+        Etiqueta("Adjuntar resumen o imagen (opcional — PDF o imagen)")
+        if (actual != null && elegido == null) {
+            Row(
+                Modifier.padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Outlined.AttachFile, null, tint = EstuColores.Slate500, modifier = Modifier.size(14.dp))
+                Text(
+                    "Archivo actual: ${actual.nombre}",
+                    style = estilo(12),
+                    color = EstuColores.Slate600,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Row(
+            Modifier
+                .padding(top = 4.dp)
+                .fillMaxWidth()
+                .clip(forma)
+                .background(EstuColores.Slate50, forma)
+                .border(1.dp, if (error != null) EstuColores.Rose500 else EstuColores.Slate300, forma)
+                .clickable(role = Role.Button) { selector.launch(TIPOS_ADJUNTO) }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Outlined.AttachFile, null, tint = EstuColores.Indigo600, modifier = Modifier.size(18.dp))
+            Text(
+                elegido?.nombre ?: if (actual != null) "Reemplazar archivo (hasta 10 MB)" else "Elegir archivo (hasta 10 MB)",
+                style = estilo(14, FontWeight.SemiBold),
+                color = if (elegido != null) EstuColores.Slate800 else EstuColores.Slate600,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (elegido != null && onQuitarElegido != null) {
+                Box(
+                    Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onQuitarElegido)
+                        .semantics { contentDescription = "Quitar el archivo elegido" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.Close, null, tint = EstuColores.Slate500, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        if (actual != null && elegido == null && onQuitarActual != null) {
+            Row(
+                Modifier
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .toggleable(value = quitarActual, role = Role.Checkbox, onValueChange = onQuitarActual)
+                    .padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = quitarActual,
+                    onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(checkedColor = EstuColores.Rose600),
+                    modifier = Modifier.padding(8.dp),
+                )
+                Text("Quitar el archivo actual", style = estilo(13, FontWeight.SemiBold), color = EstuColores.Slate600)
+            }
+        }
+        error?.let { ErrorCampo(it) }
+    }
+}
+
+/** `web/comunidad_editar.html`: título, detalle, categoría (consultas) y adjunto. */
+@Composable
+private fun FormularioEditar(edicion: EdicionPublicacionEnCurso, estado: ComunidadUiState, viewModel: ComunidadViewModel) {
+    val errores = edicion.errores
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(tituloEdicion(edicion.esResena), style = estiloDisplay(24), color = EstuColores.Slate900)
+                Text(
+                    "Los cambios se ven al instante.",
+                    style = estilo(14),
+                    color = EstuColores.Slate500,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(EstuColores.Slate100, CircleShape)
+                    .clickable(onClick = viewModel::cerrarEdicion)
+                    .semantics { contentDescription = "Cerrar" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Close, null, tint = EstuColores.Slate600, modifier = Modifier.size(16.dp))
+            }
+        }
+        errores[CAMPO_GENERAL]?.let {
+            Text(
+                it,
+                style = estilo(12, FontWeight.SemiBold),
+                color = EstuColores.Rose600,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(EstuColores.Rose50, RoundedCornerShape(12.dp))
+                    .border(1.dp, EstuColores.Rose200, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+            )
+        }
+        if (!edicion.esResena) {
+            Column {
+                Etiqueta("Categoría")
+                SelectorCampo(
+                    opciones = listOf("" to "Elegí una categoría") +
+                        estado.opciones?.categoriasConsulta.orEmpty().map { it.valor to it.etiqueta },
+                    elegida = edicion.categoria,
+                    descripcion = "Categoría",
+                    error = errores[CAMPO_CATEGORIA] != null,
+                    onElegir = { categoria -> viewModel.cambiarEdicion { it.copy(categoria = categoria) } },
+                )
+                errores[CAMPO_CATEGORIA]?.let { ErrorCampo(it) }
+            }
+        }
+        Column {
+            Etiqueta("Título")
+            OutlinedTextField(
+                value = edicion.titulo,
+                onValueChange = { texto -> viewModel.cambiarEdicion { it.copy(titulo = texto.take(LARGO_MAXIMO_TITULO)) } },
+                singleLine = true,
+                isError = errores[CAMPO_TITULO] != null,
+                textStyle = estilo(14),
+                shape = RoundedCornerShape(12.dp),
+                colors = coloresCampo(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+            errores[CAMPO_TITULO]?.let { ErrorCampo(it) }
+        }
+        Column {
+            Etiqueta("Detalle")
+            OutlinedTextField(
+                value = edicion.texto,
+                onValueChange = { texto -> viewModel.cambiarEdicion { it.copy(texto = texto) } },
+                minLines = 4,
+                isError = errores[CAMPO_TEXTO] != null,
+                textStyle = estilo(14),
+                shape = RoundedCornerShape(12.dp),
+                colors = coloresCampo(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+            errores[CAMPO_TEXTO]?.let { ErrorCampo(it) }
+        }
+        CampoAdjunto(
+            elegido = edicion.adjuntoNuevo,
+            actual = edicion.adjuntoActual,
+            error = errores[CAMPO_ADJUNTO],
+            onElegir = viewModel::elegirAdjuntoEdicion,
+            onQuitarElegido = { viewModel.cambiarEdicion { it.copy(adjuntoNuevo = null) } },
+            quitarActual = edicion.quitarAdjunto,
+            onQuitarActual = { quitar -> viewModel.cambiarEdicion { it.copy(quitarAdjunto = quitar) } },
+        )
+        BotonPrincipal(
+            texto = "Guardar cambios",
+            onClick = viewModel::guardarEdicion,
+            cargando = edicion.enviando,
+            icono = null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
 @Composable
 private fun Etiqueta(texto: String) {
     Text(texto, style = estilo(12, FontWeight.SemiBold), color = EstuColores.Slate600)
@@ -1078,17 +1735,24 @@ private fun ErrorCampo(texto: String) {
 
 /** Campo con el aspecto de los `<select>` del formulario. */
 @Composable
-private fun CajaSelector(texto: String, error: Boolean, descripcion: String, onClick: () -> Unit) {
+private fun CajaSelector(
+    texto: String,
+    error: Boolean,
+    descripcion: String,
+    habilitado: Boolean = true,
+    onClick: () -> Unit,
+) {
     val forma = RoundedCornerShape(12.dp)
     Row(
         Modifier
             .padding(top = 4.dp)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .alpha(if (habilitado) 1f else 0.6f)
             .clip(forma)
-            .background(Color.White, forma)
+            .background(if (habilitado) Color.White else EstuColores.Slate50, forma)
             .border(1.dp, if (error) EstuColores.Rose500 else EstuColores.Slate200, forma)
-            .clickable(role = Role.DropdownList, onClick = onClick)
+            .clickable(enabled = habilitado, role = Role.DropdownList, onClick = onClick)
             .semantics { contentDescription = "$descripcion: $texto" }
             .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1148,10 +1812,12 @@ private fun SelectorInstituto(
     institutos: List<InstitutoResena>,
     elegido: InstitutoResena?,
     error: Boolean,
-    onElegir: (InstitutoResena) -> Unit,
+    /** Opción para no elegir ninguno (consultas): «Ninguno / General». */
+    vacio: String? = null,
+    onElegir: (InstitutoResena?) -> Unit,
 ) {
     var abierto by rememberSaveable { mutableStateOf(false) }
-    CajaSelector(elegido?.nombre ?: "Elegí el instituto", error, "Instituto") { abierto = true }
+    CajaSelector(elegido?.nombre ?: vacio ?: "Elegí el instituto", error, "Instituto") { abierto = true }
     if (!abierto) return
     var filtro by rememberSaveable { mutableStateOf("") }
     val visibles = remember(institutos, filtro) { filtrarInstitutos(institutos, filtro) }
@@ -1188,6 +1854,21 @@ private fun SelectorInstituto(
                 colors = coloresCampo(),
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
             )
+            if (vacio != null && filtro.isBlank()) {
+                Text(
+                    vacio,
+                    style = estilo(14, if (elegido == null) FontWeight.SemiBold else FontWeight.Normal),
+                    color = if (elegido == null) EstuColores.Brand600 else EstuColores.Slate800,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            onElegir(null)
+                            abierto = false
+                        }
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+            }
             if (visibles.isEmpty()) {
                 Text(
                     "No encontramos institutos con ese nombre.",
