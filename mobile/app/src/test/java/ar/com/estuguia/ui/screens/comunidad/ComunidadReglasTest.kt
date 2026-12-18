@@ -2,6 +2,7 @@ package ar.com.estuguia.ui.screens.comunidad
 
 import ar.com.estuguia.data.model.InstitutoResena
 import ar.com.estuguia.data.model.Publicacion
+import ar.com.estuguia.data.repository.rutaFotoAutor
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -152,10 +153,11 @@ class ComunidadReglasTest {
             {"id": 7, "tipo": "resena", "categoria": "", "categoria_nombre": "",
              "relacion": "egresado", "relacion_nombre": "Egresado/a", "autor": "Sol M.",
              "titulo": "Muy buena", "texto": "Me encantó la cursada del lugar.",
+             "autor_foto": "https://estuguia.ar/api/v1/comunidad/autores/9/foto/?v=3",
              "instituto": {"id": 4, "nombre": "ISFD 41"}, "puntaje": 5,
              "estado": "publicada", "creada_en": "2026-12-01T10:00:00-03:00",
              "cantidad_votos": 2, "votada": true, "es_propia": false,
-             "respuestas": [{"id": 1, "autor": "Luna", "relacion": "aspirante",
+             "respuestas": [{"id": 1, "autor": "Luna", "autor_foto": null, "relacion": "aspirante",
                "relacion_nombre": "Aspirante", "texto": "Gracias!", "estado": "pendiente",
                "creada_en": "2026-12-02T10:00:00-03:00"}]}
         """.trimIndent()
@@ -163,5 +165,36 @@ class ComunidadReglasTest {
         assertTrue(leida.esResena)
         assertEquals(InstitutoResena(4, "ISFD 41"), leida.instituto)
         assertEquals("pendiente", leida.respuestas.single().estado)
+        assertEquals("https://estuguia.ar/api/v1/comunidad/autores/9/foto/?v=3", leida.autorFoto)
+        assertNull(leida.respuestas.single().autorFoto)
+    }
+
+    @Test
+    fun motivosDeDenunciaComoElSitio() = assertEquals(
+        listOf(
+            "Datos personales de terceros",
+            "Insultos o agresión",
+            "Publicidad / Spam",
+            "Información falsa o fuera de tema",
+        ),
+        MOTIVOS_DENUNCIA,
+    )
+
+    @Test
+    fun inicialesDelAlias() {
+        assertEquals("LM", inicialesAutor("Lucía M."))
+        assertEquals("S", inicialesAutor("Sol"))
+        assertEquals("U", inicialesAutor("Usuario/a"))
+    }
+
+    @Test
+    fun fotoDelAutorSiempreContraLaApi() {
+        assertEquals(
+            "/api/v1/comunidad/autores/9/foto/?v=3",
+            rutaFotoAutor("http://estuguia.ar/api/v1/comunidad/autores/9/foto/?v=3"),
+        )
+        assertEquals("/api/v1/comunidad/autores/9/foto/", rutaFotoAutor("/api/v1/comunidad/autores/9/foto/"))
+        assertNull(rutaFotoAutor("https://otro.com/robar-token"))
+        assertNull(rutaFotoAutor("no es una url"))
     }
 }

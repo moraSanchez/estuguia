@@ -1,5 +1,6 @@
 package ar.com.estuguia.ui.screens.comunidad
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -65,6 +66,18 @@ fun puedeInteractuar(publicacion: Publicacion) = publicacion.publicada
 /** «Denunciar»: publicada, con sesión y que no sea propia. */
 fun puedeDenunciar(publicacion: Publicacion, logueada: Boolean) =
     publicacion.publicada && logueada && !publicacion.esPropia
+
+/** Motivos del diálogo «Denunciar» (`MOTIVOS_DENUNCIA`), en el orden del sitio. */
+val MOTIVOS_DENUNCIA = listOf(
+    "Datos personales de terceros",
+    "Insultos o agresión",
+    "Publicidad / Spam",
+    "Información falsa o fuera de tema",
+)
+
+/** Iniciales del alias, como `comunidad.models.iniciales` («Lucía M.» → «LM»). */
+fun inicialesAutor(alias: String): String =
+    alias.split(" ").filter { it.isNotBlank() }.joinToString("") { it.take(1) }.uppercase()
 
 /** El voto se ve al instante; si el servidor falla, se vuelve atrás. */
 fun conVotoAlternado(publicacion: Publicacion) = publicacion.copy(
@@ -385,13 +398,16 @@ class ComunidadViewModel(
         }
     }
 
-    /** Un toque, como la web: sin confirmación ni motivo. */
-    fun denunciar(publicacion: Publicacion) {
+    /** Foto de perfil de un autor; null si no tiene o no se pudo bajar. */
+    suspend fun fotoAutor(url: String): Bitmap? = comunidad.fotoAutor(url)
+
+    /** Con uno de `MOTIVOS_DENUNCIA`, elegido en el diálogo, como la web. */
+    fun denunciar(publicacion: Publicacion, motivo: String) {
         if (_estado.value.ocupada != null) return
         _estado.update { it.copy(ocupada = publicacion.id) }
         viewModelScope.launch {
             try {
-                val denuncia = comunidad.denunciar(publicacion.id)
+                val denuncia = comunidad.denunciar(publicacion.id, motivo)
                 // `messages.info`: se ve con el tilde verde, como los demás avisos.
                 _avisos.send(Aviso(denuncia.mensaje, TipoMensaje.Exito))
                 // Puede haber quedado oculta (3 denuncias): se recarga la página.

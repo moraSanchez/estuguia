@@ -47,7 +47,7 @@ fun tarjetasCatalogo(resumen: ResumenCatalogo, alertas: ResumenAlertas): List<Ta
 fun tarjetasModeracion(resumen: ResumenModeracion): List<TarjetaResumen> = listOf(
     TarjetaResumen(TipoTarjeta.Pendientes, "Publicaciones en moderación", resumen.pendientes),
     TarjetaResumen(TipoTarjeta.Denunciadas, "Con denuncias sin revisar", resumen.denunciadas),
-    TarjetaResumen(TipoTarjeta.Respuestas, "Respuestas en moderación", resumen.respuestas),
+    TarjetaResumen(TipoTarjeta.Respuestas, "Respuestas por revisar", resumen.respuestas),
     TarjetaResumen(TipoTarjeta.Ocultas, "Ocultas", resumen.ocultas),
 )
 

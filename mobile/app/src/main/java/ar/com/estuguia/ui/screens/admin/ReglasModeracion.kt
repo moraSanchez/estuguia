@@ -37,7 +37,7 @@ data class PedidoModeracion(val objeto: ObjetoModeracion, val id: Int, val accio
 fun accionesDe(publicacion: PublicacionModeracion): List<AccionModeracion> =
     publicacion.acciones.mapNotNull { clave -> AccionModeracion.entries.find { it.clave == clave } }
 
-/** Las respuestas en moderación tienen siempre los mismos tres botones. */
+/** Las respuestas por revisar (denunciadas) tienen siempre los mismos tres botones. */
 val ACCIONES_RESPUESTA = listOf(AccionModeracion.Publicar, AccionModeracion.Rechazar, AccionModeracion.Eliminar)
 
 /** Solo «Eliminar» pide confirmación (`data-confirmar`); el resto es inmediato. */
@@ -90,7 +90,7 @@ fun fechaDenuncia(denuncia: DenunciaPendiente): String {
  */
 const val INDICE_PUBLICACIONES = 2
 
-/** Posición de «Respuestas en moderación» en la lista (el ancla `#respuestas`). */
+/** Posición de «Respuestas por revisar» en la lista (el ancla `#respuestas`). */
 fun indiceRespuestas(datos: Moderacion): Int {
     val filas = maxOf(1, datos.publicaciones.size) // vacía, muestra un aviso
     val paginacion = if (datos.paginas > 1) 1 else 0

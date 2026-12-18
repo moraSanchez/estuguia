@@ -94,7 +94,7 @@ fun ModeracionScreen(
     }
 
     val datos = estado.datos
-    // Se abrió desde la tarjeta «Respuestas en moderación»: baja una sola vez.
+    // Se abrió desde la tarjeta «Respuestas por revisar»: baja una sola vez.
     var faltaBajar by rememberSaveable { mutableStateOf(irARespuestas) }
     LaunchedEffect(datos != null) {
         if (datos != null && faltaBajar) {
@@ -158,11 +158,11 @@ fun ModeracionScreen(
                         }
                     }
                 }
-                item(key = "respuestas") { TituloSeccion("Respuestas en moderación") }
+                item(key = "respuestas") { TituloSeccion("Respuestas por revisar") }
                 if (datos.respuestas.isEmpty()) {
                     item(key = "sin-respuestas") {
                         TarjetaFicha(Modifier.fillMaxWidth(), bordeBlanco = true) {
-                            TextoVacio("No hay respuestas esperando moderación.")
+                            TextoVacio("No hay respuestas por revisar.")
                         }
                     }
                 }

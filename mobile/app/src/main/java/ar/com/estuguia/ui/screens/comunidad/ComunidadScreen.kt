@@ -1,5 +1,6 @@
 package ar.com.estuguia.ui.screens.comunidad
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -96,6 +98,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ar.com.estuguia.data.model.InstitutoResena
 import ar.com.estuguia.data.model.Publicacion
 import ar.com.estuguia.data.model.RespuestaComunidad
+import ar.com.estuguia.ui.componentes.AvatarUsuario
 import ar.com.estuguia.ui.componentes.BotonPrincipal
 import ar.com.estuguia.ui.componentes.CargandoPantalla
 import ar.com.estuguia.ui.componentes.ChipFiltro
@@ -316,108 +319,125 @@ private fun TarjetaPublicacion(
     viewModel: ComunidadViewModel,
 ) {
     val ocupada = estado.ocupada == publicacion.id
+    var denunciando by rememberSaveable(publicacion.id) { mutableStateOf(false) }
+    if (denunciando) {
+        DialogoDenunciar(
+            titulo = publicacion.titulo,
+            onDenunciar = { motivo ->
+                denunciando = false
+                viewModel.denunciar(publicacion, motivo)
+            },
+            onCancelar = { denunciando = false },
+        )
+    }
     Tarjeta {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            BotonVoto(
-                publicacion = publicacion,
-                habilitado = !ocupada,
-                onVotar = { if (navegacion.logueada) viewModel.votar(publicacion) else navegacion.ingresar() },
+        // Cabecera, título y texto a todo el ancho, sin columna lateral.
+        Column(Modifier.fillMaxWidth()) {
+            Metadatos(publicacion, viewModel::fotoAutor)
+            Text(
+                publicacion.titulo,
+                style = estiloDisplay(16, FontWeight.Bold).copy(lineHeight = 22.sp),
+                color = EstuColores.Slate900,
+                modifier = Modifier.padding(top = 6.dp),
             )
-            Column(Modifier.weight(1f)) {
-                Metadatos(publicacion)
-                Text(
-                    publicacion.titulo,
-                    style = estiloDisplay(16, FontWeight.Bold).copy(lineHeight = 22.sp),
-                    color = EstuColores.Slate900,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                if (publicacion.esResena) {
-                    Row(
-                        Modifier.padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Estrellas(publicacion.puntaje ?: 0)
-                        publicacion.instituto?.let {
-                            Text(it.nombre, style = estilo(12), color = EstuColores.Slate500, maxLines = 2)
-                        }
+            if (publicacion.esResena) {
+                Row(
+                    Modifier.padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Estrellas(publicacion.puntaje ?: 0)
+                    publicacion.instituto?.let {
+                        Text(it.nombre, style = estilo(12), color = EstuColores.Slate500, maxLines = 2)
                     }
                 }
-                Text(
-                    publicacion.texto,
-                    style = estilo(14, alto = 1.625f),
-                    color = EstuColores.Slate600,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Respuestas(publicacion, estado, navegacion, viewModel)
-                if (puedeDenunciar(publicacion, navegacion.logueada)) {
-                    Row(
-                        Modifier
-                            .padding(top = 8.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = !ocupada) { viewModel.denunciar(publicacion) }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(Icons.Outlined.Flag, null, tint = EstuColores.Slate400, modifier = Modifier.size(14.dp))
-                        Text("Denunciar", style = estilo(12, FontWeight.SemiBold), color = EstuColores.Slate400)
-                    }
+            }
+            Text(
+                publicacion.texto,
+                style = estilo(14, alto = 1.625f),
+                color = EstuColores.Slate600,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            // El voto va en una pastilla junto a «N respuestas», sobre la lista.
+            Respuestas(
+                publicacion = publicacion,
+                estado = estado,
+                navegacion = navegacion,
+                viewModel = viewModel,
+                onVotar = { if (navegacion.logueada) viewModel.votar(publicacion) else navegacion.ingresar() },
+                votoHabilitado = !ocupada,
+            )
+            if (puedeDenunciar(publicacion, navegacion.logueada)) {
+                Row(
+                    Modifier
+                        .padding(top = 8.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = !ocupada) { denunciando = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Outlined.Flag, null, tint = EstuColores.Slate400, modifier = Modifier.size(14.dp))
+                    Text("Denunciar", style = estilo(12, FontWeight.SemiBold), color = EstuColores.Slate400)
                 }
             }
         }
     }
 }
 
+/** Pastilla «↑ N»: votar como útil, junto al contador de respuestas. */
 @Composable
 private fun BotonVoto(publicacion: Publicacion, habilitado: Boolean, onVotar: () -> Unit) {
     val votada = publicacion.votada
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val forma = RoundedCornerShape(12.dp)
-        if (puedeInteractuar(publicacion)) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(forma)
-                    .background(if (votada) EstuColores.Indigo50 else Color.White, forma)
-                    .border(1.dp, if (votada) EstuColores.Indigo100 else EstuColores.Slate200, forma)
-                    .clickable(enabled = habilitado, role = Role.Button, onClick = onVotar)
-                    .semantics {
-                        contentDescription = "Votar como útil"
-                        stateDescription = if (votada) "Votada" else "Sin votar"
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Outlined.ArrowUpward,
-                    null,
-                    tint = if (votada) EstuColores.Indigo600 else EstuColores.Slate400,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        } else {
-            Box(
-                Modifier.size(40.dp).border(1.dp, EstuColores.Slate100, forma),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Outlined.ArrowUpward, null, tint = EstuColores.Slate300, modifier = Modifier.size(20.dp))
-            }
-        }
+    val interactiva = puedeInteractuar(publicacion)
+    val borde = when {
+        !interactiva -> EstuColores.Slate100
+        votada -> EstuColores.Indigo100
+        else -> EstuColores.Slate200
+    }
+    val flecha = when {
+        !interactiva -> EstuColores.Slate300
+        votada -> EstuColores.Indigo600
+        else -> EstuColores.Slate400
+    }
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(if (votada && interactiva) EstuColores.Indigo50 else Color.White, CircleShape)
+            .border(1.dp, borde, CircleShape)
+            .then(
+                if (interactiva) {
+                    Modifier
+                        .clickable(enabled = habilitado, role = Role.Button, onClick = onVotar)
+                        .semantics {
+                            contentDescription = "Votar como útil, ${publicacion.cantidadVotos} votos"
+                            stateDescription = if (votada) "Votada" else "Sin votar"
+                        }
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Icons.Outlined.ArrowUpward, null, tint = flecha, modifier = Modifier.size(16.dp))
         Text(
             publicacion.cantidadVotos.toString(),
-            style = estilo(14, FontWeight.Bold),
+            style = estilo(13, FontWeight.Bold),
             color = if (votada) EstuColores.Indigo600 else EstuColores.Slate700,
         )
     }
 }
 
 @Composable
-private fun Metadatos(publicacion: Publicacion) {
+private fun Metadatos(publicacion: Publicacion, cargarFoto: suspend (String) -> Bitmap?) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
+        AvatarAutor(publicacion.autorFoto, publicacion.autor, cargarFoto)
         if (publicacion.esResena) {
             Pastilla("Reseña", EstuColores.Amber50, EstuColores.Amber700)
         } else {
@@ -462,27 +482,38 @@ private fun Respuestas(
     estado: ComunidadUiState,
     navegacion: Navegacion,
     viewModel: ComunidadViewModel,
+    onVotar: () -> Unit,
+    votoHabilitado: Boolean,
 ) {
     val abierta = publicacion.id in estado.abiertas
     Row(
-        Modifier
-            .padding(top = 12.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { viewModel.alternarRespuestas(publicacion.id) }
-            .padding(vertical = 2.dp)
-            .semantics { stateDescription = if (abierta) "Desplegadas" else "Plegadas" },
+        Modifier.padding(top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(Icons.Outlined.ChatBubbleOutline, null, tint = EstuColores.Slate500, modifier = Modifier.size(16.dp))
-        Text(textoRespuestas(publicacion.respuestas.size), style = estilo(12, FontWeight.SemiBold), color = EstuColores.Slate500)
+        BotonVoto(publicacion, habilitado = votoHabilitado, onVotar = onVotar)
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { viewModel.alternarRespuestas(publicacion.id) }
+                .padding(horizontal = 4.dp, vertical = 6.dp)
+                .semantics { stateDescription = if (abierta) "Desplegadas" else "Plegadas" },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(Icons.Outlined.ChatBubbleOutline, null, tint = EstuColores.Slate500, modifier = Modifier.size(16.dp))
+            Text(textoRespuestas(publicacion.respuestas.size), style = estilo(12, FontWeight.SemiBold), color = EstuColores.Slate500)
+        }
     }
     AnimatedVisibility(abierta) {
-        // `border-l-2 border-indigoSoft-100 pl-3`.
-        Row(Modifier.padding(top = 12.dp).height(IntrinsicSize.Min)) {
+        // `border-l-2 border-indigoSoft-100 pl-3`, a todo el ancho de la tarjeta.
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).height(IntrinsicSize.Min)) {
             Box(Modifier.width(2.dp).fillMaxHeight().background(EstuColores.Indigo100))
-            Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                publicacion.respuestas.forEach { FilaRespuesta(it) }
+            Column(
+                Modifier.weight(1f).padding(start = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                publicacion.respuestas.forEach { FilaRespuesta(it, viewModel::fotoAutor) }
                 if (puedeInteractuar(publicacion)) {
                     if (navegacion.logueada) {
                         CampoResponder(publicacion, estado, viewModel)
@@ -501,26 +532,134 @@ private fun Respuestas(
 }
 
 @Composable
-private fun FilaRespuesta(respuesta: RespuestaComunidad) {
-    Column(
+private fun FilaRespuesta(respuesta: RespuestaComunidad, cargarFoto: suspend (String) -> Bitmap?) {
+    // `flex items-start gap-2 p-3 rounded-2xl bg-slate-50`.
+    Row(
         Modifier
             .fillMaxWidth()
             .background(EstuColores.Slate50, RoundedCornerShape(16.dp))
             .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = EstuColores.Slate700)) { append(respuesta.autor) }
-                withStyle(SpanStyle(color = EstuColores.Slate400)) {
-                    append(" · ")
-                    append(respuesta.relacionNombre)
-                    if (respuesta.estado == Publicacion.ESTADO_PENDIENTE) append(" · en moderación")
-                }
-            },
-            style = estilo(11),
-        )
-        Text(respuesta.texto, style = estilo(14), color = EstuColores.Slate600, modifier = Modifier.padding(top = 2.dp))
+        AvatarAutor(respuesta.autorFoto, respuesta.autor, cargarFoto)
+        Column(Modifier.weight(1f)) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = EstuColores.Slate700)) { append(respuesta.autor) }
+                    withStyle(SpanStyle(color = EstuColores.Slate400)) {
+                        append(" · ")
+                        append(respuesta.relacionNombre)
+                        if (respuesta.estado == Publicacion.ESTADO_PENDIENTE) append(" · en moderación")
+                    }
+                },
+                style = estilo(11),
+            )
+            Text(respuesta.texto, style = estilo(14), color = EstuColores.Slate600, modifier = Modifier.padding(top = 2.dp))
+        }
     }
+}
+
+/**
+ * `parciales/avatar_autor.html`: la foto de quien escribió (`autor_foto`)
+ * o, sin foto o mientras baja, sus iniciales sobre el degradé.
+ */
+@Composable
+private fun AvatarAutor(url: String?, alias: String, cargarFoto: suspend (String) -> Bitmap?) {
+    val foto by produceState<Bitmap?>(initialValue = null, url) {
+        value = url?.let { cargarFoto(it) }
+    }
+    AvatarUsuario(foto, inicialesAutor(alias), tamanio = 32.dp, tamanioTexto = 12.sp)
+}
+
+/** `parciales/dialogo_denunciar.html`: elegir el motivo antes de enviar. */
+@Composable
+private fun DialogoDenunciar(titulo: String, onDenunciar: (String) -> Unit, onCancelar: () -> Unit) {
+    var motivo by rememberSaveable { mutableStateOf<String?>(null) }
+    Dialog(onDismissRequest = onCancelar) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Color.White, FormaTarjeta)
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(
+                    Modifier.size(40.dp).background(EstuColores.Rose50, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.Flag, null, tint = EstuColores.Rose600, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Denunciar publicación", style = estiloDisplay(20, FontWeight.ExtraBold), color = EstuColores.Slate900)
+                    Text(
+                        "¿Qué problema tiene «$titulo»? El equipo la va a revisar.",
+                        style = estilo(14),
+                        color = EstuColores.Slate600,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                MOTIVOS_DENUNCIA.forEach { opcion ->
+                    val elegido = opcion == motivo
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, if (elegido) EstuColores.Indigo200 else EstuColores.Slate200, RoundedCornerShape(12.dp))
+                            .background(if (elegido) EstuColores.Indigo50 else Color.White, RoundedCornerShape(12.dp))
+                            .selectable(selected = elegido, role = Role.RadioButton) { motivo = opcion }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = elegido,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = EstuColores.Indigo600),
+                        )
+                        Text(opcion, style = estilo(14, FontWeight.SemiBold), color = EstuColores.Slate700)
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                BotonDialogo("Cancelar", fondo = Color.White, color = EstuColores.Slate700, borde = true, onClick = onCancelar)
+                val elegido = motivo
+                BotonDialogo(
+                    "Denunciar",
+                    fondo = if (elegido != null) EstuColores.Rose600 else EstuColores.Rose300,
+                    color = Color.White,
+                    habilitado = elegido != null,
+                    onClick = { if (elegido != null) onDenunciar(elegido) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotonDialogo(
+    texto: String,
+    fondo: Color,
+    color: Color,
+    borde: Boolean = false,
+    habilitado: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Text(
+        texto,
+        style = estilo(14, FontWeight.SemiBold),
+        color = color,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(fondo, CircleShape)
+            .then(if (borde) Modifier.border(1.dp, EstuColores.Slate200, CircleShape) else Modifier)
+            .clickable(enabled = habilitado, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+    )
 }
 
 @Composable
@@ -528,7 +667,7 @@ private fun CampoResponder(publicacion: Publicacion, estado: ComunidadUiState, v
     val borrador = estado.borradores[publicacion.id] ?: BorradorRespuesta()
     val enviando = estado.ocupada == publicacion.id
     val relaciones = estado.opciones?.relaciones.orEmpty().map { it.valor to it.etiqueta }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = borrador.texto,
             onValueChange = { texto -> viewModel.cambiarBorrador(publicacion.id) { it.copy(texto = texto) } },
@@ -539,14 +678,21 @@ private fun CampoResponder(publicacion: Publicacion, estado: ComunidadUiState, v
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Tu respuesta" },
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (relaciones.isNotEmpty()) {
-                SelectorPildora(
-                    opciones = relaciones,
-                    elegida = borrador.relacion,
-                    descripcion = "Tu relación",
-                    onElegir = { valor -> viewModel.cambiarBorrador(publicacion.id) { it.copy(relacion = valor) } },
-                )
+        // Rol a la izquierda y «Responder» al final de la fila.
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.weight(1f)) {
+                if (relaciones.isNotEmpty()) {
+                    SelectorPildora(
+                        opciones = relaciones,
+                        elegida = borrador.relacion,
+                        descripcion = "Tu relación",
+                        onElegir = { valor -> viewModel.cambiarBorrador(publicacion.id) { it.copy(relacion = valor) } },
+                    )
+                }
             }
             Box(
                 Modifier

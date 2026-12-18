@@ -153,7 +153,7 @@ data class RutaEditorCarrera(val id: Int)
 @Serializable
 object RutaNuevaCarrera
 
-/** `panel/moderacion/?filtro=…`; con `respuestas`, como el ancla `#respuestas`. */
+/** `panel/moderacion/?filtro=…`; con `respuestas`, baja a «Respuestas por revisar» (`#respuestas`). */
 @Serializable
 data class RutaModeracion(
     val filtro: String = FILTRO_MODERACION_INICIAL,

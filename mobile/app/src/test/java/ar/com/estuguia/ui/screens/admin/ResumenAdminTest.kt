@@ -37,7 +37,7 @@ class ResumenAdminTest {
             listOf(
                 "Publicaciones en moderación" to 1,
                 "Con denuncias sin revisar" to 6,
-                "Respuestas en moderación" to 9,
+                "Respuestas por revisar" to 9,
                 "Ocultas" to 8,
             ),
             tarjetasModeracion(resumen.moderacion).map { it.titulo to it.cantidad },

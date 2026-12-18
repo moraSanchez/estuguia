@@ -37,6 +37,7 @@ import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.Moderacion
 import ar.com.estuguia.data.model.ModeracionHecha
 import ar.com.estuguia.data.model.Monitoreo
+import ar.com.estuguia.data.model.NuevaDenuncia
 import ar.com.estuguia.data.model.NuevaPublicacion
 import ar.com.estuguia.data.model.NuevaRespuesta
 import ar.com.estuguia.data.model.OpcionesBuscador
@@ -86,6 +87,7 @@ import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.QueryMap
+import retrofit2.http.Url
 
 /**
  * Endpoints de `/api/v1/` que usa la app. Contrato: `docs/api/openapi.yaml`.
@@ -129,7 +131,7 @@ interface EstuGuiaApi {
     @POST("admin/carreras/{id}/baja/")
     suspend fun darDeBajaCarrera(@Path("id") id: Int): CarreraGuardada
 
-    /** 15 publicaciones por página y las respuestas en moderación. */
+    /** 15 publicaciones por página y las respuestas denunciadas. */
     @GET("admin/moderacion/")
     suspend fun moderacion(@Query("filtro") filtro: String, @Query("page") pagina: Int): Moderacion
 
@@ -275,7 +277,14 @@ interface EstuGuiaApi {
     suspend fun responder(@Path("id") id: Int, @Body respuesta: NuevaRespuesta): AporteEnviado
 
     @POST("comunidad/publicaciones/{id}/denuncia/")
-    suspend fun denunciar(@Path("id") id: Int): DenunciaComunidad
+    suspend fun denunciar(@Path("id") id: Int, @Body denuncia: NuevaDenuncia): DenunciaComunidad
+
+    /**
+     * Foto de un autor (`autor_foto`): WebP de 256 × 256; 404 sin foto.
+     * Recibe la ruta con la versión (`/api/v1/comunidad/autores/7/foto/?v=2`).
+     */
+    @GET
+    suspend fun fotoAutor(@Url ruta: String): ResponseBody
 
     // --- Perfil -------------------------------------------------------
 

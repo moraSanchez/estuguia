@@ -15,6 +15,8 @@ data class Publicacion(
     @SerialName("relacion_nombre") val relacionNombre: String,
     /** Alias público («Lucía M.»). */
     val autor: String,
+    /** URL de su foto de perfil; null si no tiene (se ven las iniciales). */
+    @SerialName("autor_foto") val autorFoto: String? = null,
     val titulo: String,
     val texto: String,
     val instituto: InstitutoResena? = null,
@@ -43,6 +45,8 @@ data class Publicacion(
 data class RespuestaComunidad(
     val id: Int,
     val autor: String,
+    /** URL de su foto de perfil; null si no tiene (se ven las iniciales). */
+    @SerialName("autor_foto") val autorFoto: String? = null,
     val relacion: String,
     @SerialName("relacion_nombre") val relacionNombre: String,
     val texto: String,
@@ -91,6 +95,10 @@ data class VotoComunidad(
     val votada: Boolean,
     @SerialName("cantidad_votos") val cantidadVotos: Int,
 )
+
+/** Cuerpo de la denuncia: uno de `MOTIVOS_DENUNCIA`. */
+@Serializable
+data class NuevaDenuncia(val motivo: String)
 
 /** Schema `Denuncia`. */
 @Serializable
