@@ -318,8 +318,10 @@ class InstitutoViewSet(_CatalogoViewSet):
     def retrieve(self, request, *args, **kwargs):
         instituto = self.get_object()
         estadisticas_services.registrar_vista(request, instituto=instituto)
-        instituto.interesados = estadisticas_selectors.interes_instituto(
-            instituto
+        # Total sin umbral, como la ficha del sitio (la de carrera sí lo
+        # aplica).
+        instituto.interesados = (
+            estadisticas_selectors.personas_favoritos_instituto(instituto)
         )
         instituto.umbral = estadisticas_selectors.umbral_minimo()
         instituto.acepta_leads = interacciones_services.acepta_leads(

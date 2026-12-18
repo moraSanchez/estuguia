@@ -124,6 +124,27 @@ def test_solo_respuestas_denunciadas(equipo, administradora, estudiante):
     dato, = datos["respuestas"]
     assert datos["resumen"]["respuestas"] == 1
     assert dato["id"] == denunciada.pk
+    # Publicada: la app muestra «Desestimar denuncias».
+    assert (dato["estado"], dato["estado_nombre"]) == (
+        "publicada", "Publicada"
+    )
+    assert [d["motivo"] for d in dato["denuncias"]] == ["spam"]
+    assert dato["denuncias"][0]["creada_en"]
+
+
+def test_respuesta_oculta_por_el_umbral(equipo, administradora,
+                                        estudiante):
+    """En moderación por denuncias: la app muestra «Publicar»."""
+    publicacion = crear(estudiante, estado="publicada")
+    oculta = responder(publicacion, estudiante, estado="pendiente")
+    DenunciaRespuesta.objects.create(respuesta=oculta,
+                                     usuario=administradora, motivo="x")
+    DenunciaRespuesta.objects.create(respuesta=oculta, usuario=estudiante,
+                                     motivo="vieja", revisada=True)
+    dato, = equipo.get(URL).json()["respuestas"]
+    assert dato["estado"] == "pendiente"
+    assert dato["estado_nombre"] == "En moderación"
+    assert [d["motivo"] for d in dato["denuncias"]] == ["x"]
     assert dato["publicacion_titulo"] == "¿Turno noche?"
     assert dato["relacion_nombre"] == "Estudiante"
 

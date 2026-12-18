@@ -15,6 +15,7 @@ from rest_framework import generics, status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
@@ -24,9 +25,12 @@ from django.utils import timezone
 from apps.catalogo import selectors as catalogo_selectors
 from apps.cuentas import avatar, derechos
 from apps.cuentas.models import RangoEtario
+from apps.web.forms import ContrasenaForm
 
 from .serializers import (
     MAX_AREAS_INTERES,
+    CambioContrasenaSerializer,
+    ContrasenaSerializer,
     EliminarCuentaSerializer,
     FotoSerializer,
     OpcionesPerfilSerializer,
@@ -85,6 +89,55 @@ class OpcionesPerfilView(APIView):
             "frase_confirmacion": derechos.FRASE_CONFIRMACION,
         }
         return Response(OpcionesPerfilSerializer(datos).data)
+
+
+CONTRASENA_CAMBIADA = "Tu contraseña se actualizó."
+CONTRASENA_CREADA = (
+    "¡Listo! Ya podés ingresar también con tu email y contraseña."
+)
+
+
+class ContrasenaView(APIView):
+    """Tarjeta «Seguridad»: cambiar la contraseña o crear la primera.
+
+    Usa el mismo formulario que ``web:perfil_contrasena``. Los tokens de
+    la app siguen vigentes.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "autenticacion"
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Cambiar o crear mi contraseña",
+        description="Con contraseña (`tiene_contrasena: true`) pide "
+                    "`actual`, `nueva` y `repetida`; con una cuenta solo de "
+                    "Google, `nueva` y `repetida` (`actual` se ignora). "
+                    "400 con una lista de mensajes por campo, los mismos "
+                    "de la web. 10 intentos por minuto.",
+        request=ContrasenaSerializer,
+        responses={200: CambioContrasenaSerializer, 400: OpenApiResponse(
+            description="`{actual|nueva|repetida: [mensajes]}`")},
+    )
+    def post(self, request):
+        datos = request.data if hasattr(request.data, "get") else {}
+        tenia = request.user.has_usable_password()
+        form = ContrasenaForm(request.user, {
+            campo: str(datos.get(campo, ""))
+            for campo in ("actual", "nueva", "repetida")
+        })
+        if not form.is_valid():
+            return Response(
+                {campo: list(mensajes)
+                 for campo, mensajes in form.errors.items()},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        form.save()
+        return Response(CambioContrasenaSerializer({
+            "mensaje": CONTRASENA_CAMBIADA if tenia else CONTRASENA_CREADA,
+            "perfil": request.user,
+        }).data)
 
 
 class FotoView(APIView):

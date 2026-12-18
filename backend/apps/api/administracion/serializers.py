@@ -116,7 +116,19 @@ class PublicacionModeracionSerializer(_AporteModeracionSerializer):
 
 
 class RespuestaModeracionSerializer(_AporteModeracionSerializer):
+    """Solo llegan respuestas con denuncias sin revisar."""
+
     publicacion_titulo = serializers.CharField(source="publicacion.titulo")
+    estado = serializers.CharField(
+        help_text="`publicada` (botón «Desestimar denuncias») o `pendiente` "
+                  "(oculta por el umbral; botón «Publicar»). Las dos usan "
+                  "la acción `publicar`."
+    )
+    estado_nombre = serializers.CharField(source="get_estado_display")
+    denuncias = DenunciaPendienteSerializer(
+        source="denuncias_pendientes", many=True,
+        help_text="Solo las que falta revisar.",
+    )
 
 
 class FiltroPanelSerializer(serializers.Serializer):

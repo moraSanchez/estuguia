@@ -1,8 +1,10 @@
 """API de la Comunidad para la app (Bloque 7, decisión 04)."""
 import pytest
+from rest_framework.test import APIClient
 
 from django.urls import reverse
 
+from apps.catalogo.models import Carrera
 from apps.comunidad.models import Denuncia, Publicacion, Respuesta, Voto
 from apps.cuentas import avatar
 
@@ -48,15 +50,51 @@ def nueva(**extra):
     return datos
 
 
-class CompatibilidadTests:
-    def test_la_consulta_de_la_app_ignora_el_instituto(self, api, otra,
-                                                       instituto):
+class VinculosTests:
+    """Como el sitio: una consulta se vincula a un instituto con oferta o
+    a una carrera publicada (y así también a su instituto)."""
+
+    def test_instituto_sin_carreras_publicadas(self, api, otra, instituto):
         api.force_authenticate(otra)
         respuesta = api.post(
             LISTA, nueva(instituto_id=instituto.pk), format="json"
         )
+        assert respuesta.json() == {
+            "instituto": ["Elegí un instituto con carreras publicadas."]
+        }
+        assert not Publicacion.objects.exists()
+
+    def test_carrera_vincula_su_instituto(self, api, otra, carrera):
+        carrera.estado = Carrera.Estado.PUBLICADA
+        carrera.save()
+        api.force_authenticate(otra)
+        respuesta = api.post(LISTA, nueva(carrera_id=carrera.pk),
+                             format="json")
         assert respuesta.status_code == 201
-        assert respuesta.json()["publicacion"]["instituto"] is None
+        datos = respuesta.json()["publicacion"]
+        assert datos["carrera"] == {"id": carrera.pk,
+                                    "nombre": carrera.nombre}
+        assert datos["instituto"] == {"id": carrera.instituto_id,
+                                      "nombre": carrera.instituto.nombre}
+
+    def test_instituto_con_oferta(self, api, otra, carrera):
+        carrera.estado = Carrera.Estado.PUBLICADA
+        carrera.save()
+        api.force_authenticate(otra)
+        respuesta = api.post(
+            LISTA, nueva(instituto_id=carrera.instituto_id), format="json"
+        )
+        datos = respuesta.json()["publicacion"]
+        assert datos["instituto"]["id"] == carrera.instituto_id
+        assert datos["carrera"] is None
+
+    def test_carrera_no_publicada(self, api, otra, carrera):
+        api.force_authenticate(otra)
+        respuesta = api.post(LISTA, nueva(carrera_id=carrera.pk),
+                             format="json")
+        assert respuesta.json() == {
+            "carrera": ["Elegí una carrera publicada."]
+        }
 
 
 class FotoAutorTests:
@@ -181,20 +219,44 @@ def test_opciones(api, instituto):
     assert datos["institutos"] == [{"id": instituto.pk,
                                     "nombre": instituto.nombre}]
     assert "Trabajar y estudiar" in datos["temas_populares"]
-    assert datos["minimo_caracteres"] == 20
+    # Igual que el sitio: el detalle no pide un largo mínimo.
+    assert datos["minimo_caracteres"] == 1
+    # Sin carreras publicadas no hay nada para vincular a una consulta.
+    assert datos["institutos_consulta"] == datos["carreras_consulta"] == []
+    assert datos["motivos_denuncia"][2] == "Publicidad / Spam"
+    assert datos["filtro_guardadas"] == "guardadas"
+
+
+def test_opciones_para_vincular(api, carrera):
+    carrera.estado = Carrera.Estado.PUBLICADA
+    carrera.save()
+    datos = api.get(OPCIONES).json()
+    assert datos["institutos_consulta"] == [
+        {"id": carrera.instituto_id, "nombre": carrera.instituto.nombre}
+    ]
+    assert datos["carreras_consulta"] == [{
+        "id": carrera.pk, "nombre": carrera.nombre,
+        "instituto_id": carrera.instituto_id,
+    }]
 
 
 class PublicarTests:
     def test_pide_sesion(self, api):
         assert api.post(LISTA, nueva(), format="json").status_code == 401
 
-    def test_consulta_queda_en_moderacion(self, api_logueada, estudiante):
-        respuesta = api_logueada.post(LISTA, nueva(), format="json")
+    def test_consulta_se_publica_al_instante(self, api_logueada,
+                                             estudiante):
+        respuesta = api_logueada.post(
+            LISTA, nueva(texto="Corto"), format="json"
+        )
         assert respuesta.status_code == 201
         datos = respuesta.json()
-        assert datos["mensaje"].startswith("Publicación enviada.")
-        assert datos["publicacion"]["estado"] == "pendiente"
+        assert datos["mensaje"] == "Publicación publicada. Ya la ven todos."
+        assert datos["publicacion"]["estado"] == "publicada"
+        assert datos["publicacion"]["adjunto"] is None
         assert Publicacion.objects.get().autor == estudiante
+        # Ya la ven todos, también sin sesión.
+        assert APIClient().get(LISTA).json()["count"] == 1
 
     def test_resena(self, api_logueada, instituto):
         datos = nueva(tipo="resena", categoria="cursada",
@@ -210,7 +272,7 @@ class PublicarTests:
 
     @pytest.mark.parametrize("datos, campo", [
         ({"titulo": " "}, "titulo"),
-        ({"texto": "corto"}, "texto"),
+        ({"texto": " "}, "texto"),
         ({"categoria": ""}, "categoria"),
         ({"relacion": ""}, "relacion"),
         ({"normas": False}, "normas"),

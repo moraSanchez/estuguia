@@ -228,8 +228,9 @@ class _InteresMixin(serializers.Serializer):
 
     interesados = serializers.SerializerMethodField(
         help_text=(
-            "Personas que guardaron la carrera (o carreras del "
-            "instituto). null si no supera el umbral."
+            "Carrera: personas que la guardaron; null si no supera el "
+            "umbral. Instituto: personas que guardaron alguna de sus "
+            "carreras publicadas, siempre el total (también 0)."
         )
     )
     umbral = serializers.SerializerMethodField(
