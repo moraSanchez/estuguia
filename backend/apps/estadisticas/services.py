@@ -3,8 +3,10 @@
 Reglas:
 - Una vista por visitante y día (restricción única en la base): recargar
   la ficha no infla los indicadores.
-- No se cuentan bots ni pedidos automáticos (User-Agent, prefetch), ni
-  las visitas del equipo o de los lectores institucionales.
+- No se cuentan bots ni pedidos automáticos (User-Agent, prefetch). Solo
+  suman los visitantes sin sesión y las cuentas de estudiante: no el
+  equipo (staff, superusuario, administradora) ni las cuentas de los
+  institutos, tampoco en su propio instituto. Vale para la web y la API.
 - El visitante se guarda como un HMAC: para quien tiene sesión, de su id;
   para quien no, de IP + navegador + día. No se guarda la IP y la huella
   anónima cambia cada día, así que no permite seguir a nadie.
@@ -26,7 +28,8 @@ PATRON_BOT = re.compile(
     r"monitor|uptime|java/|go-http-client|okhttp|postman|insomnia",
     re.IGNORECASE,
 )
-ROLES_SIN_CONTEO = ("administradora", "lector_institucional")
+# Únicos roles con sesión que suman en las estadísticas.
+ROLES_CON_CONTEO = ("estudiante",)
 
 
 def es_automatizado(request):
@@ -42,14 +45,18 @@ def es_automatizado(request):
 
 
 def _es_interno(usuario):
-    return bool(
-        usuario is not None
-        and usuario.is_authenticated
-        and (
-            usuario.is_staff
-            or usuario.is_superuser
-            or usuario.rol in ROLES_SIN_CONTEO
-        )
+    """Cuenta con sesión que no suma: todo lo que no sea un estudiante.
+
+    Equipo de ESTUGUIA (staff, superusuario o administradora), cuentas de
+    los institutos y cualquier rol nuevo que se agregue. Sin sesión, no
+    es interno.
+    """
+    if usuario is None or not usuario.is_authenticated:
+        return False
+    return (
+        usuario.is_staff
+        or usuario.is_superuser
+        or getattr(usuario, "rol", None) not in ROLES_CON_CONTEO
     )
 
 
