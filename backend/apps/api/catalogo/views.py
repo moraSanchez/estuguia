@@ -140,7 +140,14 @@ class CarreraViewSet(_CatalogoViewSet):
             queryset = filtrar_carreras(
                 queryset, self._filtros(CarreraFiltroSerializer)
             )
-            return queryset.prefetch_related("ofertas__sede__localidad")
+            return queryset.prefetch_related(
+                Prefetch(
+                    "ofertas",
+                    queryset=OfertaSede.objects.select_related(
+                        "sede__localidad"
+                    ),
+                )
+            )
         return queryset.select_related("fuente").prefetch_related(
             Prefetch(
                 "ofertas",

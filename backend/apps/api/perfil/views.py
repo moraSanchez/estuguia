@@ -81,8 +81,7 @@ class OpcionesPerfilView(APIView):
     )
     def get(self, request):
         datos = {
-            "localidades": catalogo_selectors.localidades(),
-            "areas": catalogo_selectors.areas(),
+            **catalogo_selectors.opciones_perfil(),
             "rangos_etarios": [{"valor": v, "etiqueta": e}
                                for v, e in RangoEtario.choices],
             "max_areas_interes": MAX_AREAS_INTERES,

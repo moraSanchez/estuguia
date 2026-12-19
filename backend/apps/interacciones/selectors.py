@@ -31,7 +31,7 @@ def solicitudes_de(usuario):
     """Solicitudes de información, la más reciente primero."""
     return (
         Lead.objects.filter(usuario=usuario)
-        .select_related("carrera__instituto")
+        .select_related("carrera__instituto", "carrera__area")
         .order_by("-consentimiento_en", "-pk")
     )
 
@@ -44,7 +44,7 @@ def consultas_de(usuario):
     """
     return (
         Lead.objects.filter(usuario=usuario)
-        .select_related("carrera__instituto")
+        .select_related("carrera__instituto", "carrera__area")
         .annotate(
             sin_leer=Count(
                 "mensajes",
