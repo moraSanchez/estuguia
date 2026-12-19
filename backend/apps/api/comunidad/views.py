@@ -332,6 +332,7 @@ class OpcionesComunidadView(APIView):
         responses=OpcionesComunidadSerializer,
     )
     def get(self, request):
+        listas = catalogo_selectors.opciones_comunidad()
         datos = {
             "categorias": _opciones(selectors.CATEGORIAS),
             "categorias_consulta": _opciones(
@@ -340,17 +341,9 @@ class OpcionesComunidadView(APIView):
             "ordenes": _opciones(selectors.ETIQUETAS_ORDEN),
             "tipos": _opciones(Publicacion.Tipo.choices),
             "relaciones": _opciones(Relacion.choices),
-            "institutos": catalogo_selectors.institutos_para_resenas(),
-            "institutos_consulta": (
-                catalogo_selectors.institutos_con_oferta().only(
-                    "id", "nombre"
-                )
-            ),
-            "carreras_consulta": (
-                catalogo_selectors.carreras_para_consultas().only(
-                    "id", "nombre", "instituto_id", "instituto__nombre"
-                )
-            ),
+            "institutos": listas["institutos"],
+            "institutos_consulta": listas["con_oferta"],
+            "carreras_consulta": listas["carreras"],
             "temas_populares": selectors.TEMAS_POPULARES,
             "minimo_caracteres": MINIMO_CARACTERES,
             "motivos_denuncia": services.MOTIVOS_DENUNCIA,

@@ -5,6 +5,7 @@ delegan en ``apps.cuentas.servicios``, igual que la API.
 """
 from django import forms
 from django.contrib.auth import authenticate, password_validation
+from django.forms.models import ModelChoiceIteratorValue
 
 from apps.catalogo import selectors as catalogo_selectors
 from apps.catalogo.models import AreaEstudio, Localidad
@@ -433,12 +434,28 @@ class PublicacionForm(EditarPublicacionForm):
         self.fields["instituto"].queryset = (
             catalogo_selectors.institutos_para_resenas()
         )
-        self.fields["instituto"].widget.con_oferta = (
-            catalogo_selectors.institutos_con_oferta()
-        )
         self.fields["carrera"].queryset = (
             catalogo_selectors.carreras_para_consultas()
         )
+        if self.is_bound:
+            con_oferta = catalogo_selectors.institutos_con_oferta()
+        else:
+            # Formulario vacío (cada visita a la comunidad): las opciones
+            # salen de la caché. Al enviarlo se leen de la base.
+            listas = catalogo_selectors.opciones_comunidad()
+            con_oferta = listas["con_oferta"]
+            self._mostrar("instituto", listas["institutos"])
+            self._mostrar("carrera", listas["carreras"])
+        self.fields["instituto"].widget.con_oferta = con_oferta
+
+    def _mostrar(self, nombre, objetos):
+        """Opciones ya leídas, con la forma que arma ModelChoiceField."""
+        campo = self.fields[nombre]
+        campo.choices = [("", campo.empty_label)] + [
+            (ModelChoiceIteratorValue(objeto.pk, objeto),
+             campo.label_from_instance(objeto))
+            for objeto in objetos
+        ]
 
     def clean(self):
         datos = super().clean()

@@ -353,6 +353,24 @@ ESTADISTICAS_PROXIES_CONFIABLES = env.int(
 )
 
 # ---------------------------------------------------------------------
+# Caché en memoria de cada proceso
+# ---------------------------------------------------------------------
+# "catalogo" guarda datos públicos (ver apps/catalogo/cache.py). Va aparte
+# de "default", que cuenta los intentos de ingreso y de activación.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    },
+    "catalogo": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "catalogo",
+    },
+}
+# Rankings, totales y portada, y opciones de los formularios. 0 la apaga.
+CATALOGO_CACHE_SEGUNDOS = env.int("CATALOGO_CACHE_SEGUNDOS", default=300)
+LISTAS_CACHE_SEGUNDOS = env.int("LISTAS_CACHE_SEGUNDOS", default=3600)
+
+# ---------------------------------------------------------------------
 # Suscripción institucional con Mercado Pago (Checkout Pro, Sección 2.5)
 # ---------------------------------------------------------------------
 # Credenciales de la aplicación (Mercado Pago Developers > Tus
