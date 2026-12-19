@@ -4,8 +4,8 @@ import ar.com.estuguia.BuildConfig
 
 /**
  * Páginas de la web de EstuGuía que la app comparte. Se arman
- * desde la URL de la API configurada en el build, así sirven igual en
- * desarrollo local (`http://10.0.2.2:8000`) y en producción.
+ * desde la URL de la API configurada en el build (por defecto,
+ * `https://estuguia.onrender.com`).
  */
 object UrlsWeb {
 

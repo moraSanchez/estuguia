@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Solo en debug. Habilita HTTP (cleartext) para llegar al backend de
-    desarrollo por cualquiera de estas vías:
-    - 10.0.2.2: localhost de la PC visto desde el emulador.
-    - localhost / 127.0.0.1: con `adb reverse tcp:8000 tcp:8000`.
-    - La IP de la PC en la Wi-Fi (ej.: 192.168.1.83), para conectar el
-      celular directo, sin adb. Esa IP cambia según la red, por eso en debug
-      se permite HTTP hacia cualquier host (`estuguia.apiBaseUrl` en
-      `local.properties` decide adónde va la app).
+    Solo en debug. La app usa por defecto https://estuguia.onrender.com
+    (HTTPS). Se permite además HTTP (cleartext) hacia cualquier host, por si
+    `estuguia.apiBaseUrl` en `local.properties` apunta a un backend de
+    desarrollo.
     El build release no usa este archivo y sigue exigiendo HTTPS.
 -->
 <network-security-config>
