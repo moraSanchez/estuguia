@@ -12,7 +12,7 @@ from django.conf import settings
 from django.db.models import Count, F, Q
 from django.utils import timezone
 
-from apps.catalogo.cache import datos_publicos
+from apps.catalogo.cache import datos_publicos, listas_formulario
 from apps.catalogo.models import Carrera
 from apps.interacciones.models import Favorito
 
@@ -42,6 +42,11 @@ def umbral_minimo():
 
 def supera_umbral(cantidad):
     return cantidad >= umbral_minimo()
+
+
+def si_supera_umbral(cantidad):
+    """La cantidad, o None si no alcanza para mostrarse."""
+    return cantidad if supera_umbral(cantidad) else None
 
 
 @dataclass(frozen=True)
@@ -84,7 +89,11 @@ def zona_para(request, provincias_elegidas=()):
     if usuario is not None and usuario.is_authenticated and getattr(
         usuario, "localidad_id", None
     ):
-        return zona_de_localidad(usuario.localidad)
+        # En caché por localidad: la zona no depende de la persona.
+        return listas_formulario(
+            ("zona", usuario.localidad_id),
+            lambda: zona_de_localidad(usuario.localidad),
+        )
     elegidas = [p for p in provincias_elegidas if p]
     if len(elegidas) == 1:
         if elegidas[0] == "CABA":
@@ -198,8 +207,9 @@ def insignias(carreras, zona=TODA_LA_ZONA):
 # ---------------------------------------------------------------------
 def interes_carrera(carrera):
     """Personas que guardaron la carrera, o None si no supera el umbral."""
-    cantidad = Favorito.objects.filter(carrera=carrera).count()
-    return cantidad if supera_umbral(cantidad) else None
+    return si_supera_umbral(
+        Favorito.objects.filter(carrera=carrera).count()
+    )
 
 
 def personas_favoritos_instituto(instituto):
@@ -219,5 +229,4 @@ def personas_favoritos_instituto(instituto):
 def interes_instituto(instituto):
     """Como ``personas_favoritos_instituto``, o None si no supera el
     umbral (lo usa la API de la app)."""
-    cantidad = personas_favoritos_instituto(instituto)
-    return cantidad if supera_umbral(cantidad) else None
+    return si_supera_umbral(personas_favoritos_instituto(instituto))

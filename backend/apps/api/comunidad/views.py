@@ -91,18 +91,10 @@ def _publicacion_o_404(pk):
 
 def _contexto(request, publicaciones):
     """Lo que el serializer necesita saber de quien pide."""
-    ids = [p.pk for p in publicaciones]
-    usuario = request.user
     return {
         "request": request,
-        "usuario": usuario,
-        "votadas": selectors.ids_votados(usuario, ids),
-        "guardadas": selectors.ids_guardadas(usuario, ids),
-        "denunciadas": selectors.ids_denunciadas(usuario, ids),
-        "respuestas_denunciadas": selectors.ids_respuestas_denunciadas(
-            usuario,
-            [r.pk for p in publicaciones for r in p.respuestas_visibles],
-        ),
+        "usuario": request.user,
+        **selectors.marcas(publicaciones),
     }
 
 

@@ -56,10 +56,9 @@ def _cuenta_instituto(vista):
 
     @wraps(vista)
     def envoltura(request, *args, **kwargs):
-        respuesta = _sin_acceso_institucional(request)
-        if respuesta is not None:
-            return respuesta
         instituto = instituto_del_lector(request.user)
+        if instituto is None:
+            return _sin_acceso_institucional(request)
         return vista(request, instituto, *args, **kwargs)
 
     return envoltura

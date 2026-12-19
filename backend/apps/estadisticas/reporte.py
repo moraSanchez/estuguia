@@ -149,9 +149,10 @@ def _carreras(instituto, desde, hasta):
         .select_related("area").order_by("nombre")
     )
     del_periodo = EventoUso.objects.filter(dia__range=(desde, hasta))
+    # De todos los institutos: las de los otros son para comparar.
     por_carrera = {
         fila["carrera"]: fila
-        for fila in del_periodo.filter(carrera__in=carreras)
+        for fila in del_periodo.filter(carrera__isnull=False)
         .values("carrera")
         .annotate(
             vistas=Count("pk", filter=Q(tipo=Tipo.VISTA_CARRERA)),
@@ -161,11 +162,9 @@ def _carreras(instituto, desde, hasta):
             ),
         )
     }
-    vistas_globales = dict(
-        del_periodo.filter(tipo=Tipo.VISTA_CARRERA, carrera__isnull=False)
-        .values("carrera").annotate(n=Count("pk"))
-        .values_list("carrera", "n")
-    )
+    vistas_globales = {
+        pk: fila["vistas"] for pk, fila in por_carrera.items()
+    }
     filtro_zona = _zona_del_instituto(instituto)
     comparables = _comparables_por_area(instituto, carreras, filtro_zona)
     filas = []

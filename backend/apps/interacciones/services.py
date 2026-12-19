@@ -621,6 +621,12 @@ def consultas_del_instituto(instituto):
     return consultas
 
 
+def pendiente_del_instituto(lead):
+    """Si una de ``consultas_del_instituto`` espera al instituto: no la
+    abrió o tiene mensajes sin leer (regla de la función de abajo)."""
+    return lead.estado == Lead.Estado.ENVIADO or lead.sin_leer > 0
+
+
 def consultas_pendientes_del_instituto(instituto):
     """Consultas que el instituto no abrió o con mensajes sin leer."""
     if instituto is None:

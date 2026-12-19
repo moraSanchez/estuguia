@@ -3,11 +3,67 @@
 Las usan la API (``apps.api.cuenta``) y pueden usarlas las vistas web.
 Cada función devuelve solo lo de la persona indicada.
 """
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 
+from apps.catalogo.models import Carrera, Convenio
+
 from .models import Favorito, Lead, MensajeLead
+
+
+def _acepta_leads(instituto):
+    """Igual que ``services.acepta_leads``, dentro de otra consulta."""
+    return Exists(Convenio.objects.filter(
+        instituto=OuterRef(instituto),
+        estado=Convenio.Estado.VIGENTE,
+        tipo__in=Convenio.TIPOS_CON_LEADS,
+    ))
+
+
+def _personas(favoritos, campo):
+    """Personas distintas con ``favoritos``, agrupados por ``campo``."""
+    return Coalesce(Subquery(
+        favoritos.order_by().values(campo)
+        .annotate(n=Count("usuario", distinct=True)).values("n")
+    ), 0)
+
+
+def carreras_para_ficha(carreras, usuario):
+    """Suma a cada carrera lo que muestra su ficha, sin más consultas.
+
+    Anota ``personas_interesadas``, ``acepta_leads`` y, de ``usuario``,
+    ``es_favorita`` y ``tiene_lead_activo`` (False sin sesión).
+    """
+    from .services import LEADS_ACTIVOS
+
+    usuario_id = usuario.pk if usuario.is_authenticated else None
+    propios = {"carrera": OuterRef("pk"), "usuario_id": usuario_id}
+    return carreras.annotate(
+        personas_interesadas=_personas(
+            Favorito.objects.filter(carrera=OuterRef("pk")), "carrera"
+        ),
+        acepta_leads=_acepta_leads("instituto"),
+        es_favorita=Exists(Favorito.objects.filter(**propios)),
+        tiene_lead_activo=Exists(Lead.objects.filter(
+            **propios, estado__in=LEADS_ACTIVOS
+        )),
+    )
+
+
+def institutos_para_ficha(institutos):
+    """Como ``carreras_para_ficha``: ``personas_interesadas`` (en alguna
+    carrera publicada) y ``acepta_leads``."""
+    return institutos.annotate(
+        personas_interesadas=_personas(
+            Favorito.objects.filter(
+                carrera__instituto=OuterRef("pk"),
+                carrera__estado=Carrera.Estado.PUBLICADA,
+            ),
+            "carrera__instituto",
+        ),
+        acepta_leads=_acepta_leads("pk"),
+    )
 
 
 def favoritos_de(usuario):

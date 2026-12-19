@@ -121,7 +121,9 @@ class GuardadasTests:
     def test_guardar_y_quitar(self, estudiante, otra_persona):
         publicacion = _publicada(otra_persona)
         assert services.alternar_guardada(publicacion, estudiante) is True
-        assert selectors.ids_guardadas(estudiante, [publicacion.pk]) == {
+        assert selectors.marcas(
+            selectors.publicaciones(estudiante)
+        )["guardadas"] == {
             publicacion.pk
         }
         assert services.alternar_guardada(publicacion, estudiante) is False
