@@ -2,7 +2,16 @@
 
 **Estado: plan, sin ejecutar (2026-12-19).** Los comandos todavía no se
 probaron contra una base real: para eso está la etapa 2 (ensayo), que es
-obligatoria antes del corte.
+obligatoria antes del corte. La lectura de la base actual (etapa 1, paso 1)
+ya está hecha.
+
+| Base actual | Dato (2026-12-19) |
+|---|---|
+| Plan | Free, sin backups automáticos |
+| Región | São Paulo, `sa-east-1`, instancia Nano |
+| PostgreSQL | 17.11 |
+| Tamaño | 18 MB (el límite del plan es 500 MB) |
+| Extensión `vector` | en el esquema `public` |
 
 ## Por qué
 
@@ -48,80 +57,138 @@ proyecto nuevo y pasar los datos con `pg_dump` y `pg_restore`.
    se alojan ni a los proveedores. Conviene consultarlo con la dirección
    de la tesis y, si se cambia el texto, actualizar también la app
    (`ui/componentes/Legal.kt`).
-2. **Plan de Supabase.** El gratuito permite dos proyectos activos (los
-   pausados no cuentan) y 500 MB por base, y **no incluye backups
-   automáticos**. Hace falta un lugar libre para el proyecto nuevo.
+2. **Lugar en el plan Free.** Permite dos proyectos activos por persona,
+   sumando todas las organizaciones donde sea dueña o administradora (los
+   pausados no cuentan). Durante la migración hacen falta los dos. Con
+   18 MB, el tamaño no es un problema.
 3. **Día y hora.** El sitio queda fuera de servicio durante el corte. La
    duración sale del ensayo. Evitar los lunes a las 09:00 y las 00:10, que
    es cuando corren las tareas programadas.
 
 ## Etapa 1 — Preparación (no afecta al sitio)
 
-1. Instalar las herramientas de línea de comandos de PostgreSQL (`psql`,
-   `pg_dump`, `pg_restore`) en **versión 17 o posterior**, nunca menor que
-   la del servidor.
-2. En el **SQL Editor del proyecto actual**, anotar el resultado de:
+1. ~~Leer versión, tamaño y extensiones de la base actual.~~ Hecho. Falta
+   una sola consulta, en el **SQL Editor de São Paulo**:
 
    ```sql
-   SELECT version();
-   SELECT pg_size_pretty(pg_database_size(current_database()));
-   -- En qué esquema está cada extensión: importa para "vector"
-   SELECT e.extname, e.extversion, n.nspname
-   FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace;
-   -- Vistas, funciones, triggers o políticas creadas a mano (se espera 0,
-   -- salvo las funciones de la extensión vector)
-   SELECT 'vistas', count(*) FROM pg_views WHERE schemaname = 'public'
+   SELECT 'version de vector' AS dato, extversion AS valor
+   FROM pg_extension WHERE extname = 'vector'
    UNION ALL
-   SELECT 'politicas', count(*) FROM pg_policies WHERE schemaname = 'public'
+   SELECT 'vistas', count(*)::text FROM pg_views WHERE schemaname = 'public'
    UNION ALL
-   SELECT 'triggers', count(*) FROM pg_trigger t
+   SELECT 'politicas', count(*)::text
+   FROM pg_policies WHERE schemaname = 'public'
+   UNION ALL
+   SELECT 'triggers', count(*)::text FROM pg_trigger t
      JOIN pg_class c ON c.oid = t.tgrelid
      WHERE c.relnamespace = 'public'::regnamespace AND NOT t.tgisinternal;
    ```
 
-3. Crear el proyecto nuevo en **East US (North Virginia), `us-east-1`**.
-   Versión de Postgres igual o mayor que la actual. Guardar la contraseña
-   en un gestor, no en el repo.
-4. Desactivar la **Data API** del proyecto nuevo: ESTUGUIA no la usa.
-5. Crear la extensión **en el mismo esquema que en el proyecto actual**.
-   Si no coincide, la restauración falla al crear la columna de vectores:
+   Vistas, políticas y triggers tendrían que dar 0: el código no crea
+   ninguno. Si no, hay algo hecho a mano que conviene revisar.
+2. Instalar el cliente de **PostgreSQL 17** (17.11 o posterior). Descargar
+   el instalador de <https://www.postgresql.org/download/windows/> y marcar
+   **solo «Command Line Tools»**: no hace falta un servidor en la PC.
+3. **Hacer ya una copia de São Paulo** con `Copiar-Base` (más abajo). El
+   plan no tiene backups, así que sirve aunque no se migre.
+4. Crear el proyecto nuevo en **East US (North Virginia), `us-east-1`**,
+   con **PostgreSQL 17**. Si Supabase solo ofrece una versión mayor, parar
+   y revisar el plan; con una menor, no seguir. Guardar la contraseña en un
+   gestor, no en el repo.
+5. Desactivar la **Data API** del proyecto nuevo: ESTUGUIA no la usa.
+6. Crear `vector` en `public`, igual que en São Paulo. Correrlo en el **SQL
+   Editor de Virginia**, no activarla desde el panel, que puede ponerla en
+   otro esquema:
 
    ```sql
    CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
-   -- o WITH SCHEMA extensions, según lo anotado en el paso 2
+   SELECT n.nspname, e.extversion
+   FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
+   WHERE e.extname = 'vector';
    ```
 
-6. Copiar del botón **Connect** de cada proyecto el host y el usuario del
+   Tiene que decir `public` y una versión igual o mayor que la de São
+   Paulo. Si ya existía en otro esquema, `IF NOT EXISTS` no la mueve:
+   correr `ALTER EXTENSION vector SET SCHEMA public;`.
+7. Copiar del botón **Connect** de cada proyecto el host y el usuario del
    pooler. No armar el host a mano: el número de `aws-N-…` puede cambiar.
 
 > **No apuntar Render ni correr `migrate` en la base nueva antes de
 > restaurar.** Crearía las tablas vacías y la restauración fallaría. Ojo:
 > si el servicio tiene *Pre-Deploy Command*, un despliegue corre `migrate`.
 
-### Variables para los comandos
+### Archivos de trabajo
 
-En PowerShell, en una carpeta **fuera del repo**. `pg_dump` necesita el
-pooler de **sesión (puerto 5432)**; el de transacciones (6543) es solo
-para Django.
+Crear una carpeta **fuera del repo** con estos tres archivos. `pg_dump`
+necesita el pooler de **sesión (puerto 5432)**; el de transacciones (6543)
+es solo para Django.
+
+**`migracion.ps1`** (completar los cuatro datos entre `<>`). Las funciones
+se niegan a copiar o restaurar si la región no es la esperada.
 
 ```powershell
+$env:Path = "C:\Program Files\PostgreSQL\17\bin;$env:Path"
 $env:PGSSLMODE = "require"
 $env:PGCLIENTENCODING = "UTF8"
-$VIEJO = "host=<host-pooler-sao-paulo> port=5432 user=postgres.<ref-viejo> dbname=postgres"
-$NUEVO = "host=<host-pooler-virginia> port=5432 user=postgres.<ref-nuevo> dbname=postgres"
+$VIEJO = "host=aws-<N>-sa-east-1.pooler.supabase.com port=5432 user=postgres.<ref-viejo> dbname=postgres"
+$NUEVO = "host=aws-<N>-us-east-1.pooler.supabase.com port=5432 user=postgres.<ref-nuevo> dbname=postgres"
 
-# Pide la contraseña sin mostrarla ni dejarla en el historial. Correrla
-# cada vez que se cambia de base.
-function Set-ClavePg {
-    $c = Read-Host "Contraseña" -AsSecureString
+# Pide la clave sin mostrarla ni dejarla en el historial.
+function Pedir-Clave($base) {
+    $c = Read-Host "Clave de $base" -AsSecureString
     $env:PGPASSWORD = [Net.NetworkCredential]::new("", $c).Password
+}
+
+function Revisar($paso) {
+    if ($LASTEXITCODE -ne 0) { throw "FALLO: $paso. No seguir." }
+}
+
+# São Paulo: solo lee. Deja <nombre>.dump y <nombre>-viejo.txt
+function Copiar-Base($nombre) {
+    if ($VIEJO -notmatch "sa-east-1") { throw "VIEJO no es Sao Paulo" }
+    Pedir-Clave "SAO PAULO"
+    $reloj = [Diagnostics.Stopwatch]::StartNew()
+    pg_dump --dbname=$VIEJO --format=custom --schema=public `
+        --no-owner --no-privileges --file="$nombre.dump"
+    Revisar "pg_dump"
+    psql -X -q -At -v ON_ERROR_STOP=1 -d $VIEJO -f conteo.sql `
+        -o "$nombre-viejo.txt"
+    Revisar "conteo de Sao Paulo"
+    "Copia lista en $($reloj.Elapsed.TotalSeconds) s"
+}
+
+# Virginia: entra todo o no entra nada. Compara con São Paulo.
+function Restaurar-Base($nombre) {
+    if ($NUEVO -notmatch "us-east-1") { throw "NUEVO no es Virginia" }
+    Pedir-Clave "VIRGINIA"
+    $reloj = [Diagnostics.Stopwatch]::StartNew()
+    pg_restore --dbname=$NUEVO --schema=public --no-owner `
+        --no-privileges --single-transaction --exit-on-error "$nombre.dump"
+    Revisar "pg_restore"
+    psql -X -q -v ON_ERROR_STOP=1 -d $NUEVO -c "ANALYZE"
+    Revisar "analyze"
+    psql -X -q -At -v ON_ERROR_STOP=1 -d $NUEVO -f conteo.sql `
+        -o "$nombre-nuevo.txt"
+    Revisar "conteo de Virginia"
+    "Restauracion lista en $($reloj.Elapsed.TotalSeconds) s"
+    $dif = Compare-Object (Get-Content "$nombre-viejo.txt") `
+        (Get-Content "$nombre-nuevo.txt")
+    if ($dif) { $dif | Format-Table -AutoSize } else { "BASES IGUALES" }
+    Select-String "tablas sin RLS" "$nombre-nuevo.txt" |
+        ForEach-Object { $_.Line }
+}
+
+# Borra las tablas de Virginia, para repetir la restauración.
+function Vaciar-Virginia {
+    if ($NUEVO -notmatch "us-east-1") { throw "NUEVO no es Virginia" }
+    Pedir-Clave "VIRGINIA"
+    psql -X -v ON_ERROR_STOP=1 -d $NUEVO -f vaciar.sql
+    Revisar "vaciar"
 }
 ```
 
-### `conteo.sql`
-
-Guardar este archivo en la misma carpeta. Saca cantidad de filas y huella
-del contenido de cada tabla, para comparar las dos bases.
+**`conteo.sql`**: cantidad de filas y huella del contenido de cada tabla,
+para comparar las dos bases.
 
 ```sql
 SET timezone = 'UTC';
@@ -141,55 +208,8 @@ WHERE relnamespace = 'public'::regnamespace
   AND relkind IN ('r', 'p') AND NOT relrowsecurity;
 ```
 
-## Etapa 2 — Ensayo (no afecta al sitio)
-
-El sitio sigue andando con São Paulo. Se hace el recorrido completo y se
-**cronometra**.
-
-```powershell
-# 1. Copia de la base actual (solo lectura)
-Set-ClavePg   # la de São Paulo
-Measure-Command {
-  pg_dump --dbname=$VIEJO --format=custom --schema=public `
-    --no-owner --no-privileges --file=ensayo.dump
-}
-$LASTEXITCODE   # tiene que ser 0
-psql -X -q -At -v ON_ERROR_STOP=1 -d $VIEJO -f conteo.sql -o viejo.txt
-
-# 2. Restauración en Virginia: entra todo o no entra nada
-Set-ClavePg   # la de Virginia
-Measure-Command {
-  pg_restore --dbname=$NUEVO --schema=public --no-owner --no-privileges `
-    --single-transaction --exit-on-error ensayo.dump
-}
-$LASTEXITCODE   # tiene que ser 0
-psql -X -q -At -v ON_ERROR_STOP=1 -d $NUEVO -f conteo.sql -o nuevo.txt
-psql -X -d $NUEVO -c "ANALYZE"
-
-# 3. Comparación: sin salida = iguales
-Compare-Object (Get-Content viejo.txt) (Get-Content nuevo.txt)
-```
-
-- En el ensayo pueden diferir algunas tablas con movimiento (sesiones,
-  eventos de uso), porque el sitio sigue activo. En el corte, no.
-- `tablas sin RLS` tiene que dar **0** en la base nueva.
-
-**Probar Django contra la base nueva**, desde la PC y sin tocar el `.env`
-(las variables de la terminal le ganan al archivo):
-
-```powershell
-$env:DB_HOST = "<host-pooler-virginia>"; $env:DB_PORT = "6543"
-$env:DB_USER = "postgres.<ref-nuevo>"; $env:DB_PASSWORD = $env:PGPASSWORD
-$env:DB_NAME = "postgres"
-python manage.py migrate --check   # sin migraciones pendientes
-python manage.py runserver         # entrar, buscar, comunidad, fichas, foto
-```
-
-Si el `.env` define `DATABASE_URL`, esa variable gana: comentarla antes.
-Al terminar, **cerrar esa terminal**.
-
-**Vaciar la base nueva** para el corte. Verificar dos veces que sea el
-proyecto de Virginia, y correrlo en su SQL Editor:
+**`vaciar.sql`**: solo para Virginia, entre el ensayo y el corte. No toca
+la extensión `vector`.
 
 ```sql
 DO $$ DECLARE t text; BEGIN
@@ -199,8 +219,54 @@ DO $$ DECLARE t text; BEGIN
 END $$;
 ```
 
-**Se sigue solo si** los dos comandos terminaron en 0, la comparación
-cierra, Django anda y la duración es aceptable.
+## Etapa 2 — Ensayo (no afecta al sitio)
+
+El sitio sigue andando con São Paulo. En PowerShell, desde la carpeta de
+trabajo:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass   # solo para esta terminal
+. .\migracion.ps1          # el punto inicial es necesario
+Copiar-Base ensayo
+Restaurar-Base ensayo
+```
+
+- Si algo falla, dice `FALLO` y no hay que seguir. La restauración es una
+  sola transacción: si falla, Virginia queda como estaba.
+- En el ensayo pueden diferir algunas tablas con movimiento (sesiones,
+  eventos de uso), porque el sitio sigue activo. En el corte, no.
+- `tablas sin RLS` tiene que dar **0**.
+- `ANALYZE` puede avisar que saltea tablas del sistema: es normal.
+- Anotar los segundos. Con 18 MB, es probable que el corte dependa más de
+  los pasos a mano que de la copia.
+
+**Probar Django contra la base nueva**, en la misma terminal y sin tocar el
+`.env` (las variables de la terminal le ganan al archivo):
+
+```powershell
+$env:DB_HOST = "aws-<N>-us-east-1.pooler.supabase.com"
+$env:DB_PORT = "6543"
+$env:DB_USER = "postgres.<ref-nuevo>"
+$env:DB_PASSWORD = $env:PGPASSWORD   # la última pedida: la de Virginia
+$env:DB_NAME = "postgres"
+cd C:\ruta\al\repo\backend
+.venv\Scripts\python.exe manage.py migrate --check   # nada pendiente
+.venv\Scripts\python.exe manage.py runserver         # entrar, buscar, fichas
+```
+
+Si el `.env` define `DATABASE_URL`, esa variable gana: comentarla antes.
+Al terminar, **cerrar esa terminal**.
+
+**Vaciar Virginia** para el corte, en una terminal nueva:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+. .\migracion.ps1
+Vaciar-Virginia
+```
+
+**Se sigue solo si** no hubo fallos, la comparación cierra, Django anda y
+la duración es aceptable.
 
 ## Etapa 3 — Corte
 
@@ -222,8 +288,15 @@ cierra, Django anda y la duración es aceptable.
    Comprobar desde la PC que una escritura falla:
    `psql -X -d $VIEJO -c "CREATE TABLE public.prueba_ro (id int)"` tiene
    que dar *read-only transaction*. Si no falla, no seguir.
-5. Repetir los comandos del ensayo con `corte.dump`. La comparación tiene
-   que dar **sin diferencias**, y `tablas sin RLS`, 0.
+5. Copiar y restaurar, con Virginia ya vacía:
+
+   ```powershell
+   Copiar-Base corte
+   Restaurar-Base corte
+   ```
+
+   Tiene que decir **`BASES IGUALES`** y `tablas sin RLS|0`. Si no, volver
+   atrás.
 6. Guardar `corte.dump` en un lugar seguro y cifrado: tiene datos
    personales.
 7. En Render, cambiar las variables de base **con «Save only»**, en el Web
@@ -291,11 +364,12 @@ Después, reiniciar el servicio en Render para que abra conexiones nuevas.
 1. Actualizar `backend/.env` de Mora y de Agustina, y la PC que tenga
    tareas programadas de Windows.
 2. Dejar São Paulo en solo lectura **al menos dos semanas**. En el plan
-   gratuito se pausa solo por falta de uso, y se puede reactivar.
+   Free se pausa solo por falta de uso; se puede reactivar durante un año.
 3. Borrarlo recién cuando todo esté verificado y exista una copia guardada.
    Borrar un proyecto elimina también sus backups y **no se deshace**.
 4. Eliminar los `.dump` que no hagan falta y cerrar las terminales usadas.
-5. Si se sigue en el plan gratuito, programar un `pg_dump` periódico.
+5. Como el plan Free no tiene backups, hacer una copia periódica de
+   Virginia (por ejemplo, semanal) y guardarla fuera de la PC, cifrada.
 6. Anotar acá la fecha, la duración real y los tiempos medidos.
 
 ## Riesgos
@@ -303,11 +377,12 @@ Después, reiniciar el servicio en Render para que abra conexiones nuevas.
 | Riesgo | Cómo se evita |
 |---|---|
 | Escrituras en la base vieja durante el corte | Servicios suspendidos y base en solo lectura |
-| `vector` en otro esquema | Paso 2 de la etapa 1 |
+| `vector` en otro esquema | Control del paso 6 de la etapa 1 |
+| Copiar o restaurar en la base equivocada | `migracion.ps1` controla la región |
 | Tablas expuestas por la API de Supabase | Data API desactivada y control de RLS en 0 |
 | Un despliegue corre `migrate` antes de tiempo | «Save only» y restaurar antes de cambiar Render |
 | Una PC sigue usando la base vieja | Solo lectura, y etapa 5 |
-| La base supera los 500 MB del plan gratuito | Tamaño medido en la etapa 1 |
+| Sin backups automáticos (plan Free) | Copia antes de empezar y copias periódicas |
 
 ## Fuentes
 
