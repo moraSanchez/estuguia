@@ -179,7 +179,7 @@ internal fun ContactoInstituto(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    "🤝 Instituto con convenio: puede contactarte si se lo pedís.",
+                    "🤝 El instituto puede contactarte si se lo pedís.",
                     style = estiloFicha(11, FontWeight.SemiBold),
                     color = EstuColores.Emerald800,
                 )

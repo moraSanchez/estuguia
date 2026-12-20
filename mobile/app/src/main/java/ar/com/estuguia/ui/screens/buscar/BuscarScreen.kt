@@ -8,8 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -88,7 +86,6 @@ import ar.com.estuguia.ui.componentes.FormaTarjeta
 import ar.com.estuguia.ui.componentes.InsigniasPopularidad
 import ar.com.estuguia.ui.componentes.LogoIniciales
 import ar.com.estuguia.ui.componentes.PiePagina
-import ar.com.estuguia.ui.componentes.Pildora
 import ar.com.estuguia.ui.componentes.PuntoVerde
 import ar.com.estuguia.ui.componentes.fondoCielo
 import ar.com.estuguia.ui.formato.nombreModalidad
@@ -480,7 +477,6 @@ private fun SinResultados(onQuitarFiltros: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TarjetaInstituto(grupo: GrupoInstituto, navegacion: Navegacion) {
     val instituto = grupo.instituto
@@ -504,15 +500,8 @@ private fun TarjetaInstituto(grupo: GrupoInstituto, navegacion: Navegacion) {
                 grupo.ubicacion?.let { UbicacionInstituto(it.localidad, it.partido) }
             }
         }
-        FlowRow(
-            Modifier.padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        Box(Modifier.padding(top = 12.dp)) {
             EtiquetaGestion(instituto.gestion, instituto.gestionNombre)
-            if (instituto.convenioActivo) {
-                Pildora("Convenio · recibe consultas", EstuColores.Indigo50, EstuColores.Indigo600)
-            }
         }
         Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             grupo.carreras.forEach { carrera -> FilaCarrera(carrera) { navegacion.fichaCarrera(carrera.id) } }

@@ -67,10 +67,8 @@ private fun FichaInstituto(instituto: InstitutoFicha, navegacion: Navegacion) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     LogoIniciales(instituto.nombre)
                     Column(Modifier.weight(1f)) {
-                        val gestion = "Gestión ${instituto.gestionNombre.lowercase()}" +
-                            if (instituto.convenioActivo) " · Con convenio" else ""
                         Text(
-                            gestion.uppercase(),
+                            "Gestión ${instituto.gestionNombre}".uppercase(),
                             style = estiloFicha(10, FontWeight.Bold).copy(letterSpacing = 0.5.sp),
                             color = EstuColores.Brand700,
                             modifier = Modifier
