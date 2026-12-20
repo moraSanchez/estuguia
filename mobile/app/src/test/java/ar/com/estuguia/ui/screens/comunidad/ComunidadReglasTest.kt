@@ -93,7 +93,9 @@ class ComunidadReglasTest {
     fun loQueSeEnviaSegunElTipo() {
         val consulta = valida.copy(instituto = InstitutoResena(4, "ISFD 41"), puntaje = 5).aEnviar()
         assertEquals("cursada", consulta.categoria)
-        assertNull(consulta.institutoId)
+        // El instituto es opcional en una consulta; el puntaje es solo de las reseñas.
+        assertEquals(4, consulta.institutoId)
+        assertNull(valida.aEnviar().institutoId)
         assertNull(consulta.puntaje)
         val resena = valida.copy(tipo = Publicacion.TIPO_RESENA, instituto = InstitutoResena(4, "ISFD 41"), puntaje = 5).aEnviar()
         assertEquals("", resena.categoria)

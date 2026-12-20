@@ -101,6 +101,7 @@ class EditorCarreraReglasTest {
     fun `buscar una fuente sin acentos y por palabras`() {
         val opciones = json.decodeFromString<OpcionesEditor>(
             """{"areas": [], "tipos_fuente": [{"valor": "datos_abiertos", "etiqueta": "Datos abiertos"}], "modalidades": [],
+                "institutos": [],
                 "fuentes": [{"id": 1, "etiqueta": "Datos abiertos: Padrón 2027"},
                             {"id": 2, "etiqueta": "Sitio web: https://x.edu.ar"}]}""",
         ).fuentes.map { it.id to it.etiqueta }
