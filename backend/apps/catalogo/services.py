@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from django.utils import timezone
 
+from apps.trazabilidad.models import FuenteDato
 from apps.trazabilidad.services import (
     guardar_formset_auditado,
     instantanea,
@@ -17,7 +18,7 @@ from apps.trazabilidad.services import (
 )
 
 from . import selectors
-from .models import Carrera
+from .models import Carrera, PeriodoInscripcion
 
 
 @dataclass
@@ -196,6 +197,82 @@ def dar_de_baja_desde_editor(carrera, *, admin):
         Carrera.objects.filter(pk=carrera.pk), admin=admin
     )
     return f"«{carrera.nombre}» quedó dada de baja: ya no se muestra."
+
+
+# ---------------------------------------------------------------------
+# Períodos de inscripción en lote (comando cargar_periodos_inscripcion)
+# ---------------------------------------------------------------------
+@dataclass
+class ResultadoPeriodos:
+    """Resultado de ``cargar_periodos``: listas de carreras."""
+
+    cargadas: list = field(default_factory=list)
+    # Ya tenían ese mismo período.
+    sin_cambios: list = field(default_factory=list)
+    # Ya tenían otras fechas para el ciclo: se respetan.
+    con_otras_fechas: list = field(default_factory=list)
+    # No están publicadas.
+    no_publicadas: list = field(default_factory=list)
+
+
+@transaction.atomic
+def cargar_periodos(ids, *, ciclo, inicio, fin, tipo_fuente, documento,
+                    admin):
+    """Agrega el mismo período a varias carreras publicadas, con auditoría.
+
+    Solo agrega: si la carrera ya tiene un período de ese ciclo no lo toca,
+    así que se puede repetir. No renueva ``verificado_en``, porque no se
+    revisó el resto de la ficha. Lanza ``ValidationError`` si las fechas no
+    son válidas y ``Carrera.DoesNotExist`` si falta alguna carrera.
+    """
+    ids = set(ids)
+    carreras = list(
+        Carrera.objects.select_for_update(of=("self",))
+        .filter(pk__in=ids).select_related("instituto")
+        .prefetch_related("periodos_inscripcion")
+        .order_by("instituto__nombre", "nombre")
+    )
+    faltan = sorted(ids - {carrera.pk for carrera in carreras})
+    if faltan:
+        raise Carrera.DoesNotExist(
+            f"No existen las carreras {', '.join(map(str, faltan))}."
+        )
+    resultado = ResultadoPeriodos()
+    fuente = None
+    for carrera in carreras:
+        if carrera.estado != Carrera.Estado.PUBLICADA:
+            resultado.no_publicadas.append(carrera)
+            continue
+        del_ciclo = [
+            (p.fecha_inicio, p.fecha_fin)
+            for p in carrera.periodos_inscripcion.all()
+            if p.ciclo_lectivo == ciclo
+        ]
+        if (inicio, fin) in del_ciclo:
+            resultado.sin_cambios.append(carrera)
+            continue
+        if del_ciclo:
+            resultado.con_otras_fechas.append(carrera)
+            continue
+        if fuente is None:
+            datos = {
+                "tipo": tipo_fuente, "url_o_documento": documento,
+                "fecha_obtencion": timezone.localdate(),
+            }
+            fuente = FuenteDato.objects.filter(**datos).first()
+            if fuente is None:
+                fuente = FuenteDato(**datos)
+                fuente.full_clean()
+                fuente.save()
+        periodo = PeriodoInscripcion(
+            carrera=carrera, ciclo_lectivo=ciclo, fecha_inicio=inicio,
+            fecha_fin=fin, fuente=fuente,
+        )
+        periodo.full_clean()
+        periodo.save()
+        registrar_cambios(periodo, {}, admin=admin, fuente=fuente)
+        resultado.cargadas.append(carrera)
+    return resultado
 
 
 # ---------------------------------------------------------------------
