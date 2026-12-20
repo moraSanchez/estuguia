@@ -3,7 +3,7 @@
   {% for mensaje in mensajes_hilo %}
     <li class="flex {% if mensaje.remitente_tipo == soy %}justify-end{% else %}justify-start{% endif %}"{% if forloop.last %} id="ultimo-mensaje"{% endif %}>
       <div class="max-w-[85%] sm:max-w-[75%] flex flex-col {% if mensaje.remitente_tipo == soy %}items-end{% else %}items-start{% endif %}">
-        <span class="mb-1 px-1 text-[11px] font-semibold text-slate-500">{% if mensaje.remitente_tipo == soy %}Vos{% else %}{{ nombre_otro }}{% endif %}</span>
+        {% if mensaje.remitente_tipo == soy %}<span class="sr-only">Tu mensaje:</span>{% else %}<span class="mb-1 px-1 text-[11px] font-semibold text-slate-500">{{ nombre_otro }}</span>{% endif %}
         <div class="px-4 py-2.5 text-sm leading-relaxed whitespace-pre-line break-words shadow-sm
           {% if mensaje.remitente_tipo == soy %}rounded-2xl rounded-br-md btn-gradient-primary text-white
           {% else %}rounded-2xl rounded-bl-md bg-white border border-slate-200 text-slate-800{% endif %}">{{ mensaje.cuerpo }}</div>

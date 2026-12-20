@@ -38,7 +38,7 @@
                   <span class="mt-1.5 flex items-center justify-between gap-2">
                     {% include "web/parciales/estado_consulta.html" with lead=consulta %}
                     {% if consulta.sin_leer %}
-                      <span class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-5 text-center" title="Respuestas sin leer">{{ consulta.sin_leer }}<span class="sr-only"> sin leer</span></span>
+                      <span class="w-2.5 h-2.5 shrink-0 rounded-full bg-rose-500" title="{{ consulta.sin_leer }} sin leer"><span class="sr-only">{{ consulta.sin_leer }} sin leer</span></span>
                     {% endif %}
                   </span>
                 </span>
