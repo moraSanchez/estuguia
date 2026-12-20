@@ -69,6 +69,7 @@ import ar.com.estuguia.ui.screens.login.LoginScreen
 import ar.com.estuguia.ui.screens.perfil.PerfilScreen
 import ar.com.estuguia.ui.screens.registro.RegistroScreen
 import ar.com.estuguia.ui.screens.test.ResultadoTestScreen
+import ar.com.estuguia.ui.screens.test.TestConSesion
 import ar.com.estuguia.ui.screens.test.TestScreen
 import kotlin.reflect.KClass
 import kotlinx.coroutines.launch
@@ -118,9 +119,9 @@ data class RutaFichaInstituto(val id: Int)
 @Serializable
 object RutaTest
 
-/** `test-vocacional/resultados/<id>/`, o el último sin cuenta si `id` es null. */
+/** `test-vocacional/resultados/<id>/`. */
 @Serializable
-data class RutaResultadoTest(val id: Int? = null)
+data class RutaResultadoTest(val id: Int)
 
 @Serializable
 object RutaComunidad
@@ -251,7 +252,7 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
             override fun fichaCarrera(id: Int) = navController.navigate(RutaFichaCarrera(id))
             override fun fichaInstituto(id: Int) = navController.navigate(RutaFichaInstituto(id))
             override fun test() = navController.irAPestana(Pestana.Test)
-            override fun resultadoTest(id: Int?) = navController.navigate(RutaResultadoTest(id)) {
+            override fun resultadoTest(id: Int) = navController.navigate(RutaResultadoTest(id)) {
                 // Como el Post/Redirect/Get de la web: "atrás" vuelve al test, no a la carga.
                 popUpTo<RutaTest>()
                 launchSingleTop = true
@@ -403,8 +404,8 @@ fun EstuGuiaNavHost(contenedor: Contenedor) {
                 composable<RutaBuscar> { BuscarScreen() }
                 composable<RutaFichaCarrera> { FichaCarreraScreen() }
                 composable<RutaFichaInstituto> { FichaInstitutoScreen() }
-                composable<RutaTest> { TestScreen() }
-                composable<RutaResultadoTest> { ResultadoTestScreen() }
+                composable<RutaTest> { TestConSesion { TestScreen() } }
+                composable<RutaResultadoTest> { TestConSesion { ResultadoTestScreen() } }
                 composable<RutaComunidad> { ComunidadScreen() }
                 composable<RutaFavoritos> { FavoritosScreen() }
                 composable<RutaConsultas> { ConsultasScreen() }

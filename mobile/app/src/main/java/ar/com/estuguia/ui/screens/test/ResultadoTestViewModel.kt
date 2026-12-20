@@ -94,8 +94,7 @@ data class ResultadoUiState(
 
 class ResultadoTestViewModel(
     private val repositorio: TestRepository,
-    /** `null`: el último resultado sin cuenta, guardado en el teléfono. */
-    private val id: Int?,
+    private val id: Int,
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(ResultadoUiState())
@@ -112,8 +111,7 @@ class ResultadoTestViewModel(
         _estado.update { it.copy(carga = Carga.Cargando) }
         viewModelScope.launch {
             val carga = try {
-                val resultado = if (id != null) repositorio.resultado(id) else repositorio.ultimoInvitada()
-                if (resultado != null) Carga.Lista(resultado) else Carga.NoEncontrada
+                Carga.Lista(repositorio.resultado(id))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: HttpException) {
@@ -127,16 +125,11 @@ class ResultadoTestViewModel(
 
     /** "Regenerar análisis con IA": mismas áreas y carreras, el puntaje no cambia. */
     fun regenerar() {
-        val actual = (_estado.value.carga as? Carga.Lista)?.dato ?: return
-        if (_estado.value.regenerando) return
+        if (_estado.value.carga !is Carga.Lista || _estado.value.regenerando) return
         _estado.update { it.copy(regenerando = true) }
         viewModelScope.launch {
             try {
-                val regeneracion = if (id != null) {
-                    repositorio.regenerar(id)
-                } else {
-                    repositorio.regenerarInvitada(actual.ficha ?: return@launch)
-                }
+                val regeneracion = repositorio.regenerar(id)
                 _estado.update { it.copy(carga = Carga.Lista(regeneracion.test)) }
                 avisoRegeneracion(regeneracion)?.let { _avisos.send(it) }
             } catch (error: CancellationException) {

@@ -22,8 +22,8 @@ interface Navegacion {
     fun fichaInstituto(id: Int)
     fun test()
 
-    /** El resultado del test: guardado (`id`) o el último sin cuenta (`null`). */
-    fun resultadoTest(id: Int?)
+    /** Un resultado del historial del test. */
+    fun resultadoTest(id: Int)
 
     /** "Repetir test": vuelve a la presentación del test (no al resultado). */
     fun repetirTest()

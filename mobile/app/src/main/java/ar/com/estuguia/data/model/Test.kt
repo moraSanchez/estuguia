@@ -43,9 +43,6 @@ data class RespuestasTest(
 )
 
 @Serializable
-data class FichaInvitada(val ficha: String)
-
-@Serializable
 data class Dimension(
     val letra: String,
     val nombre: String,
@@ -102,12 +99,9 @@ data class Resultado(
 
 @Serializable
 data class ResultadoTest(
-    /** `null` sin sesión: no se guarda en la base. */
-    val id: Int? = null,
+    val id: Int,
     val fecha: String,
     val guardado: Boolean,
-    /** Solo sin sesión: se guarda en el teléfono para regenerar. */
-    val ficha: String? = null,
     @SerialName("puede_regenerar") val puedeRegenerar: Boolean,
     @SerialName("ia_restantes") val iaRestantes: Int,
     @SerialName("whatsapp_orientacion") val whatsappOrientacion: String,

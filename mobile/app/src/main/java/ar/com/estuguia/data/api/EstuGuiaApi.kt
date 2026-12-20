@@ -24,7 +24,6 @@ import ar.com.estuguia.data.model.EliminarCuentaRequest
 import ar.com.estuguia.data.model.EmailRequest
 import ar.com.estuguia.data.model.Favorito
 import ar.com.estuguia.data.model.FavoritoEstado
-import ar.com.estuguia.data.model.FichaInvitada
 import ar.com.estuguia.data.model.FuentesMonitoreo
 import ar.com.estuguia.data.model.GoogleRequest
 import ar.com.estuguia.data.model.GuardadaComunidad
@@ -84,7 +83,6 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -475,11 +473,10 @@ interface EstuGuiaApi {
     suspend fun cerrarConsulta(@Path("id") id: Int): ConsultaCerrada
 
     // --- Test vocacional ----------------------------------------------
-    // Sin sesión, `X-Dispositivo` (UUID anónimo del teléfono) cuenta el
-    // cupo diario de IA; con sesión va `null` y Retrofit no lo manda.
+    // Requiere sesión.
 
     @GET("test/cuestionario/")
-    suspend fun cuestionario(@Header(ENCABEZADO_DISPOSITIVO) dispositivo: String?): Cuestionario
+    suspend fun cuestionario(): Cuestionario
 
     /**
      * Calcula el puntaje (reglas fijas) y la devolución. 201; 400
@@ -487,16 +484,7 @@ interface EstuGuiaApi {
      * tardar mientras responde la IA (ver el tiempo de espera en [ClienteApi]).
      */
     @POST("test/resultado/")
-    suspend fun responderTest(
-        @Header(ENCABEZADO_DISPOSITIVO) dispositivo: String?,
-        @Body cuerpo: RespuestasTest,
-    ): ResultadoTest
-
-    @POST("test/resultado/regenerar/")
-    suspend fun regenerarInvitada(
-        @Header(ENCABEZADO_DISPOSITIVO) dispositivo: String?,
-        @Body cuerpo: FichaInvitada,
-    ): Regeneracion
+    suspend fun responderTest(@Body cuerpo: RespuestasTest): ResultadoTest
 
     @GET("test/resultados/")
     suspend fun historialTest(): List<ResultadoHistorial>
@@ -521,5 +509,3 @@ interface AuthRefreshApi {
     @POST("auth/token/refrescar/")
     fun refrescar(@Body cuerpo: TokenRefreshRequest): Call<TokenRefreshResponse>
 }
-
-const val ENCABEZADO_DISPOSITIVO = "X-Dispositivo"

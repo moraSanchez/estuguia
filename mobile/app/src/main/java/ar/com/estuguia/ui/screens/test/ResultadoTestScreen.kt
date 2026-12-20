@@ -782,21 +782,7 @@ private fun Acciones(test: ResultadoTest, navegacion: Navegacion) {
             modifier = Modifier.fillMaxWidth(),
         )
         BotonBlanco("Repetir test", Icons.Outlined.Replay, navegacion::repetirTest)
-        if (test.guardado) BotonBlanco("Ver mi historial", Icons.Outlined.History, navegacion::perfil)
-        if (!test.guardado) {
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = EstuColores.Brand600)) {
-                        append("Ingresá o creá tu cuenta")
-                    }
-                    append(" para guardar tus resultados en tu perfil.")
-                },
-                style = estilo(12),
-                color = EstuColores.Slate500,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clickable { navegacion.ingresar() },
-            )
-        }
+        BotonBlanco("Ver mi historial", Icons.Outlined.History, navegacion::perfil)
     }
 }
 

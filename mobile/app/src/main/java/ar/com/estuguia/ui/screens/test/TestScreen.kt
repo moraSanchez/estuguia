@@ -90,12 +90,13 @@ import ar.com.estuguia.ui.componentes.ErrorCarga
 import ar.com.estuguia.ui.componentes.FormaBoton
 import ar.com.estuguia.ui.componentes.FormaCaja
 import ar.com.estuguia.ui.componentes.FormaTarjeta
+import ar.com.estuguia.ui.componentes.InvitacionCuenta
 import ar.com.estuguia.ui.componentes.LocalMensajero
+import ar.com.estuguia.ui.componentes.PantallaPestana
 import ar.com.estuguia.ui.componentes.PiePagina
 import ar.com.estuguia.ui.componentes.TarjetaOrientacion
 import ar.com.estuguia.ui.componentes.fondoCielo
 import ar.com.estuguia.ui.navigation.LocalNavegacion
-import ar.com.estuguia.ui.navigation.Navegacion
 import ar.com.estuguia.ui.screens.favoritos.estilo
 import ar.com.estuguia.ui.screens.favoritos.estiloDisplay
 import ar.com.estuguia.ui.screens.fichas.Carga
@@ -105,6 +106,29 @@ import kotlinx.coroutines.launch
 
 /** Degradé de las opciones elegidas y de la barra (`from-brand-600 to-indigoSoft-600`). */
 private val DegradeHorizontal = Brush.horizontalGradient(listOf(EstuColores.Brand600, EstuColores.Indigo600))
+
+/**
+ * Puerta del test y de sus resultados: como la web, sin sesión no se
+ * entra. Al ingresar vuelve a esta pantalla y recién ahí se crea su
+ * ViewModel.
+ */
+@Composable
+fun TestConSesion(contenido: @Composable () -> Unit) {
+    val navegacion = LocalNavegacion.current
+    if (navegacion.logueada) {
+        contenido()
+    } else {
+        PantallaPestana {
+            InvitacionCuenta(
+                icono = Icons.Outlined.Explore,
+                titulo = "Ingresá para hacer el test vocacional",
+                texto = "Necesitás una cuenta para responderlo. Tu resultado queda guardado en tu perfil.",
+                onIniciarSesion = navegacion::ingresar,
+                onCrearCuenta = navegacion::registrarse,
+            )
+        }
+    }
+}
 
 /**
  * Test vocacional RIASEC (`web/test_vocacional.html` + `test.js`):
@@ -136,7 +160,7 @@ fun TestScreen(viewModel: TestViewModel = viewModel(factory = TestViewModel.Fact
         is Carga.Lista -> Box(Modifier.fillMaxSize().fondoCielo()) {
             when {
                 estado.analizando -> Analizando()
-                estado.paso == PRESENTACION -> Presentacion(carga.dato, estado, navegacion, viewModel::comenzar)
+                estado.paso == PRESENTACION -> Presentacion(carga.dato, viewModel::comenzar)
                 else -> Preguntas(carga.dato, estado, viewModel)
             }
         }
@@ -147,12 +171,7 @@ fun TestScreen(viewModel: TestViewModel = viewModel(factory = TestViewModel.Fact
 // Presentación
 // ---------------------------------------------------------------------
 @Composable
-private fun Presentacion(
-    cuestionario: Cuestionario,
-    estado: TestUiState,
-    navegacion: Navegacion,
-    onComenzar: () -> Unit,
-) {
+private fun Presentacion(cuestionario: Cuestionario, onComenzar: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(
             Modifier.padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 28.dp),
@@ -233,28 +252,6 @@ private fun Presentacion(
                         .border(1.dp, EstuColores.Amber100, FormaBoton)
                         .padding(12.dp),
                 )
-                if (!navegacion.logueada) {
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = EstuColores.Brand600)) {
-                                append("Ingresá")
-                            }
-                            append(" si querés guardar tu resultado en tu perfil.")
-                        },
-                        style = estilo(12),
-                        color = EstuColores.Slate500,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 16.dp).clickable { navegacion.ingresar() },
-                    )
-                    if (estado.hayUltimoResultado) {
-                        Text(
-                            "Ver tu último resultado",
-                            style = estilo(12, FontWeight.SemiBold),
-                            color = EstuColores.Brand600,
-                            modifier = Modifier.padding(top = 8.dp).clickable { navegacion.resultadoTest(null) },
-                        )
-                    }
-                }
                 BotonPrincipal(
                     texto = "Comenzar test",
                     onClick = onComenzar,

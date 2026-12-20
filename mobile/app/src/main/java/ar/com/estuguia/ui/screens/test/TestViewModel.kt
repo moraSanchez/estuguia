@@ -87,15 +87,13 @@ data class TestUiState(
     val modalidad: String = "",
     /** Esperando el resultado (pantalla "Analizando tu perfil…"). */
     val analizando: Boolean = false,
-    /** Sin cuenta: hay un último resultado guardado en el teléfono. */
-    val hayUltimoResultado: Boolean = false,
 ) {
     val respondidas: Int get() = respuestas.count { it != 0 }
 }
 
 /** Qué hacer después de un envío. */
 sealed interface EventoTest {
-    data class VerResultado(val id: Int?) : EventoTest
+    data class VerResultado(val id: Int) : EventoTest
     data class Mostrar(val aviso: Aviso) : EventoTest
 }
 
@@ -134,7 +132,6 @@ class TestViewModel(
             } catch (_: Exception) {
                 Carga.Error
             }
-            val ultimo = runCatching { repositorio.ultimoInvitada() != null }.getOrDefault(false)
             actualizar { estado ->
                 val total = (carga as? Carga.Lista)?.dato?.total
                 // Si cambió la cantidad de preguntas, lo respondido no sirve.
@@ -144,7 +141,7 @@ class TestViewModel(
                     estado.respuestas
                 }
                 val paso = if (respuestas === estado.respuestas) estado.paso else PRESENTACION
-                estado.copy(carga = carga, respuestas = respuestas, paso = paso, hayUltimoResultado = ultimo)
+                estado.copy(carga = carga, respuestas = respuestas, paso = paso)
             }
         }
     }
@@ -242,7 +239,6 @@ class TestViewModel(
         TestUiState(
             carga = it.carga,
             respuestas = List(it.respuestas.size) { 0 },
-            hayUltimoResultado = it.hayUltimoResultado,
         )
     }
 

@@ -1,10 +1,10 @@
 package ar.com.estuguia
 
 import android.app.Application
+import androidx.datastore.preferences.preferencesDataStoreFile
 import ar.com.estuguia.data.api.ClienteApi
 import ar.com.estuguia.data.local.Archivos
 import ar.com.estuguia.data.local.SesionStore
-import ar.com.estuguia.data.local.TestStore
 import ar.com.estuguia.data.repository.AdminRepository
 import ar.com.estuguia.data.repository.AuthRepository
 import ar.com.estuguia.data.repository.ComunidadRepository
@@ -27,6 +27,11 @@ class EstuGuiaApp : Application() {
 }
 
 class Contenedor(app: Application) {
+    init {
+        // Versiones anteriores guardaban acá el último test hecho sin cuenta.
+        app.preferencesDataStoreFile("test").delete()
+    }
+
     private val sesionStore = SesionStore(app)
     private val api = ClienteApi.crear(sesionStore)
 
@@ -35,7 +40,7 @@ class Contenedor(app: Application) {
     val fichasRepository = FichasRepository(api)
     val perfilRepository = PerfilRepository(api)
     val cuentaRepository = CuentaRepository(api, perfilRepository)
-    val testRepository = TestRepository(api, sesionStore, TestStore(app))
+    val testRepository = TestRepository(api)
     val archivos = Archivos(app)
     val comunidadRepository = ComunidadRepository(api)
     val adminRepository = AdminRepository(api, perfilRepository)
