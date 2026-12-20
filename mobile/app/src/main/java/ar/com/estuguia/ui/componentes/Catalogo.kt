@@ -250,11 +250,12 @@ fun CargandoPantalla(modifier: Modifier = Modifier) {
 }
 
 /**
- * Error de red al abrir una pantalla. En la web la página directamente
- * no carga; en la app se ofrece reintentar.
+ * Error al abrir una pantalla. En la web la página directamente no carga;
+ * en la app se ofrece reintentar. [mensaje]: lo que respondió el servidor,
+ * para no culpar a la conexión cuando sí contestó.
  */
 @Composable
-fun ErrorCarga(onReintentar: () -> Unit, modifier: Modifier = Modifier) {
+fun ErrorCarga(onReintentar: () -> Unit, modifier: Modifier = Modifier, mensaje: String? = null) {
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -262,14 +263,14 @@ fun ErrorCarga(onReintentar: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Icon(Icons.Outlined.CloudOff, null, tint = EstuColores.Slate400, modifier = Modifier.size(40.dp))
         Text(
-            "No pudimos conectarnos con EstuGuía",
+            if (mensaje == null) "No pudimos conectarnos con EstuGuía" else "No pudimos abrir esta pantalla",
             style = MaterialTheme.typography.titleLarge,
             color = EstuColores.Slate900,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp),
         )
         Text(
-            "Revisá tu conexión a internet e intentá de nuevo.",
+            mensaje ?: "Revisá tu conexión a internet e intentá de nuevo.",
             style = MaterialTheme.typography.bodyMedium,
             color = EstuColores.Slate500,
             textAlign = TextAlign.Center,

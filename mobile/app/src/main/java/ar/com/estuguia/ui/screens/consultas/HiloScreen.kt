@@ -101,7 +101,7 @@ fun HiloScreen(viewModel: HiloViewModel = viewModel(factory = HiloViewModel.Fact
 
     when (val carga = estado.carga) {
         Carga.Cargando -> CargandoPantalla()
-        Carga.Error -> ErrorCarga(onReintentar = viewModel::cargar)
+        Carga.Error -> ErrorCarga(onReintentar = viewModel::cargar, mensaje = estado.falla?.mensaje)
         Carga.NoEncontrada -> NoEncontrada("No encontramos esta consulta.", onVolver = { navegacion.buscar() })
         is Carga.Lista -> Hilo(carga.dato, estado, navegacion, viewModel)
     }

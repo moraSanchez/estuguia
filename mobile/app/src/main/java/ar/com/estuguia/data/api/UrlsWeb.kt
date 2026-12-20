@@ -23,4 +23,8 @@ object UrlsWeb {
     /** Ficha de instituto en la web, para "Compartir". */
     fun fichaInstituto(id: Int, apiBaseUrl: String = BuildConfig.API_BASE_URL): String =
         raizWeb(apiBaseUrl) + "institutos/$id/"
+
+    /** Bandeja del panel institucional, que está solo en la web (decisión 07). */
+    fun consultasDelInstituto(apiBaseUrl: String = BuildConfig.API_BASE_URL): String =
+        raizWeb(apiBaseUrl) + "panel/instituto/consultas/"
 }

@@ -23,4 +23,10 @@ class UrlsWebTest {
         assertEquals("https://estuguia.onrender.com/carreras/12/", UrlsWeb.fichaCarrera(12, base))
         assertEquals("https://estuguia.onrender.com/institutos/3/", UrlsWeb.fichaInstituto(3, base))
     }
+
+    @Test
+    fun bandejaDelInstituto() = assertEquals(
+        "https://estuguia.onrender.com/panel/instituto/consultas/",
+        UrlsWeb.consultasDelInstituto("https://estuguia.onrender.com/api/v1/"),
+    )
 }

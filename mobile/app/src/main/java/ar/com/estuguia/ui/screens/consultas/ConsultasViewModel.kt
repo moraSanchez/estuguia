@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import java.io.IOException
 
 /** `services.LARGO_MAXIMO_MENSAJE` del backend. */
 const val LARGO_MAXIMO_MENSAJE = 2000
@@ -82,14 +83,31 @@ fun avisoCerrada(cerrada: Boolean) = Aviso(
     TipoMensaje.Exito,
 )
 
-private suspend fun <T> pedirCarga(pedir: suspend () -> T): Carga<T> = try {
-    Carga.Lista(pedir())
+/** Por qué no se pudo abrir la pantalla cuando no fue la conexión. */
+data class Falla(
+    val mensaje: String,
+    /** El servidor no lo permite: a las cuentas de instituto las atiende la web. */
+    val sinPermiso: Boolean = false,
+)
+
+/** Null si no hubo respuesta del servidor: ahí sí es la conexión. */
+fun fallaDe(error: Exception): Falla? = when (error) {
+    is IOException -> null
+    else -> Falla(error.mensajeParaUsuario(), sinPermiso = (error as? HttpException)?.code() == 403)
+}
+
+private data class Pedido<T>(val carga: Carga<T>, val falla: Falla? = null)
+
+private suspend fun <T> pedirCarga(pedir: suspend () -> T): Pedido<T> = try {
+    Pedido(Carga.Lista(pedir()))
 } catch (error: CancellationException) {
     throw error
-} catch (error: HttpException) {
-    if (error.code() == 404) Carga.NoEncontrada else Carga.Error
-} catch (_: Exception) {
-    Carga.Error
+} catch (error: Exception) {
+    if (error is HttpException && error.code() == 404) {
+        Pedido(Carga.NoEncontrada)
+    } else {
+        Pedido(Carga.Error, fallaDe(error))
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -97,6 +115,8 @@ private suspend fun <T> pedirCarga(pedir: suspend () -> T): Carga<T> = try {
 // ---------------------------------------------------------------------
 data class ConsultasUiState(
     val carga: Carga<List<ConsultaLista>> = Carga.Cargando,
+    /** Con [Carga.Error]: null si fue la conexión. */
+    val falla: Falla? = null,
     val actualizando: Boolean = false,
 )
 
@@ -113,7 +133,10 @@ class ConsultasViewModel(private val cuenta: CuentaRepository) : ViewModel() {
 
     fun cargar() {
         _estado.update { it.copy(carga = Carga.Cargando) }
-        viewModelScope.launch { _estado.update { it.copy(carga = pedirCarga { cuenta.misConsultas() }) } }
+        viewModelScope.launch {
+            val pedido = pedirCarga { cuenta.misConsultas() }
+            _estado.update { it.copy(carga = pedido.carga, falla = pedido.falla) }
+        }
     }
 
     /** Al volver (por ejemplo, desde un hilo): los "sin leer" cambian. */
@@ -124,11 +147,11 @@ class ConsultasViewModel(private val cuenta: CuentaRepository) : ViewModel() {
     fun actualizar(deslizando: Boolean = false) {
         if (deslizando) _estado.update { it.copy(actualizando = true) }
         viewModelScope.launch {
-            val carga = pedirCarga { cuenta.misConsultas() }
+            val (carga, falla) = pedirCarga { cuenta.misConsultas() }
             _estado.update { estado ->
                 // Si falla la red se deja la lista que había.
                 val nueva = if (carga is Carga.Lista || estado.carga !is Carga.Lista) carga else estado.carga
-                estado.copy(carga = nueva, actualizando = false)
+                estado.copy(carga = nueva, falla = falla, actualizando = false)
             }
         }
     }
@@ -148,6 +171,8 @@ class ConsultasViewModel(private val cuenta: CuentaRepository) : ViewModel() {
 // ---------------------------------------------------------------------
 data class HiloUiState(
     val carga: Carga<ConsultaDetalle> = Carga.Cargando,
+    /** Con [Carga.Error]: null si fue la conexión. */
+    val falla: Falla? = null,
     val actualizando: Boolean = false,
     /** Lo que se está escribiendo; se conserva si el envío falla. */
     val texto: String = "",
@@ -175,7 +200,10 @@ class HiloViewModel(
 
     fun cargar() {
         _estado.update { it.copy(carga = Carga.Cargando) }
-        viewModelScope.launch { _estado.update { it.copy(carga = pedirCarga { cuenta.consulta(id) }) } }
+        viewModelScope.launch {
+            val pedido = pedirCarga { cuenta.consulta(id) }
+            _estado.update { it.copy(carga = pedido.carga, falla = pedido.falla) }
+        }
     }
 
     /** Al volver a la pantalla, como recargar la página de la web. */
@@ -186,10 +214,10 @@ class HiloViewModel(
     fun actualizar(deslizando: Boolean = false) {
         if (deslizando) _estado.update { it.copy(actualizando = true) }
         viewModelScope.launch {
-            val carga = pedirCarga { cuenta.consulta(id) }
+            val (carga, falla) = pedirCarga { cuenta.consulta(id) }
             _estado.update { estado ->
                 val nueva = if (carga is Carga.Lista || estado.carga !is Carga.Lista) carga else estado.carga
-                estado.copy(carga = nueva, actualizando = false)
+                estado.copy(carga = nueva, falla = falla, actualizando = false)
             }
         }
     }

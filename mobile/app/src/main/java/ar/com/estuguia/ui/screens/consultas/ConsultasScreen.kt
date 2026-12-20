@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ar.com.estuguia.data.api.UrlsWeb
 import ar.com.estuguia.data.model.ConsultaLista
 import ar.com.estuguia.ui.componentes.BotonPrincipal
 import ar.com.estuguia.ui.componentes.CargandoPantalla
@@ -66,7 +68,14 @@ fun ConsultasScreen(viewModel: ConsultasViewModel = viewModel(factory = Consulta
 
     when (val carga = estado.carga) {
         Carga.Cargando -> CargandoPantalla()
-        Carga.Error, Carga.NoEncontrada -> ErrorCarga(onReintentar = viewModel::cargar)
+        Carga.Error, Carga.NoEncontrada -> {
+            val falla = estado.falla
+            if (falla?.sinPermiso == true) {
+                BandejaEnLaWeb(falla.mensaje)
+            } else {
+                ErrorCarga(onReintentar = viewModel::cargar, mensaje = falla?.mensaje)
+            }
+        }
         is Carga.Lista -> PullToRefreshBox(
             isRefreshing = estado.actualizando,
             onRefresh = { viewModel.actualizar(deslizando = true) },
@@ -85,6 +94,38 @@ fun ConsultasScreen(viewModel: ConsultasViewModel = viewModel(factory = Consulta
                 PiePagina()
             }
         }
+    }
+}
+
+/** Cuentas de instituto: su bandeja está en el panel de la web. */
+@Composable
+private fun BandejaEnLaWeb(mensaje: String) {
+    val uri = LocalUriHandler.current
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Outlined.ChatBubbleOutline, null, tint = EstuColores.Brand600, modifier = Modifier.size(40.dp))
+        Text(
+            "Tu bandeja está en la web",
+            style = estiloDisplay(20),
+            color = EstuColores.Slate900,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        Text(
+            mensaje,
+            style = estilo(14),
+            color = EstuColores.Slate500,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
+        )
+        BotonPrincipal(
+            texto = "Abrir mi bandeja",
+            onClick = { runCatching { uri.openUri(UrlsWeb.consultasDelInstituto()) } },
+            icono = null,
+        )
     }
 }
 
