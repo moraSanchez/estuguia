@@ -113,7 +113,7 @@
               <th class="px-2 py-3">Estado</th>
               <th class="px-2 py-3 text-right">Mensajes</th>
               <th class="px-2 py-3">1.ª respuesta</th>
-              <th class="px-4 py-3 text-right">Detalle</th>
+              <th class="px-4 py-3"><span class="sr-only">Detalle</span></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
@@ -141,7 +141,7 @@
                 <td class="px-2 py-3 text-right text-slate-600">{{ lead.cantidad_mensajes }}</td>
                 <td class="px-2 py-3 text-slate-600 whitespace-nowrap">{% if lead.primera_respuesta %}{{ lead.primera_respuesta }}{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
-                  <a href="{% url 'admin:interacciones_lead_change' lead.pk %}" class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Ver en el admin</a>
+                  <a href="{% url 'web:panel_solicitud' lead.pk %}?next={{ request.get_full_path|urlencode }}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900">Ver más <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></a>
                 </td>
               </tr>
             {% empty %}
