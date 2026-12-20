@@ -84,7 +84,9 @@ def registrar_usuario(*, email, nombre, password, verificar_correo=False):
     La validación de las declaraciones la hace quien llama (serializer
     o formulario); acá se registran como aceptadas en este momento.
     Con ``verificar_correo`` la cuenta queda inactiva y se manda el
-    enlace de activación.
+    enlace de activación. Si el correo no sale (SMTP caído o sin
+    configurar), la cuenta queda igual pendiente y se puede pedir el
+    reenvío; ``usuario.activacion_enviada`` dice si salió.
     """
     usuario = Usuario.objects.create_user(
         email=email.lower(),
@@ -95,9 +97,13 @@ def registrar_usuario(*, email, nombre, password, verificar_correo=False):
         is_active=not verificar_correo,
         verificacion_pendiente=verificar_correo,
     )
+    usuario.activacion_enviada = False
     if verificar_correo:
-        _marcar_envio(usuario.email)
-        enviar_activacion(usuario)
+        usuario.activacion_enviada = _enviar_activacion_seguro(usuario)
+        # Solo cuenta para la espera del reenvío si el correo salió: si
+        # falló, se puede reintentar enseguida.
+        if usuario.activacion_enviada:
+            _marcar_envio(usuario.email)
     return usuario
 
 
@@ -179,14 +185,21 @@ def enviar_recuperacion_contrasena(email):
         "enlace": f"{settings.SITIO_URL}/cuenta/restablecer/{uid}/{token}/",
         "validez_minutos": settings.PASSWORD_RESET_TIMEOUT // 60,
     }
-    send_mail(
-        subject="ESTUGUIA · Recuperar tu contraseña",
-        message=render_to_string(
-            "cuentas/correos/recuperar_contrasena.txt", contexto
-        ),
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[usuario.email],
-    )
+    try:
+        send_mail(
+            subject="ESTUGUIA · Recuperar tu contraseña",
+            message=render_to_string(
+                "cuentas/correos/recuperar_contrasena.txt", contexto
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[usuario.email],
+        )
+    except Exception:
+        # Misma respuesta exista o no la cuenta: el fallo solo se registra.
+        logger.exception(
+            "No se pudo enviar la recuperación de contraseña a %s",
+            usuario.pk,
+        )
 
 
 def usuario_desde_enlace(uidb64, token):
@@ -242,6 +255,17 @@ def enviar_activacion(usuario):
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[usuario.email],
     )
+
+
+def _enviar_activacion_seguro(usuario):
+    """Como ``enviar_activacion``, pero registra el fallo y devuelve
+    ``False`` en vez de propagarlo."""
+    try:
+        enviar_activacion(usuario)
+    except Exception:
+        logger.exception("No se pudo enviar la activación a %s", usuario.pk)
+        return False
+    return True
 
 
 def usuario_de_token_activacion(token):
@@ -338,11 +362,7 @@ def reenviar_activacion(email):
     ).first()
     if usuario is None:
         return False, False
-    try:
-        enviar_activacion(usuario)
-    except Exception:
-        logger.exception("No se pudo reenviar la activación a %s",
-                         usuario.pk)
+    if not _enviar_activacion_seguro(usuario):
         return False, False
     return True, False
 

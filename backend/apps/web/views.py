@@ -900,6 +900,12 @@ def registrarse(request):
         usuario = form.save()
         # La cuenta queda pendiente: se activa con el enlace del correo.
         request.session[SESION_ACTIVACION] = usuario.email
+        if not usuario.activacion_enviada:
+            messages.warning(
+                request,
+                "Creamos tu cuenta, pero no pudimos mandarte el correo de "
+                "activación. Probá reenviarlo en unos minutos.",
+            )
         return redirect("web:activacion_enviada")
     return render(
         request,

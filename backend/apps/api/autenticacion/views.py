@@ -61,7 +61,9 @@ def _error(error, codigo_http=status.HTTP_400_BAD_REQUEST):
         "Como la web, la cuenta queda pendiente: se manda un enlace de "
         "activación por correo (se abre en el navegador) y después se "
         "inicia sesión. Si el correo ya tiene un registro pendiente, 400 "
-        "con `code: cuenta_pendiente`."
+        "con `code: cuenta_pendiente`. Si el correo no pudo salir, la "
+        "cuenta se crea igual con `correo_enviado: false` y se puede "
+        "pedir el reenvío."
     ),
     request=RegistroSerializer,
     responses={201: RegistroPendienteSerializer},
@@ -80,6 +82,7 @@ class RegistroView(_AutenticacionView):
             RegistroPendienteSerializer({
                 "pendiente": True,
                 "email": usuario.email,
+                "correo_enviado": usuario.activacion_enviada,
                 "espera_segundos": settings.ACTIVACION_REENVIO_SEGUNDOS,
                 "validez_horas": settings.ACTIVACION_VALIDEZ_HORAS,
             }).data,
