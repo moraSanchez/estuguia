@@ -65,7 +65,7 @@ def test_admin_usa_el_isotipo_y_los_iconos(cliente_admin):
 
 def test_texto_de_la_marca_con_tilde(client):
     html = client.get(reverse("web:inicio")).content.decode()
-    assert "EstuGuía — Tu carrera terciaria ideal" in html
+    assert "<title>EstuGuía</title>" in html
     assert 'Estu<span class="text-brand-600">Guía</span>' in html
     assert "EstuGuía. Hecho en Argentina." in html
     assert "EstuGuia" not in html
