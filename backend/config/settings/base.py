@@ -240,10 +240,23 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 DEFAULT_FROM_EMAIL = env(
     "DEFAULT_FROM_EMAIL", default="ESTUGUIA <no-responder@estuguia.ar>"
 )
+
+
+def simular_envio(valor):
+    """Solo un «no» explícito habilita el envío real.
+
+    ``env.bool`` toma como False un valor vacío o mal escrito, y saldrían
+    correos a los institutos sin querer.
+    """
+    return valor.strip().lower() not in ("false", "0", "no", "off")
+
+
 # Modo desarrollo: los correos a los institutos se simulan (no sale
 # ninguno) y la solicitud sigue su curso como si se hubieran enviado. Los
 # correos a las personas usuarias y al equipo no cambian.
-LEADS_ENVIO_SIMULADO = env.bool("LEADS_ENVIO_SIMULADO", default=True)
+LEADS_ENVIO_SIMULADO = simular_envio(
+    env.str("LEADS_ENVIO_SIMULADO", default="True")
+)
 
 # ---------------------------------------------------------------------
 # IA (Gemini detrás de la capa de abstracción de apps/vocacional/ia/)

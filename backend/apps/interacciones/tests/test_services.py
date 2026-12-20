@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.catalogo.models import Carrera, Convenio
 from apps.interacciones import services
 from apps.interacciones.models import Lead
+from config.settings.base import simular_envio
 
 pytestmark = pytest.mark.django_db
 
@@ -184,6 +185,17 @@ class RevocacionTests:
         lead = Lead.objects.create(usuario=estudiante, carrera=publicada)
         assert services.revocar_consentimiento(lead)
         assert mail.outbox == []
+
+
+@pytest.mark.parametrize("valor, simula", [
+    ("True", True), ("1", True),
+    # Vacío o mal escrito: ante la duda no sale ningún correo.
+    ("", True), ("Ture", True), ("Si", True),
+    ("False", False), (" false ", False), ("0", False), ("no", False),
+    ("off", False),
+])
+def test_solo_un_no_explicito_habilita_el_envio_real(valor, simula):
+    assert simular_envio(valor) is simula
 
 
 class EnvioSimuladoTests:
