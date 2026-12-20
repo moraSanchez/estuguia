@@ -62,7 +62,7 @@ PLANES = {
     Plan.BASICO: PlanInstitucional(
         codigo=Plan.BASICO,
         nombre="Básico",
-        resumen="Presencia verificada en ESTUGUIA, sin costo.",
+        resumen="Presencia verificada en EstuGuía, sin costo.",
         beneficios=(
             Beneficio(
                 "Ficha verificada con la información que envía el "

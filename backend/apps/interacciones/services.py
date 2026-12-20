@@ -187,7 +187,7 @@ def solicitar_informacion(usuario, carrera, *, consentimiento, consulta=""):
         raise SolicitudNoPermitida("La carrera no está disponible.")
     if not acepta_leads(carrera.instituto):
         raise SolicitudNoPermitida(
-            "Este instituto todavía no recibe solicitudes desde ESTUGUIA. "
+            "Este instituto todavía no recibe solicitudes desde EstuGuía. "
             "Usá sus canales oficiales de contacto."
         )
     existente = lead_activo(usuario, carrera)
@@ -535,7 +535,7 @@ def enviar_mensaje_estudiante(lead, usuario, cuerpo):
         convenio = convenio_para_leads(lead.carrera.instituto)
         if convenio is None:
             raise MensajeNoPermitido(
-                "El instituto ya no recibe consultas desde ESTUGUIA. Usá "
+                "El instituto ya no recibe consultas desde EstuGuía. Usá "
                 "sus canales oficiales de contacto."
             )
         mensaje = MensajeLead.objects.create(

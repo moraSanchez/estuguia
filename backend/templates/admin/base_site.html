@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load i18n static %}
 {% comment %}
-  Panel de administración con la identidad visual de ESTUGUIA (sistema
+  Panel de administración con la identidad visual de EstuGuía (sistema
   visual del wireframe 2026: Inter + Plus Jakarta Sans, marca azul con
   acento índigo, neutros slate, píldoras y tarjetas redondeadas).
   Los estilos están en static/admin/css/estuguia_admin.css.
@@ -9,9 +9,9 @@
   navegador no siga usando la copia en caché.
 {% endcomment %}
 
-{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"ESTUGUIA" }}{% endblock %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"EstuGuía" }}{% endblock %}
 
-{% comment %}El sitio de ESTUGUIA es solo claro: se desactiva el modo oscuro del admin.{% endcomment %}
+{% comment %}El sitio de EstuGuía es solo claro: se desactiva el modo oscuro del admin.{% endcomment %}
 {% block dark-mode-vars %}{% endblock %}
 
 {% block extrahead %}

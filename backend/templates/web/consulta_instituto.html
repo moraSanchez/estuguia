@@ -1,7 +1,7 @@
 {% extends "web/base.html" %}
 {% load static %}
 
-{% block titulo %}Consulta de {% if disponible %}{{ lead.usuario.nombre }}{% else %}ESTUGUIA{% endif %} | EstuGuía{% endblock %}
+{% block titulo %}Consulta de {% if disponible %}{{ lead.usuario.nombre }}{% else %}EstuGuía{% endif %} | EstuGuía{% endblock %}
 {% block head %}<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="same-origin">{% endblock %}
 {# El instituto no usa las pestañas del sitio: sin barra inferior en el celular. #}
 {% block menu_movil %}{% endblock %}
@@ -65,7 +65,7 @@
                 <dd class="mt-0.5">{% include "web/parciales/estado_consulta.html" %}</dd>
               </div>
             </dl>
-            <p class="px-4 sm:px-5 pb-4 text-[11px] leading-snug text-slate-500">Datos compartidos solo para responder esta consulta, según el convenio con ESTUGUIA y la Ley 25.326. No reenvíen este enlace.</p>
+            <p class="px-4 sm:px-5 pb-4 text-[11px] leading-snug text-slate-500">Datos compartidos solo para responder esta consulta, según el convenio con EstuGuía y la Ley 25.326. No reenvíen este enlace.</p>
           </details>
         </aside>
 

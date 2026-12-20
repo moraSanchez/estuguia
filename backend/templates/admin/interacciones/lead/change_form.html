@@ -18,7 +18,7 @@
 {% endblock %}
 
 {# Pestaña del navegador sin el texto crudo del objeto (correo incluido). #}
-{% block title %}{% if auditoria %}Solicitud #{{ original.pk }} | {{ site_title|default:"ESTUGUIA" }}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block title %}{% if auditoria %}Solicitud #{{ original.pk }} | {{ site_title|default:"EstuGuía" }}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block bodyclass %}{{ block.super }} eg-lead-pagina{% endblock %}
 

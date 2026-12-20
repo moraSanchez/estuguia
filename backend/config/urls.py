@@ -10,8 +10,8 @@ from django.shortcuts import redirect
 from django.templatetags.static import static
 from django.urls import include, path
 
-admin.site.site_header = "ESTUGUIA · Administración"
-admin.site.site_title = "ESTUGUIA"
+admin.site.site_header = "EstuGuía · Administración"
+admin.site.site_title = "EstuGuía"
 admin.site.index_title = "Panel de administración"
 
 

@@ -53,6 +53,6 @@ def eliminar_cuenta(request):
     messages.success(
         request,
         "Eliminamos tu cuenta y tus datos personales. ¡Gracias por haber "
-        "usado ESTUGUIA!",
+        "usado EstuGuía!",
     )
     return redirect("web:inicio")

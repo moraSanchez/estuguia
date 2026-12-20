@@ -121,7 +121,7 @@ class RegistroForm(forms.Form):
         label="Declaro tener 18 años cumplidos",
         widget=forms.CheckboxInput(attrs={"class": CHECKBOX}),
         error_messages={
-            "required": "ESTUGUIA es solo para personas mayores de 18 años."
+            "required": "EstuGuía es solo para personas mayores de 18 años."
         },
     )
     acepta_terminos = forms.BooleanField(

@@ -1,5 +1,6 @@
 """Ícono de la app: favicon, ícono de iOS y manifiesto web."""
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -69,3 +70,24 @@ def test_texto_de_la_marca_con_tilde(client):
     assert 'Estu<span class="text-brand-600">Guía</span>' in html
     assert "EstuGuía. Hecho en Argentina." in html
     assert "EstuGuia" not in html
+
+
+@pytest.mark.parametrize("vista, titulo", [
+    ("terminos", "Términos y Condiciones"),
+    ("privacidad", "Política de privacidad"),
+    ("recuperar_contrasena", "Recuperar contraseña"),
+])
+def test_titulos_con_la_marca_unificada(client, vista, titulo):
+    html = client.get(reverse(f"web:{vista}")).content.decode()
+    assert f"<title>{titulo} | EstuGuía</title>" in html
+
+
+def test_plantillas_sin_la_marca_en_mayusculas():
+    """La marca visible es «EstuGuía» (el nombre del logo no cuenta)."""
+    plantillas = Path(settings.BASE_DIR, "templates").rglob("*.html")
+    con_marca_vieja = [
+        plantilla.name for plantilla in plantillas
+        if re.search(r"(?<!logo_)(ESTUGUIA|EstuGuia)",
+                     plantilla.read_text(encoding="utf-8"))
+    ]
+    assert con_marca_vieja == []
