@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -500,20 +501,7 @@ private fun TarjetaInstituto(grupo: GrupoInstituto, navegacion: Navegacion) {
                     color = EstuColores.Slate900,
                     modifier = Modifier.clickable { navegacion.fichaInstituto(instituto.id) },
                 )
-                grupo.ubicacion?.let { ubicacion ->
-                    Row(
-                        Modifier.padding(top = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(Icons.Outlined.Place, null, tint = EstuColores.Slate500, modifier = Modifier.size(14.dp))
-                        Text(
-                            "${ubicacion.localidad} · ${ubicacion.partido}",
-                            style = estilo(14),
-                            color = EstuColores.Slate500,
-                        )
-                    }
-                }
+                grupo.ubicacion?.let { UbicacionInstituto(it.localidad, it.partido) }
             }
         }
         FlowRow(
@@ -529,6 +517,40 @@ private fun TarjetaInstituto(grupo: GrupoInstituto, navegacion: Navegacion) {
         Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             grupo.carreras.forEach { carrera -> FilaCarrera(carrera) { navegacion.fichaCarrera(carrera.id) } }
         }
+    }
+}
+
+/**
+ * «Localidad · Partido» siempre en una línea, con el pin a su altura. Si no
+ * entra se acorta la localidad, así el partido o la comuna se lee entero.
+ */
+@Composable
+private fun UbicacionInstituto(localidad: String, partido: String) {
+    Row(
+        Modifier.padding(top = 4.dp).semantics(mergeDescendants = true) { },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.Place,
+            contentDescription = null,
+            tint = EstuColores.Slate500,
+            modifier = Modifier.padding(end = 4.dp).size(14.dp),
+        )
+        Text(
+            localidad,
+            style = estilo(13),
+            color = EstuColores.Slate500,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(
+            " · $partido",
+            style = estilo(13),
+            color = EstuColores.Slate500,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
