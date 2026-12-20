@@ -291,12 +291,15 @@ private fun Burbuja(mensaje: Mensaje, nombreOtro: String) {
             Modifier.fillMaxWidth(0.85f),
             horizontalAlignment = if (propio) Alignment.End else Alignment.Start,
         ) {
-            Text(
-                if (propio) "Vos" else nombreOtro,
-                style = estilo(11, FontWeight.SemiBold),
-                color = EstuColores.Slate500,
-                modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 4.dp),
-            )
+            // Los propios se reconocen por el lado y el color.
+            if (!propio) {
+                Text(
+                    nombreOtro,
+                    style = estilo(11, FontWeight.SemiBold),
+                    color = EstuColores.Slate500,
+                    modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 4.dp),
+                )
+            }
             Text(
                 mensaje.cuerpo,
                 style = estilo(14, alto = 1.625f),

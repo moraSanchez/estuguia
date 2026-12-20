@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -205,16 +203,10 @@ private fun FilaConsulta(consulta: ConsultaLista, onAbrir: () -> Unit) {
             ) {
                 EstadoConsulta(consulta.estado, consulta.estadoNombre)
                 if (consulta.sinLeer > 0) {
-                    Text(
-                        consulta.sinLeer.toString(),
-                        style = estilo(10, FontWeight.Bold, 2f),
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .heightIn(min = 20.dp)
-                            .widthIn(min = 20.dp)
+                    Box(
+                        Modifier
+                            .size(10.dp)
                             .background(EstuColores.Rose500, CircleShape)
-                            .padding(horizontal = 6.dp)
                             .semantics { contentDescription = "${consulta.sinLeer} sin leer" },
                     )
                 }

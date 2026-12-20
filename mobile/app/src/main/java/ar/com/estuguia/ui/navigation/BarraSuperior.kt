@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -37,7 +36,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,7 +98,7 @@ fun BarraSuperior(
                         activo = seccion == SeccionCuenta.Consultas,
                         colorActivo = EstuColores.Brand600,
                         anillo = EstuColores.Brand200,
-                        contador = sinLeer,
+                        conAviso = sinLeer > 0,
                         onClick = onConsultas,
                     )
                     BotonRedondo(
@@ -166,7 +164,7 @@ private fun BotonRedondo(
     colorActivo: Color,
     anillo: Color,
     onClick: () -> Unit,
-    contador: Int = 0,
+    conAviso: Boolean = false,
 ) {
     Box {
         Box(
@@ -187,19 +185,15 @@ private fun BotonRedondo(
                 modifier = Modifier.size(16.dp),
             )
         }
-        if (contador > 0) {
-            Text(
-                contador.toString(),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 14.sp),
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
+        if (conAviso) {
+            // Solo un punto: la cantidad se lee en la descripción del botón.
+            Box(
+                Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 2.dp, y = (-2).dp)
-                    .border(2.dp, Color.White, CircleShape)
-                    .background(EstuColores.Rose500, CircleShape)
-                    .widthIn(min = 18.dp)
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .size(12.dp)
+                    .background(Color.White, CircleShape)
+                    .padding(2.dp)
+                    .background(EstuColores.Rose500, CircleShape),
             )
         }
     }
