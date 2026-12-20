@@ -11,6 +11,7 @@ from . import (
     views_institucional,
     views_monitoreo,
     views_planes,
+    views_solicitudes,
     views_test,
 )
 
@@ -177,6 +178,11 @@ urlpatterns = [
         "panel/monitoreo/",
         views_monitoreo.panel_monitoreo,
         name="panel_monitoreo",
+    ),
+    path(
+        "panel/solicitudes/",
+        views_solicitudes.panel_solicitudes,
+        name="panel_solicitudes",
     ),
     path(
         "comunidad/respuestas/<int:pk>/editar/",

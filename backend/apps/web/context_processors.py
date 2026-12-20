@@ -16,6 +16,7 @@ PESTANAS = {
     "panel": "panel",
     "panel_moderacion": "panel",
     "panel_monitoreo": "panel",
+    "panel_solicitudes": "panel",
     "panel_instituto": "panel",
     "panel_instituto_consultas": "panel",
     "panel_instituto_consulta": "panel",

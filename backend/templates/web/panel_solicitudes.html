@@ -1,0 +1,170 @@
+{% extends "web/base.html" %}
+
+{% block titulo %}Solicitudes de información | EstuGuía{% endblock %}
+
+{% block contenido %}
+<main id="solicitudes" class="flex-1 bg-slate-50">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-28 md:pb-16 space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div class="min-w-0">
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+          <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Panel de administración
+        </span>
+        <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Solicitudes de información</h1>
+        <p class="mt-2 text-sm text-slate-600 max-w-xl">Seguí los leads que generan los estudiantes hacia los institutos con convenio: cuántos hay, en qué estado están y cuánto tarda cada instituto en responder. Solo se muestran metadatos, nunca el texto de los mensajes.</p>
+        <div class="mt-4">{% include "web/parciales/panel_pestanas.html" %}</div>
+      </div>
+    </div>
+
+    <!-- Resumen -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <a href="?estado=#lista" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Solicitudes generadas</span><span class="w-9 h-9 rounded-xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center"><i data-lucide="send" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ resumen.total }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">{{ resumen.recientes }} en los últimos {{ resumen.dias }} días · {{ resumen.institutos }} instituto{{ resumen.institutos|pluralize }}</p>
+      </a>
+      <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Sin respuesta del instituto</span><span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="hourglass" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ resumen.sin_respuesta }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">enviadas o vistas, sin contestar</p>
+      </div>
+      <a href="?estado=en_conversacion#lista" class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 hover:shadow-xl transition-shadow">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">En conversación</span><span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="messages-square" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ resumen.en_conversacion }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">el instituto ya respondió</p>
+      </a>
+      <div class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Sin enviar</span><span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center"><i data-lucide="mail-x" class="w-4 h-4"></i></span></div>
+        <div class="mt-3 font-display font-extrabold text-3xl text-slate-900">{{ resumen.sin_enviar }}</div>
+        <p class="text-[11px] text-slate-400 mt-0.5">pendientes o con error de envío</p>
+      </div>
+    </div>
+
+    <!-- Por instituto -->
+    {% if por_instituto %}
+    <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10" aria-labelledby="titulo-por-instituto">
+      <div class="p-4 sm:p-5 border-b border-slate-100">
+        <h2 id="titulo-por-instituto" class="font-display font-bold text-lg text-slate-900">Por instituto</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Los institutos con más solicitudes. Tocá uno para ver sus solicitudes.</p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm min-w-[640px]">
+          <thead>
+            <tr class="text-left text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/70">
+              <th class="px-4 py-3">Instituto</th>
+              <th class="px-2 py-3 text-right">Total</th>
+              <th class="px-2 py-3 text-right">Sin respuesta</th>
+              <th class="px-2 py-3 text-right">En conversación</th>
+              <th class="px-4 py-3 text-right">Sin enviar</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for fila in por_instituto %}
+              <tr class="hover:bg-brand-50/30 transition">
+                <td class="px-4 py-3"><a href="?q={{ fila.carrera__instituto__nombre|urlencode }}#lista" class="font-semibold text-slate-900 hover:text-brand-600">{{ fila.carrera__instituto__nombre }}</a></td>
+                <td class="px-2 py-3 text-right font-semibold text-slate-900">{{ fila.total }}</td>
+                <td class="px-2 py-3 text-right {% if fila.sin_respuesta %}text-amber-700 font-semibold{% else %}text-slate-400{% endif %}">{{ fila.sin_respuesta }}</td>
+                <td class="px-2 py-3 text-right {% if fila.en_conversacion %}text-emerald-700 font-semibold{% else %}text-slate-400{% endif %}">{{ fila.en_conversacion }}</td>
+                <td class="px-4 py-3 text-right {% if fila.sin_enviar %}text-rose-600 font-semibold{% else %}text-slate-400{% endif %}">{{ fila.sin_enviar }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- Lista -->
+    <section id="lista" class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10" aria-labelledby="titulo-lista">
+      <form method="get" action="#lista" class="p-4 sm:p-5 border-b border-slate-100 flex flex-col gap-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <h2 id="titulo-lista" class="font-display font-bold text-lg text-slate-900">Solicitudes <span class="text-sm font-semibold text-slate-400">{{ pagina.paginator.count }}</span></h2>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="hidden" name="estado" value="{{ estado }}">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <label for="solicitudes-texto" class="sr-only">Buscar solicitudes</label>
+              <input id="solicitudes-texto" name="q" type="search" value="{{ q }}" placeholder="Carrera, instituto o correo…" class="w-full sm:w-56 pl-9 pr-4 py-2 rounded-full bg-slate-50 border border-slate-200/80 text-sm focus:outline-none focus:border-brand-500 focus:bg-white">
+            </div>
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-500 whitespace-nowrap">
+              Ordenar
+              <select name="orden" onchange="this.form.submit()" class="rounded-full border border-slate-200/80 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-brand-500 focus:bg-white">
+                {% for valor, etiqueta in ordenes %}
+                  <option value="{{ valor }}" {% if valor == orden %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </div>
+        </div>
+        <nav class="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Filtrar por estado">
+          {% for valor, etiqueta in estados %}
+            <a href="?estado={{ valor }}&q={{ q|urlencode }}&orden={{ orden }}#lista" class="chip{% if valor == estado %} activo{% endif %}"{% if valor == estado %} aria-current="page"{% endif %}>{{ etiqueta }}</a>
+          {% endfor %}
+        </nav>
+      </form>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm min-w-[880px]">
+          <thead>
+            <tr class="text-left text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/70">
+              <th class="px-4 py-3">Fecha</th>
+              <th class="px-2 py-3">Estudiante</th>
+              <th class="px-2 py-3">Instituto y carrera</th>
+              <th class="px-2 py-3">Estado</th>
+              <th class="px-2 py-3 text-right">Mensajes</th>
+              <th class="px-2 py-3">1.ª respuesta</th>
+              <th class="px-4 py-3 text-right">Detalle</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for lead in pagina %}
+              <tr class="hover:bg-brand-50/30 transition">
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <span class="text-slate-900">{{ lead.consentimiento_en|date:"d/m/Y H:i" }}</span>
+                  <p class="text-[11px] text-slate-400">Actividad: {{ lead.ultima_actividad|date:"d/m H:i" }}</p>
+                </td>
+                <td class="px-2 py-3 max-w-[14rem]">
+                  {% if lead.revocado_en %}
+                    <span class="text-xs text-slate-400 italic">Datos ocultos (consentimiento revocado)</span>
+                  {% else %}
+                    <span class="font-semibold text-slate-900">{{ lead.usuario.nombre_para_mostrar }}</span>
+                    <p class="text-[11px] text-slate-400 truncate">{{ lead.usuario.email }}</p>
+                  {% endif %}
+                </td>
+                <td class="px-2 py-3 max-w-[16rem]">
+                  <span class="text-slate-900">{{ lead.carrera.instituto.nombre }}</span>
+                  <p class="text-[11px] text-slate-400">{{ lead.carrera.nombre }}</p>
+                </td>
+                <td class="px-2 py-3">
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap {% if lead.estado == 'en_conversacion' %}bg-emerald-50 text-emerald-700{% elif lead.estado == 'enviado' or lead.estado == 'visto_por_instituto' %}bg-amber-50 text-amber-700{% elif lead.estado == 'error_envio' or lead.estado == 'pendiente' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ lead.get_estado_display }}</span>
+                </td>
+                <td class="px-2 py-3 text-right text-slate-600">{{ lead.cantidad_mensajes }}</td>
+                <td class="px-2 py-3 text-slate-600 whitespace-nowrap">{% if lead.primera_respuesta %}{{ lead.primera_respuesta }}{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <a href="{% url 'admin:interacciones_lead_change' lead.pk %}" class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Ver en el admin</a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="7" class="px-5 py-12 text-center text-sm text-slate-500">
+                <i data-lucide="inbox" class="w-6 h-6 mx-auto mb-2 text-slate-400"></i>
+                {% if estado or q %}No hay solicitudes con estos filtros.{% else %}
+                  <p>Todavía no se generó ninguna solicitud de información.</p>
+                  <p class="mt-1 text-xs text-slate-400">Solo se generan para institutos con un convenio vigente de captación o piloto.</p>
+                {% endif %}
+              </td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if pagina.has_other_pages %}
+        <nav class="px-5 py-4 border-t border-slate-100 flex items-center justify-end gap-2" aria-label="Paginación de solicitudes">
+          {% if pagina.has_previous %}<a href="?estado={{ estado }}&q={{ q|urlencode }}&orden={{ orden }}&page={{ pagina.previous_page_number }}#lista" class="chip">←</a>{% endif %}
+          <span class="text-xs text-slate-500">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+          {% if pagina.has_next %}<a href="?estado={{ estado }}&q={{ q|urlencode }}&orden={{ orden }}&page={{ pagina.next_page_number }}#lista" class="chip">→</a>{% endif %}
+        </nav>
+      {% endif %}
+    </section>
+  </div>
+</main>
+{% endblock %}

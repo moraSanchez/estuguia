@@ -4,6 +4,8 @@ La usan el Django Admin y el panel de la app. Solo metadatos: nunca el
 texto de los mensajes. Si la persona revocó su consentimiento, tampoco
 su nombre ni su correo (Ley 25.326).
 """
+from datetime import timedelta
+
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, Min, Q
 from django.db.models.functions import Coalesce
@@ -84,6 +86,53 @@ def pagina_leads(*, estado="", texto="", orden="", pagina=None):
             leads_con_actividad(leads).order_by(*campos), LEADS_POR_PAGINA
         ).get_page(pagina),
     }
+
+
+# Esperan la primera respuesta del instituto.
+ESTADOS_SIN_RESPUESTA = (Lead.Estado.ENVIADO, Lead.Estado.VISTO)
+# No llegaron al instituto: hay que reenviarlas.
+ESTADOS_SIN_ENVIAR = (Lead.Estado.PENDIENTE, Lead.Estado.ERROR_ENVIO)
+INSTITUTOS_EN_RESUMEN = 10
+
+
+def resumen_leads(dias=30):
+    """Totales para las tarjetas del panel del equipo."""
+    leads = Lead.objects.order_by()
+    por_estado = dict(
+        leads.values_list("estado").annotate(cantidad=Count("pk"))
+    )
+    desde = timezone.now() - timedelta(days=dias)
+    return {
+        "total": sum(por_estado.values()),
+        "recientes": leads.filter(consentimiento_en__gte=desde).count(),
+        "dias": dias,
+        "sin_respuesta": sum(
+            por_estado.get(e, 0) for e in ESTADOS_SIN_RESPUESTA
+        ),
+        "en_conversacion": por_estado.get(Lead.Estado.EN_CONVERSACION, 0),
+        "sin_enviar": sum(por_estado.get(e, 0) for e in ESTADOS_SIN_ENVIAR),
+        "por_estado": por_estado,
+        "institutos": leads.values("carrera__instituto").distinct().count(),
+    }
+
+
+def leads_por_instituto(limite=INSTITUTOS_EN_RESUMEN):
+    """Institutos con más solicitudes y en qué punto están."""
+    return list(
+        Lead.objects.order_by()
+        .values("carrera__instituto__pk", "carrera__instituto__nombre")
+        .annotate(
+            total=Count("pk"),
+            sin_respuesta=Count(
+                "pk", filter=Q(estado__in=ESTADOS_SIN_RESPUESTA)
+            ),
+            en_conversacion=Count(
+                "pk", filter=Q(estado=Lead.Estado.EN_CONVERSACION)
+            ),
+            sin_enviar=Count("pk", filter=Q(estado__in=ESTADOS_SIN_ENVIAR)),
+        )
+        .order_by("-total", "carrera__instituto__nombre")[:limite]
+    )
 
 
 def lead_para_auditar(pk):
