@@ -58,12 +58,6 @@ class RespuestasTestSerializer(serializers.Serializer):
                                         allow_blank=True, default="")
 
 
-class FichaInvitadaSerializer(serializers.Serializer):
-    ficha = serializers.CharField(
-        help_text="La `ficha` firmada que devolvió el resultado."
-    )
-
-
 # ---------------------------------------------------------------------
 # Resultado
 # ---------------------------------------------------------------------
@@ -126,15 +120,9 @@ class ResultadoSerializer(serializers.Serializer):
 
 
 class ResultadoTestSerializer(serializers.Serializer):
-    id = serializers.IntegerField(
-        allow_null=True, help_text="null si no hay sesión (no se guarda)."
-    )
+    id = serializers.IntegerField()
     fecha = serializers.DateTimeField()
     guardado = serializers.BooleanField()
-    ficha = serializers.CharField(
-        allow_null=True,
-        help_text="Solo sin sesión: guardarla para regenerar el análisis.",
-    )
     puede_regenerar = serializers.BooleanField(
         help_text="El resultado no tiene análisis con IA."
     )

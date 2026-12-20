@@ -33,9 +33,6 @@
         <div class="mt-6 p-3 rounded-xl bg-amber-50 border border-amber-100 text-[11px] sm:text-xs text-amber-800 leading-snug text-left">
           <strong>Es una orientación inicial.</strong> El resultado no es un diagnóstico psicológico ni reemplaza el acompañamiento de un/a orientador/a vocacional. La IA redacta la devolución, pero no modifica tu puntaje.
         </div>
-        {% if not user.is_authenticated %}
-          <p class="mt-4 text-xs text-slate-500"><a href="{% url 'web:ingresar' %}?next={% url 'web:test_vocacional' %}" class="font-semibold text-brand-600 hover:underline">Ingresá</a> si querés guardar tu resultado en tu perfil.</p>
-        {% endif %}
         <button type="button" data-test-iniciar class="mt-6 btn-gradient-primary px-8 py-3.5 rounded-full text-white font-semibold inline-flex items-center gap-2 cursor-pointer">
           Comenzar test <i data-lucide="arrow-right" class="w-4 h-4"></i>
         </button>

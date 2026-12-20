@@ -6,8 +6,8 @@ contexto → resultado. El puntaje lo calcula el servidor con reglas fijas
 el puntaje. Post/Redirect/Get: recargar el resultado no vuelve a consultar
 la IA.
 
-- Con sesión iniciada, el resultado queda en el historial del perfil.
-- Sin sesión, el último resultado se guarda en la sesión del navegador.
+Requiere cuenta: sin sesión, va al login y vuelve al test. El resultado
+queda en el historial del perfil.
 """
 import math
 from urllib.parse import quote
@@ -15,11 +15,10 @@ from urllib.parse import quote
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
@@ -35,20 +34,19 @@ from apps.vocacional.ia.contexto import (
     TURNOS,
 )
 
-SESION_ULTIMO_TEST = "ultimo_test"
-
 # Escala de respuesta de cada pregunta.
 OPCIONES_ESCALA = [(1, "Nada"), (2, "Poco"), (3, "Algo"), (4, "Bastante"),
                    (5, "Mucho")]
 
 
-def _clave_sesion(request):
-    if not request.session.session_key:
-        request.session.save()
-    return request.session.session_key
-
-
 def test_vocacional(request):
+    if not request.user.is_authenticated:
+        messages.info(
+            request, "Ingresá o creá tu cuenta para hacer el test vocacional."
+        )
+        return redirect_to_login(
+            reverse("web:test_vocacional"), reverse("web:ingresar")
+        )
     version, preguntas = vocacional_selectors.preguntas_test()
     if request.method == "POST":
         return _procesar(request)
@@ -63,7 +61,7 @@ def test_vocacional(request):
             "turnos": TURNOS,
             "modalidades": MODALIDADES,
             "ia_restantes": vocacional_services.consultas_ia_restantes(
-                request.user, request.session.session_key or ""
+                request.user, ""
             ),
             "limite_ia": settings.IA_LIMITE_TESTS_DIARIOS,
             "whatsapp_orientacion": orientacion_whatsapp(),
@@ -112,31 +110,21 @@ def _procesar(request):
     preferencias = ia.Preferencias.desde(request.POST)
     contexto = ia.Contexto.armar(perfil, preferencias)
 
-    sesion = _clave_sesion(request)
-    usar_ia = vocacional_services.puede_usar_ia(request.user, sesion)
+    usar_ia = vocacional_services.puede_usar_ia(request.user, "")
     devolucion = ia.generar_devolucion(
         contexto, usar_ia=usar_ia, motivo_sin_ia=ia.MOTIVO_LIMITE
     )
     if usar_ia and devolucion.motivo_respaldo != ia.MOTIVO_SIN_IA:
         vocacional_services.registrar_consulta_ia(
-            request.user, sesion, devolucion
+            request.user, "", devolucion
         )
 
-    if request.user.is_authenticated:
-        resultado = vocacional_services.guardar_resultado(
-            request.user, version=version,
-            preguntas=[p["obj"] for p in preguntas], valores=valores,
-            perfil=perfil, preferencias=preferencias, devolucion=devolucion,
-        )
-        return redirect("web:test_resultado_guardado", pk=resultado.pk)
-
-    request.session[SESION_ULTIMO_TEST] = {
-        "fecha": timezone.now().isoformat(),
-        "puntajes": perfil.puntajes,
-        "preferencias": preferencias.__dict__,
-        "devolucion": devolucion.a_json(),
-    }
-    return redirect("web:test_resultado")
+    resultado = vocacional_services.guardar_resultado(
+        request.user, version=version,
+        preguntas=[p["obj"] for p in preguntas], valores=valores,
+        perfil=perfil, preferencias=preferencias, devolucion=devolucion,
+    )
+    return redirect("web:test_resultado_guardado", pk=resultado.pk)
 
 
 # ---------------------------------------------------------------------
@@ -282,25 +270,9 @@ def _datos_regenerar(request, devolucion):
     return {
         "puede_regenerar": True,
         "ia_restantes": vocacional_services.consultas_ia_restantes(
-            request.user, request.session.session_key or ""
+            request.user, ""
         ),
     }
-
-
-def test_resultado(request):
-    """Último resultado de la sesión (personas sin cuenta)."""
-    datos = request.session.get(SESION_ULTIMO_TEST)
-    if not datos:
-        return redirect("web:test_vocacional")
-    contexto = _contexto_resultado(
-        datos["puntajes"], datos["devolucion"], datos["preferencias"],
-        parse_datetime(datos["fecha"]),
-    )
-    return render(request, "web/test_resultado.html", {
-        **contexto, **_datos_regenerar(request, contexto["devolucion"]),
-        "guardado": False,
-        "url_regenerar": reverse("web:test_resultado_regenerar_sesion"),
-    })
 
 
 @login_required(login_url="web:ingresar")
@@ -315,7 +287,7 @@ def test_resultado_guardado(request, pk):
     )
     return render(request, "web/test_resultado.html", {
         **contexto, **_datos_regenerar(request, contexto["devolucion"]),
-        "guardado": True, "resultado": resultado,
+        "resultado": resultado,
         "url_regenerar": reverse("web:test_resultado_regenerar",
                                  args=[resultado.pk]),
     })
@@ -408,8 +380,7 @@ def _regenerar(request, puntajes, devolucion_json, preferencias):
     devolucion = ia.Devolucion.desde_json(devolucion_json)
     if devolucion.es_ia:
         return None
-    sesion = _clave_sesion(request)
-    if not vocacional_services.puede_usar_ia(request.user, sesion):
+    if not vocacional_services.puede_usar_ia(request.user, ""):
         messages.info(
             request,
             "Por hoy ya usaste tus análisis con IA. Mañana vas a poder "
@@ -419,8 +390,7 @@ def _regenerar(request, puntajes, devolucion_json, preferencias):
     contexto = _contexto_guardado(puntajes, devolucion, preferencias)
     nueva = ia.generar_devolucion(contexto)
     if nueva.motivo_respaldo != ia.MOTIVO_SIN_IA:
-        vocacional_services.registrar_consulta_ia(request.user, sesion,
-                                                  nueva)
+        vocacional_services.registrar_consulta_ia(request.user, "", nueva)
     if not nueva.es_ia:
         messages.info(
             request,
@@ -444,16 +414,3 @@ def test_resultado_regenerar(request, pk):
     if nueva:
         vocacional_services.actualizar_devolucion(resultado, nueva)
     return redirect("web:test_resultado_guardado", pk=pk)
-
-
-@require_POST
-def test_resultado_regenerar_sesion(request):
-    datos = request.session.get(SESION_ULTIMO_TEST)
-    if not datos:
-        return redirect("web:test_vocacional")
-    nueva = _regenerar(request, datos["puntajes"], datos["devolucion"],
-                       datos["preferencias"])
-    if nueva:
-        datos["devolucion"] = nueva
-        request.session[SESION_ULTIMO_TEST] = datos
-    return redirect("web:test_resultado")

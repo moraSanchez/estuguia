@@ -10,8 +10,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.mark.parametrize(
     "nombre",
-    ["inicio", "buscar", "test_vocacional", "comunidad", "terminos",
-     "privacidad"],
+    ["inicio", "buscar", "comunidad", "terminos", "privacidad"],
 )
 def test_paginas_publicas(client, nombre):
     respuesta = client.get(reverse(f"web:{nombre}"))
@@ -68,7 +67,8 @@ def test_buscar_zona_caba_incluye_nombre_oficial(client, publicada, sede):
     assert respuesta.context["total"] == 1
 
 
-def test_test_vocacional_sin_banco_usa_referencia(client):
+def test_test_vocacional_sin_banco_usa_referencia(client, estudiante):
+    client.force_login(estudiante)
     respuesta = client.get(reverse("web:test_vocacional"))
     assert respuesta.context["total_preguntas"] == 12
     assert len(respuesta.context["bloques"]) == 3  # 3 bloques de 4

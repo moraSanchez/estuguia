@@ -38,20 +38,35 @@ def _devolucion_ia(contexto, **_):
     )
 
 
-def test_pagina_con_24_preguntas(client):
+def test_pagina_con_24_preguntas(client, estudiante):
+    client.force_login(estudiante)
     respuesta = client.get(reverse(URL))
     assert respuesta.context["total_preguntas"] == 24
     assert [len(b) for b in respuesta.context["bloques"]] == [4] * 6
     assert "wa.me/5491137664032" in respuesta.content.decode()
 
 
-def test_anonimo_ve_resultado_de_la_sesion(client, area, settings):
-    settings.GEMINI_API_KEY = ""
-    respuesta = client.post(reverse(URL), _envio())
-    assert respuesta.url == reverse("web:test_resultado")
-    resultado = client.get(respuesta.url)
-    assert resultado.status_code == 200
-    assert resultado.context["perfil"].codigo
+def test_anonimo_va_al_login_y_vuelve_al_test(client):
+    respuesta = client.get(reverse(URL))
+    assert respuesta.status_code == 302
+    assert respuesta.url == f"{reverse('web:ingresar')}?next={reverse(URL)}"
+    login = client.get(respuesta.url)
+    assert login.context["next"] == reverse(URL)
+    contenido = login.content.decode()
+    assert "para hacer el test vocacional" in contenido
+    # El destino se conserva al pasar a «Registrarse».
+    registro = f"{reverse('web:registrarse')}?next={reverse(URL)}"
+    assert f'href="{registro}"' in contenido
+    assert client.get(registro).context["next"] == reverse(URL)
+
+
+def test_anonimo_no_puede_enviar_respuestas(client, area, settings):
+    settings.GEMINI_API_KEY = "x"
+    with mock.patch.object(views_test.ia, "generar_devolucion") as generar:
+        respuesta = client.post(reverse(URL), _envio())
+    assert respuesta.status_code == 302
+    assert respuesta.url.startswith(reverse("web:ingresar"))
+    generar.assert_not_called()
     assert not TestResultado.objects.exists()
 
 
@@ -89,7 +104,8 @@ def test_limite_diario_usa_respaldo(client, estudiante, area, settings):
     assert ConsultaIA.objects.count() == 1  # no se consultó a la IA
 
 
-def test_respuestas_incompletas(client):
+def test_respuestas_incompletas(client, estudiante):
+    client.force_login(estudiante)
     datos = _envio()
     del datos["r5"]
     respuesta = client.post(reverse(URL), datos)

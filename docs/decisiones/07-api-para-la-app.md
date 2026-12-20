@@ -60,7 +60,7 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 | 4 | `cuenta/solicitudes/`, `cuenta/solicitudes/{id}/revocar/` | Solicitudes de información y revocación del permiso |
 | 4 | `cuenta/consultas/`, `…/{id}/`, `…/{id}/mensajes/`, `…/{id}/cerrar/` | Mis consultas: hilo con el instituto, no leídas y cierre |
 | 5 | `test/cuestionario/` | Bloques RIASEC, preguntas abiertas y límite diario de IA |
-| 5 | `test/resultado/`, `test/resultado/regenerar/` | Responder el test y regenerar la devolución (también para invitadas) |
+| 5 | `test/resultado/` | Responder el test (con sesión) |
 | 5 | `test/resultados/`, `…/{id}/`, `…/{id}/regenerar/` | Historial, ver, borrar y regenerar un resultado guardado |
 | 6 | `perfil/opciones/` | Zonas, rangos de edad y áreas para el formulario del perfil |
 | 6 | `perfil/foto/` | Subir, ver y quitar la foto de perfil |
@@ -226,12 +226,11 @@ datos, áreas, localidades y accesos.
 
 ## Decisiones
 
-1. **Test vocacional de invitadas.** La web guarda el último resultado
-   de una invitada en la sesión del navegador. La app no tiene esa
-   sesión, así que manda el encabezado `X-Dispositivo` con un
-   identificador al azar del teléfono. Ese identificador no identifica a
-   la persona y sirve solo para el límite diario de IA y para regenerar
-   la devolución.
+1. **Test vocacional con cuenta.** Desde el 2026-12-20 el test requiere
+   sesión en la web y en la app; sin sesión la API responde 401. Se
+   quitaron el resultado de invitadas, su `ficha` firmada,
+   `test/resultado/regenerar/` y el encabezado `X-Dispositivo`. El
+   límite diario de IA se cuenta por cuenta.
 2. **User-Agent propio.** La app se identifica como
    `EstuGuiaAndroid/<versión>`. El `okhttp/x` por defecto está en la
    lista de bots de las estadísticas, y sin este cambio las búsquedas y

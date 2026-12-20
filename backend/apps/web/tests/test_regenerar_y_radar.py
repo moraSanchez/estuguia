@@ -81,17 +81,6 @@ def test_regenerar_respeta_el_limite(client, estudiante, area, settings):
     generar.assert_not_called()
 
 
-def test_regenerar_en_la_sesion(client, area, settings):
-    settings.GEMINI_API_KEY = ""
-    client.post(reverse(URL), _envio())
-    settings.GEMINI_API_KEY = "x"
-    with mock.patch.object(views_test.ia, "generar_devolucion",
-                           side_effect=_devolucion_ia):
-        client.post(reverse("web:test_resultado_regenerar_sesion"))
-    pagina = client.get(reverse("web:test_resultado")).content.decode()
-    assert "Resumen regenerado por la IA." in pagina
-
-
 def test_radar_con_coordenadas_validas():
     perfil = riasec.perfil_desde_puntajes(
         {"R": 0, "I": 75, "A": 0, "S": 100, "E": 0, "C": 25}

@@ -1,10 +1,8 @@
 """API del test vocacional para la app (Bloque 5)."""
-import uuid
 from unittest import mock
 
 import pytest
 
-from django.core import signing
 from django.core.management import call_command
 from django.urls import reverse
 
@@ -15,7 +13,6 @@ from apps.vocacional.models import ConsultaIA, TestResultado
 
 pytestmark = pytest.mark.django_db
 
-DISPOSITIVO = str(uuid.uuid4())
 GENERAR = "apps.vocacional.ia.generar_devolucion"
 
 
@@ -53,16 +50,14 @@ def devolucion_ia(contexto, **_):
     )
 
 
-def responder(api, datos=None, dispositivo=DISPOSITIVO):
-    encabezados = {"HTTP_X_DISPOSITIVO": dispositivo} if dispositivo else {}
-    return api.post(url("responder"), datos or envio(), format="json",
-                    **encabezados)
+def responder(cliente, datos=None):
+    return cliente.post(url("responder"), datos or envio(), format="json")
 
 
 class CuestionarioTests:
-    def test_bloques_escala_y_cupo(self, api, settings):
+    def test_bloques_escala_y_cupo(self, api_logueada, settings):
         settings.IA_LIMITE_TESTS_DIARIOS = 3
-        datos = api.get(url("cuestionario")).json()
+        datos = api_logueada.get(url("cuestionario")).json()
         assert datos["version"] == 1
         assert datos["total"] == 24
         assert [len(b) for b in datos["bloques"]] == [4] * 6
@@ -74,31 +69,44 @@ class CuestionarioTests:
         assert datos["ia_restantes"] == 3 and datos["limite_ia"] == 3
         assert datos["whatsapp_orientacion"].startswith("https://wa.me/")
 
-    def test_cupo_por_dispositivo(self, api, settings):
+    def test_cupo_por_cuenta(self, api_logueada, estudiante, settings):
         settings.IA_LIMITE_TESTS_DIARIOS = 3
-        ConsultaIA.objects.create(sesion=f"app-{DISPOSITIVO}", exitosa=True)
-        datos = api.get(url("cuestionario"),
-                        HTTP_X_DISPOSITIVO=DISPOSITIVO).json()
+        ConsultaIA.objects.create(usuario=estudiante, exitosa=True)
+        datos = api_logueada.get(url("cuestionario")).json()
         assert datos["ia_restantes"] == 2
+
+
+class SinSesionTests:
+    """Sin cuenta no se puede empezar ni responder el test."""
+
+    def test_cuestionario(self, api):
+        assert api.get(url("cuestionario")).status_code == 401
+
+    def test_responder_no_calcula_ni_guarda(self, api):
+        with mock.patch(GENERAR) as generar:
+            respuesta = responder(api)
+        assert respuesta.status_code == 401
+        generar.assert_not_called()
+        assert not TestResultado.objects.exists()
 
 
 class ResponderTests:
     def test_logueada_guarda_en_el_historial(self, api_logueada, area,
                                              publicada, settings):
         settings.GEMINI_API_KEY = ""
-        respuesta = responder(api_logueada, dispositivo=None)
+        respuesta = responder(api_logueada)
         assert respuesta.status_code == 201
         datos = respuesta.json()
         resultado = TestResultado.objects.get()
         assert datos["id"] == resultado.pk and datos["guardado"]
-        assert datos["ficha"] is None
+        assert "ficha" not in datos
         assert datos["puede_regenerar"]  # respaldo, sin IA
         assert resultado.respuestas.count() == 24
 
-    def test_puntaje_con_reglas_fijas(self, api, area, settings):
+    def test_puntaje_con_reglas_fijas(self, api_logueada, area, settings):
         settings.GEMINI_API_KEY = ""
         valores = [1, 2, 3, 4, 5, 3] * 4
-        datos = responder(api, envio(respuestas=valores)).json()
+        datos = responder(api_logueada, envio(respuestas=valores)).json()
         from apps.vocacional import selectors
         _, preguntas = selectors.cuestionario()
         esperado = riasec.calcular_perfil([p["dim"] for p in preguntas],
@@ -108,24 +116,8 @@ class ResponderTests:
         dimensiones = datos["resultado"]["dimensiones"]
         assert [d["letra"] for d in dimensiones] == esperado.ranking
 
-    def test_invitada_no_guarda_y_recibe_ficha(
-        self, api, area, publicada, settings
-    ):
-        settings.GEMINI_API_KEY = ""
-        datos = responder(api).json()
-        assert TestResultado.objects.count() == 0
-        assert datos["id"] is None and not datos["guardado"]
-        assert datos["ficha"]
-        assert datos["resultado"]["turno"] == "noche"
-        assert datos["whatsapp_orientacion"].startswith("https://wa.me/")
-
-    def test_invitada_sin_dispositivo(self, api):
-        respuesta = responder(api, dispositivo=None)
-        assert respuesta.status_code == 400
-        assert respuesta.json()["code"] == "sin_dispositivo"
-
-    def test_version_vieja(self, api):
-        respuesta = responder(api, envio(version=0))
+    def test_version_vieja(self, api_logueada):
+        respuesta = responder(api_logueada, envio(version=0))
         assert respuesta.status_code == 400
         assert respuesta.json() == {
             "detail": "El cuestionario se actualizó mientras lo respondías. "
@@ -135,17 +127,19 @@ class ResponderTests:
 
     @pytest.mark.parametrize("respuestas", [[3] * 23, [3] * 23 + [6],
                                             [0] + [3] * 23])
-    def test_faltan_respuestas(self, api, respuestas):
-        respuesta = responder(api, envio(respuestas=respuestas))
+    def test_faltan_respuestas(self, api_logueada, respuestas):
+        respuesta = responder(api_logueada, envio(respuestas=respuestas))
         assert respuesta.status_code == 400
         assert respuesta.json()["detail"] == (
             "Faltan respuestas: completá todo el test.")
 
-    def test_con_ia_descuenta_el_cupo(self, api, area, publicada, settings):
+    def test_con_ia_descuenta_el_cupo(
+        self, api_logueada, area, publicada, settings
+    ):
         settings.GEMINI_API_KEY = "x"
         settings.IA_LIMITE_TESTS_DIARIOS = 3
         with mock.patch(GENERAR, side_effect=devolucion_ia):
-            datos = responder(api).json()
+            datos = responder(api_logueada).json()
         assert datos["resultado"]["es_ia"]
         assert not datos["puede_regenerar"]
         assert datos["ia_restantes"] == 2
@@ -154,39 +148,19 @@ class ResponderTests:
         assert carrera["publicada"] and carrera["motivo"] == "Motivo IA."
         assert datos["resultado"]["areas"][0]["afinidad"] >= 0
 
-    def test_sin_cupo_usa_el_respaldo(self, api, area, settings):
+    def test_sin_cupo_usa_el_respaldo(
+        self, api_logueada, estudiante, area, settings
+    ):
         settings.GEMINI_API_KEY = "x"
         settings.IA_LIMITE_TESTS_DIARIOS = 1
-        ConsultaIA.objects.create(sesion=f"app-{DISPOSITIVO}", exitosa=True)
+        ConsultaIA.objects.create(usuario=estudiante, exitosa=True)
         with mock.patch(GENERAR, wraps=devolucion_ia) as generar:
-            datos = responder(api).json()
+            datos = responder(api_logueada).json()
         assert generar.call_args.kwargs["usar_ia"] is False
         assert datos["ia_restantes"] == 0
 
 
 class RegenerarTests:
-    def test_invitada_regenera_con_la_ficha(
-        self, api, area, publicada, settings
-    ):
-        settings.GEMINI_API_KEY = ""
-        ficha = responder(api).json()["ficha"]
-        settings.GEMINI_API_KEY = "x"
-        with mock.patch(GENERAR, side_effect=devolucion_ia):
-            datos = api.post(url("regenerar_invitada"), {"ficha": ficha},
-                             format="json",
-                             HTTP_X_DISPOSITIVO=DISPOSITIVO).json()
-        assert datos["regenerado"] and datos["tipo"] == "exito"
-        assert datos["mensaje"] == "Listo: actualizamos tu análisis con IA."
-        assert datos["test"]["resultado"]["es_ia"]
-        assert datos["test"]["ficha"] != ficha
-
-    def test_ficha_alterada(self, api):
-        ficha = signing.dumps({"puntajes": {}}, salt="otra")
-        respuesta = api.post(url("regenerar_invitada"), {"ficha": ficha},
-                             format="json", HTTP_X_DISPOSITIVO=DISPOSITIVO)
-        assert respuesta.status_code == 400
-        assert respuesta.json()["code"] == "ficha_invalida"
-
     def test_guardado_mismas_carreras(self, api_logueada, area, publicada,
                                       settings):
         settings.GEMINI_API_KEY = ""

@@ -42,19 +42,9 @@ urlpatterns = [
         name="test_vocacional",
     ),
     path(
-        "test-vocacional/resultado/",
-        views_test.test_resultado,
-        name="test_resultado",
-    ),
-    path(
         "test-vocacional/resultados/<int:pk>/",
         views_test.test_resultado_guardado,
         name="test_resultado_guardado",
-    ),
-    path(
-        "test-vocacional/resultado/regenerar/",
-        views_test.test_resultado_regenerar_sesion,
-        name="test_resultado_regenerar_sesion",
     ),
     path(
         "test-vocacional/resultados/<int:pk>/regenerar/",

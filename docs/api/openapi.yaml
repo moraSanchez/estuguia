@@ -689,7 +689,7 @@ paths:
     get:
       operationId: admin_moderacion_retrieve
       description: 'Lo mismo que `/panel/moderacion/`: contadores, publicaciones del
-        filtro (15 por página, primero las más denunciadas) y respuestas en moderación.
+        filtro (15 por página, primero las más denunciadas) y respuestas denunciadas.
         Un filtro desconocido usa `pendientes` y una página inexistente, la más cercana.'
       summary: Moderación de la comunidad
       parameters:
@@ -1713,6 +1713,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tendencias'
           description: ''
+  /api/v1/comunidad/adjuntos/{id}/:
+    get:
+      operationId: comunidad_adjuntos_retrieve
+      description: La imagen (WebP) o el PDF, si la publicación está a la vista de
+        quien pide; si no, 404.
+      summary: Archivo adjunto de una publicación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: No disponible.
   /api/v1/comunidad/autores/{id}/foto/:
     get:
       operationId: comunidad_autores_foto_retrieve
@@ -1744,8 +1772,8 @@ paths:
   /api/v1/comunidad/opciones/:
     get:
       operationId: comunidad_opciones_retrieve
-      description: Chips, órdenes, opciones del formulario, institutos para reseñar
-        y temas populares.
+      description: Chips, órdenes, opciones del formulario, institutos y carreras
+        para vincular, temas populares y motivos de denuncia.
       summary: Opciones de la comunidad
       tags:
       - Comunidad
@@ -1764,14 +1792,15 @@ paths:
     get:
       operationId: comunidad_publicaciones_retrieve
       description: 10 por página. Para quien tiene sesión, también sus publicaciones
-        y respuestas en moderación.
+        y respuestas en moderación. Con `categoria=guardadas`, solo las que guardó
+        (401 sin sesión).
       summary: Publicaciones de la comunidad
       parameters:
       - in: query
         name: categoria
         schema:
           type: string
-        description: Una categoría de consulta o `resenas`.
+        description: Una categoría de consulta, `resenas` o `guardadas`.
       - in: query
         name: orden
         schema:
@@ -1803,17 +1832,15 @@ paths:
           description: ''
     post:
       operationId: comunidad_publicaciones_create
-      description: Queda en moderación. 400 con un mensaje por campo (`titulo`, `texto`,
-        `categoria`, `instituto`, `puntaje`, `relacion`, `normas`).
+      description: Se publica al instante, como en el sitio. JSON, o multipart si
+        lleva `adjunto`. 400 con un mensaje por campo (`titulo`, `texto`, `categoria`,
+        `instituto`, `carrera`, `puntaje`, `relacion`, `normas`, `adjunto`).
       summary: Crear consulta o reseña
       tags:
       - Comunidad
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/NuevaPublicacion'
-          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/NuevaPublicacion'
           multipart/form-data:
@@ -1830,12 +1857,102 @@ paths:
               schema:
                 $ref: '#/components/schemas/AporteEnviado'
           description: ''
+  /api/v1/comunidad/publicaciones/{id}/:
+    patch:
+      operationId: comunidad_publicaciones_partial_update
+      description: Solo su autor. Lo que no se manda queda igual; los cambios se ven
+        al instante. Multipart para cambiar el `adjunto`. 400 por campo; 404 si no
+        es propia.
+      summary: Editar mi publicación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarPublicacion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarPublicacion'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AporteEnviado'
+          description: ''
+    delete:
+      operationId: comunidad_publicaciones_destroy
+      description: Solo su autor; se borra con sus respuestas, votos y adjunto. 404
+        si no es propia.
+      summary: Eliminar mi publicación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/comunidad/publicaciones/{id}/denuncia/:
     post:
       operationId: comunidad_publicaciones_denuncia_create
-      description: Una por persona. Con 3 denuncias sin revisar, la publicación se
-        oculta hasta que la revise el equipo.
+      description: Una por persona. `motivo` (uno de `motivos_denuncia`) y `detalle`
+        son opcionales acá, para no romper versiones viejas de la app. Con 3 denuncias
+        sin revisar, la publicación se oculta hasta que la revise el equipo.
       summary: Denunciar una publicación
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaDenuncia'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NuevaDenuncia'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NuevaDenuncia'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Denuncia'
+          description: ''
+        '404':
+          description: La publicación no está publicada.
+  /api/v1/comunidad/publicaciones/{id}/guardada/:
+    post:
+      operationId: comunidad_publicaciones_guardada_create
+      description: 'Privado: nadie más lo ve. Se guarda lo que está a la vista (lo
+        publicado y lo propio en moderación).'
+      summary: Guardar una publicación (o quitarla de guardadas)
       parameters:
       - in: path
         name: id
@@ -1852,14 +1969,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Denuncia'
+                $ref: '#/components/schemas/Guardada'
           description: ''
         '404':
-          description: La publicación no está publicada.
+          description: La publicación no está a la vista.
   /api/v1/comunidad/publicaciones/{id}/respuestas/:
     post:
       operationId: comunidad_publicaciones_respuestas_create
-      description: Queda en moderación. 400 `{texto}` o `{relacion}`.
+      description: Se publica al instante, como en el sitio. 400 `{texto}` o `{relacion}`.
       summary: Responder una publicación
       parameters:
       - in: path
@@ -1917,6 +2034,96 @@ paths:
           description: ''
         '404':
           description: La publicación no está publicada.
+  /api/v1/comunidad/respuestas/{id}/:
+    patch:
+      operationId: comunidad_respuestas_partial_update
+      description: Solo su autor. El estado no cambia. 400 `{texto}`; 404 si no es
+        propia.
+      summary: Editar mi respuesta
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarRespuesta'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarRespuesta'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarRespuesta'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AporteEnviado'
+          description: ''
+    delete:
+      operationId: comunidad_respuestas_destroy
+      description: Solo su autor. 404 si no es propia.
+      summary: Eliminar mi respuesta
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/comunidad/respuestas/{id}/denuncia/:
+    post:
+      operationId: comunidad_respuestas_denuncia_create
+      description: Una por persona; no la propia. `motivo` es obligatorio (uno de
+        `motivos_denuncia`) y `detalle`, opcional. Con 3 denuncias sin revisar vuelve
+        a moderación hasta que la revise el equipo. 400 `{motivo}`; 404 si no está
+        publicada o es propia.
+      summary: Denunciar una respuesta
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaDenuncia'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NuevaDenuncia'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NuevaDenuncia'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Denuncia'
+          description: ''
   /api/v1/cuenta/consultas/:
     get:
       operationId: cuenta_consultas_list
@@ -2147,6 +2354,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/Perfil'
           description: ''
+  /api/v1/perfil/contrasena/:
+    post:
+      operationId: perfil_contrasena_create
+      description: 'Con contraseña (`tiene_contrasena: true`) pide `actual`, `nueva`
+        y `repetida`; con una cuenta solo de Google, `nueva` y `repetida` (`actual`
+        se ignora). 400 con una lista de mensajes por campo, los mismos de la web.
+        10 intentos por minuto.'
+      summary: Cambiar o crear mi contraseña
+      tags:
+      - Perfil
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Contrasena'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Contrasena'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Contrasena'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CambioContrasena'
+          description: ''
+        '400':
+          description: '`{actual|nueva|repetida: [mensajes]}`'
   /api/v1/perfil/eliminar-cuenta/:
     post:
       operationId: perfil_eliminar_cuenta_create
@@ -2432,19 +2673,11 @@ paths:
       description: Preguntas en bloques de 4, escala de 1 a 5, opciones de cursada
         y cupo de devoluciones con IA de hoy.
       summary: Cuestionario del test
-      parameters:
-      - in: header
-        name: X-Dispositivo
-        schema:
-          type: string
-        description: 'Identificador anónimo del dispositivo (UUID). Obligatorio sin
-          sesión: cuenta el cupo diario de IA.'
       tags:
       - Test vocacional
       security:
       - jwtAuth: []
       - cookieAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -2456,16 +2689,9 @@ paths:
     post:
       operationId: test_resultado_create
       description: Calcula el puntaje con reglas fijas y arma la devolución (con IA
-        si queda cupo). Con sesión lo guarda en el historial; sin sesión devuelve
-        `ficha`. 400 `cuestionario_actualizado`, `faltan_respuestas` o `sin_dispositivo`.
+        si queda cupo) y lo guarda en el historial. 400 `cuestionario_actualizado`
+        o `faltan_respuestas`.
       summary: Responder el test y obtener el resultado
-      parameters:
-      - in: header
-        name: X-Dispositivo
-        schema:
-          type: string
-        description: 'Identificador anónimo del dispositivo (UUID). Obligatorio sin
-          sesión: cuenta el cupo diario de IA.'
       tags:
       - Test vocacional
       requestBody:
@@ -2483,53 +2709,12 @@ paths:
       security:
       - jwtAuth: []
       - cookieAuth: []
-      - {}
       responses:
         '201':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ResultadoTest'
-          description: ''
-        '400':
-          description: '`{detail, code}` con el mensaje para mostrar.'
-  /api/v1/test/resultado/regenerar/:
-    post:
-      operationId: test_resultado_regenerar_create
-      description: Recibe la `ficha` del resultado y devuelve una nueva si se regeneró.
-        400 `ficha_invalida` o `sin_dispositivo`.
-      summary: Regenerar con IA el último resultado sin sesión
-      parameters:
-      - in: header
-        name: X-Dispositivo
-        schema:
-          type: string
-        description: 'Identificador anónimo del dispositivo (UUID). Obligatorio sin
-          sesión: cuenta el cupo diario de IA.'
-      tags:
-      - Test vocacional
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/FichaInvitada'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/FichaInvitada'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/FichaInvitada'
-        required: true
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Regeneracion'
           description: ''
         '400':
           description: '`{detail, code}` con el mensaje para mostrar.'
@@ -2640,6 +2825,28 @@ components:
           description: '`publicar`, `rechazar` o `eliminar`.'
       required:
       - accion
+    Adjunto:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        tipo_contenido:
+          type: string
+          description: '`image/webp` o `application/pdf`.'
+        es_imagen:
+          type: boolean
+        url:
+          type: string
+          readOnly: true
+          description: 'GET con el mismo token: devuelve el archivo.'
+      required:
+      - es_imagen
+      - id
+      - nombre
+      - tipo_contenido
+      - url
     AlertaCambio:
       type: object
       properties:
@@ -2795,6 +3002,16 @@ components:
       - etiqueta
       - texto
       - tono
+    CambioContrasena:
+      type: object
+      properties:
+        mensaje:
+          type: string
+        perfil:
+          $ref: '#/components/schemas/Perfil'
+      required:
+      - mensaje
+      - perfil
     CambiosOferta:
       type: object
       properties:
@@ -3070,8 +3287,9 @@ components:
           type: integer
           nullable: true
           readOnly: true
-          description: Personas que guardaron la carrera (o carreras del instituto).
-            null si no supera el umbral.
+          description: 'Carrera: personas que la guardaron; null si no supera el umbral.
+            Instituto: personas que guardaron alguna de sus carreras publicadas, siempre
+            el total (también 0).'
         umbral:
           type: integer
           readOnly: true
@@ -3372,6 +3590,20 @@ components:
       - id
       - sin_leer
       - ultima_actividad
+    Contrasena:
+      type: object
+      description: 'Solo para la documentación: la validación es la del sitio.'
+      properties:
+        actual:
+          type: string
+          description: Solo si `tiene_contrasena` es true.
+        nueva:
+          type: string
+        repetida:
+          type: string
+      required:
+      - nueva
+      - repetida
     ConvenioEditor:
       type: object
       description: Los permisos de la cuenta sobre el registro, en el contexto.
@@ -3748,14 +3980,6 @@ components:
           type: boolean
       required:
       - es_favorita
-    FichaInvitada:
-      type: object
-      properties:
-        ficha:
-          type: string
-          description: La `ficha` firmada que devolvió el resultado.
-      required:
-      - ficha
     FiltroPanel:
       type: object
       properties:
@@ -3944,6 +4168,13 @@ components:
       - nombre
       - opciones
       - titulo
+    Guardada:
+      type: object
+      properties:
+        guardada:
+          type: boolean
+      required:
+      - guardada
     Inicio:
       type: object
       description: Respuesta de ``GET catalogo/inicio/`` (como la portada web).
@@ -4136,8 +4367,9 @@ components:
           type: integer
           nullable: true
           readOnly: true
-          description: Personas que guardaron la carrera (o carreras del instituto).
-            null si no supera el umbral.
+          description: 'Carrera: personas que la guardaron; null si no supera el umbral.
+            Instituto: personas que guardaron alguna de sus carreras publicadas, siempre
+            el total (también 0).'
         umbral:
           type: integer
           readOnly: true
@@ -4702,6 +4934,18 @@ components:
       - pagina
       - paginas
       - resumen
+    NuevaDenuncia:
+      type: object
+      properties:
+        motivo:
+          type: string
+          default: ''
+          description: Uno de `motivos_denuncia`.
+        detalle:
+          type: string
+          default: ''
+          description: 'Opcional: se suma al motivo.'
+          maxLength: 150
     NuevaPublicacion:
       type: object
       description: Lo que manda el formulario «Crear consulta» / «Escribir reseña».
@@ -4714,6 +4958,13 @@ components:
         instituto_id:
           type: integer
           nullable: true
+          description: 'Reseña: el instituto reseñado (obligatorio). Consulta: opcional,
+            uno de `institutos_consulta`.'
+        carrera_id:
+          type: integer
+          nullable: true
+          description: 'Solo consultas, opcional: una de `carreras_consulta`. Vincula
+            también su instituto.'
         puntaje:
           type: integer
           nullable: true
@@ -4727,6 +4978,12 @@ components:
         normas:
           type: boolean
           description: 'Acepta las normas de la comunidad: tiene que ser true.'
+        adjunto:
+          type: string
+          format: uri
+          nullable: true
+          description: 'Solo en multipart: imagen JPG, PNG o WebP, o PDF, hasta 10
+            MB.'
       required:
       - normas
       - relacion
@@ -4852,17 +5109,40 @@ components:
           items:
             $ref: '#/components/schemas/_InstitutoResena'
           description: Los que se pueden reseñar.
+        institutos_consulta:
+          type: array
+          items:
+            $ref: '#/components/schemas/_InstitutoResena'
+          description: Los que se pueden vincular a una consulta (con carreras publicadas).
+        carreras_consulta:
+          type: array
+          items:
+            $ref: '#/components/schemas/_CarreraConsulta'
+          description: Carreras publicadas para vincular a una consulta, con su instituto.
         temas_populares:
           type: array
           items:
             type: string
         minimo_caracteres:
           type: integer
+          description: Mínimo del detalle al publicar (igual que el sitio).
+        motivos_denuncia:
+          type: array
+          items:
+            type: string
+          description: Valores válidos de `motivo` al denunciar.
+        filtro_guardadas:
+          type: string
+          description: Valor de `categoria` para listar las guardadas (con sesión).
       required:
+      - carreras_consulta
       - categorias
       - categorias_consulta
+      - filtro_guardadas
       - institutos
+      - institutos_consulta
       - minimo_caracteres
+      - motivos_denuncia
       - ordenes
       - relaciones
       - temas_populares
@@ -5163,6 +5443,31 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CambiosSede'
+    PatchedEditarPublicacion:
+      type: object
+      description: Cambios del autor. Lo que no se manda queda como estaba.
+      properties:
+        titulo:
+          type: string
+          maxLength: 120
+        texto:
+          type: string
+        categoria:
+          type: string
+          description: Solo consultas; las reseñas la ignoran.
+        adjunto:
+          type: string
+          format: uri
+          nullable: true
+          description: 'Solo en multipart: reemplaza el archivo actual.'
+        quitar_adjunto:
+          type: boolean
+          default: false
+    PatchedEditarRespuesta:
+      type: object
+      properties:
+        texto:
+          type: string
     PatchedNuevaCarrera:
       type: object
       description: Entrada del alta; las reglas son las de ``CarreraNuevaForm``.
@@ -5493,6 +5798,19 @@ components:
           allOf:
           - $ref: '#/components/schemas/_InstitutoResena'
           nullable: true
+          description: El reseñado, o el vinculado a la consulta (con la carrera,
+            el que la dicta).
+        carrera:
+          allOf:
+          - $ref: '#/components/schemas/_CarreraVinculada'
+          nullable: true
+          description: Solo en consultas; null si no tiene.
+        adjunto:
+          allOf:
+          - $ref: '#/components/schemas/Adjunto'
+          nullable: true
+          readOnly: true
+          description: Imagen o PDF; null si no tiene.
         puntaje:
           type: integer
           nullable: true
@@ -5510,19 +5828,30 @@ components:
         es_propia:
           type: boolean
           readOnly: true
+        guardada:
+          type: boolean
+          readOnly: true
+          description: Quien pide la guardó.
+        ya_denunciada:
+          type: boolean
+          readOnly: true
+          description: Quien pide ya la denunció.
         respuestas:
           type: array
           items:
             $ref: '#/components/schemas/RespuestaComunidad'
       required:
+      - adjunto
       - autor
       - autor_foto
       - cantidad_votos
+      - carrera
       - categoria
       - categoria_nombre
       - creada_en
       - es_propia
       - estado
+      - guardada
       - id
       - instituto
       - puntaje
@@ -5533,6 +5862,7 @@ components:
       - tipo
       - titulo
       - votada
+      - ya_denunciada
     PublicacionCarreras:
       type: object
       properties:
@@ -5783,18 +6113,28 @@ components:
         creada_en:
           type: string
           format: date-time
+        es_propia:
+          type: boolean
+          readOnly: true
+          description: 'La escribió quien pide: la puede editar o eliminar.'
+        ya_denunciada:
+          type: boolean
+          readOnly: true
+          description: Quien pide ya la denunció.
       required:
       - autor
       - autor_foto
       - creada_en
+      - es_propia
       - estado
       - id
       - relacion
       - relacion_nombre
       - texto
+      - ya_denunciada
     RespuestaModeracion:
       type: object
-      description: Lo común a publicaciones y respuestas en el panel.
+      description: Solo llegan respuestas con denuncias sin revisar.
       properties:
         id:
           type: integer
@@ -5815,10 +6155,24 @@ components:
           format: date-time
         publicacion_titulo:
           type: string
+        estado:
+          type: string
+          description: '`publicada` (botón «Desestimar denuncias») o `pendiente` (oculta
+            por el umbral; botón «Publicar»). Las dos usan la acción `publicar`.'
+        estado_nombre:
+          type: string
+        denuncias:
+          type: array
+          items:
+            $ref: '#/components/schemas/DenunciaPendiente'
+          description: Solo las que falta revisar.
       required:
       - autor
       - autor_email
       - creada_en
+      - denuncias
+      - estado
+      - estado_nombre
       - id
       - publicacion_titulo
       - relacion_nombre
@@ -5949,17 +6303,11 @@ components:
       properties:
         id:
           type: integer
-          nullable: true
-          description: null si no hay sesión (no se guarda).
         fecha:
           type: string
           format: date-time
         guardado:
           type: boolean
-        ficha:
-          type: string
-          nullable: true
-          description: 'Solo sin sesión: guardarla para regenerar el análisis.'
         puede_regenerar:
           type: boolean
           description: El resultado no tiene análisis con IA.
@@ -5971,7 +6319,6 @@ components:
           $ref: '#/components/schemas/Resultado'
       required:
       - fecha
-      - ficha
       - guardado
       - ia_restantes
       - id
@@ -6420,6 +6767,29 @@ components:
       required:
       - id
       - instituto
+      - nombre
+    _CarreraConsulta:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        instituto_id:
+          type: integer
+      required:
+      - id
+      - instituto_id
+      - nombre
+    _CarreraVinculada:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
       - nombre
     _Instituto:
       type: object

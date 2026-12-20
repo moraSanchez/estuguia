@@ -183,15 +183,10 @@
       <a href="{% url 'web:test_vocacional' %}" class="flex-1 py-3.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-2">
         <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Repetir test
       </a>
-      {% if guardado %}
-        <a href="{% url 'web:perfil' %}#historial-test" class="flex-1 py-3.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-2">
-          <i data-lucide="history" class="w-4 h-4"></i> Ver mi historial
-        </a>
-      {% endif %}
+      <a href="{% url 'web:perfil' %}#historial-test" class="flex-1 py-3.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-2">
+        <i data-lucide="history" class="w-4 h-4"></i> Ver mi historial
+      </a>
     </div>
-    {% if not guardado %}
-      <p class="text-center text-xs text-slate-500"><a href="{% url 'web:ingresar' %}?next={% url 'web:test_vocacional' %}" class="font-semibold text-brand-600 hover:underline">Ingresá o creá tu cuenta</a> para guardar tus resultados en tu perfil.</p>
-    {% endif %}
   </div>
 </main>
 {% endblock %}

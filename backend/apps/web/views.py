@@ -904,7 +904,12 @@ def registrarse(request):
     return render(
         request,
         "web/cuenta/ingresar.html",
-        {"form": form, "modo": "registro"},
+        {
+            "form": form,
+            "modo": "registro",
+            # Se conserva si pasa a «Iniciar sesión» o sigue con Google.
+            "next": request.GET.get("next", ""),
+        },
     )
 
 

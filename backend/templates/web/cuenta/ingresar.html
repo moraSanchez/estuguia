@@ -17,8 +17,8 @@
   </div>
 
   <nav class="grid grid-cols-2 p-1 mb-6 rounded-full bg-slate-100 text-sm font-semibold" aria-label="Tipo de acceso">
-    <a href="{% url 'web:ingresar' %}" class="text-center py-2 rounded-full transition {% if modo == 'login' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'login' %} aria-current="page"{% endif %}>Iniciar sesión</a>
-    <a href="{% url 'web:registrarse' %}" class="text-center py-2 rounded-full transition {% if modo == 'registro' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'registro' %} aria-current="page"{% endif %}>Registrarse</a>
+    <a href="{% url 'web:ingresar' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="text-center py-2 rounded-full transition {% if modo == 'login' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'login' %} aria-current="page"{% endif %}>Iniciar sesión</a>
+    <a href="{% url 'web:registrarse' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="text-center py-2 rounded-full transition {% if modo == 'registro' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}"{% if modo == 'registro' %} aria-current="page"{% endif %}>Registrarse</a>
   </nav>
 
   {% if form.cuenta_pendiente_email %}
@@ -93,9 +93,9 @@
 
   <p class="mt-6 text-center text-xs text-slate-500">
     {% if modo == "registro" %}
-      ¿Ya tenés cuenta? <a href="{% url 'web:ingresar' %}" class="font-semibold text-brand-600 hover:underline">Iniciá sesión</a>
+      ¿Ya tenés cuenta? <a href="{% url 'web:ingresar' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="font-semibold text-brand-600 hover:underline">Iniciá sesión</a>
     {% else %}
-      ¿Todavía no tenés cuenta? <a href="{% url 'web:registrarse' %}" class="font-semibold text-brand-600 hover:underline">Registrate gratis</a>
+      ¿Todavía no tenés cuenta? <a href="{% url 'web:registrarse' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="font-semibold text-brand-600 hover:underline">Registrate gratis</a>
     {% endif %}
   </p>
 {% endblock %}
