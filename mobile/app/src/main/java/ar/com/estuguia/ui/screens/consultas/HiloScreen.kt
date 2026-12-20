@@ -48,10 +48,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -208,10 +210,29 @@ private fun Hilo(consulta: ConsultaDetalle, estado: HiloUiState, navegacion: Nav
                     onEnviar = viewModel::enviar,
                 )
                 is PieHilo.Revocado -> AvisoPie(Icons.Outlined.Lock, pie.texto, ambar = false)
-                is PieHilo.Cerrado -> AvisoPie(Icons.Outlined.DoneAll, pie.texto, ambar = false)
+                is PieHilo.Cerrado -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AvisoPie(Icons.Outlined.DoneAll, pie.texto, ambar = false)
+                    // La consulta nueva se pide en la ficha, con su consentimiento.
+                    pie.carreraId?.let { id -> BotonVolverAConsultar { navegacion.fichaCarrera(id) } }
+                }
                 is PieHilo.SinEntregar -> AvisoPie(Icons.Outlined.Schedule, pie.texto, ambar = true)
             }
         }
+    }
+}
+
+@Composable
+private fun BotonVolverAConsultar(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .background(DegradePrincipal)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Volver a consultar", style = estilo(14, FontWeight.SemiBold), color = Color.White)
     }
 }
 

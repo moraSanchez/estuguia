@@ -18,9 +18,10 @@ class HiloTest {
         revocadoEn: String? = null,
         cerradoEn: String? = null,
         vistoEn: String? = null,
+        publicada: Boolean = true,
     ) = ConsultaDetalle(
         id = 1,
-        carrera = CarreraDeCuenta(2, "Enfermería", Referencia(3, "ISFD 1"), null, publicada = true),
+        carrera = CarreraDeCuenta(2, "Enfermería", Referencia(3, "ISFD 1"), null, publicada = publicada),
         estado = estado,
         estadoNombre = estado,
         consentimientoEn = "2026-12-01T10:00:00-03:00",
@@ -47,6 +48,19 @@ class HiloTest {
     fun cerradoSinFecha() {
         val pie = pieHilo(consulta(EstadoLead.CERRADO)) as PieHilo.Cerrado
         assertTrue(pie.texto.startsWith("Cerraste esta consulta. Si necesitás algo más"))
+    }
+
+    @Test
+    fun cerradaPermiteVolverAConsultar() {
+        val pie = pieHilo(consulta(EstadoLead.CERRADO)) as PieHilo.Cerrado
+        assertEquals(2, pie.carreraId)
+    }
+
+    @Test
+    fun cerradaSinCarreraPublicadaNoOfreceConsultar() {
+        val pie = pieHilo(consulta(EstadoLead.CERRADO, publicada = false)) as PieHilo.Cerrado
+        assertNull(pie.carreraId)
+        assertFalse(pie.texto.contains("consulta nueva"))
     }
 
     @Test

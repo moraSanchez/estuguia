@@ -19,6 +19,7 @@ import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.navigation.RutaFichaCarrera
 import ar.com.estuguia.ui.navigation.RutaFichaInstituto
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +92,9 @@ class FichaCarreraViewModel(
     private val _avisos = Channel<Aviso>(Channel.BUFFERED)
     val avisos: Flow<Aviso> = _avisos.receiveAsFlow()
 
+    private var vistaUnaVez = false
+    private var recarga: Job? = null
+
     init {
         cargar()
     }
@@ -103,12 +107,21 @@ class FichaCarreraViewModel(
         }
     }
 
+    /** Al volver a la pantalla, como recargar la página de la web. */
+    fun alVolver() {
+        if (vistaUnaVez) recargarSinAviso() else vistaUnaVez = true
+    }
+
     /**
-     * Al volver del login, la ficha se vuelve a pedir para saber si ya
-     * estaba guardada o tenía una solicitud.
+     * Vuelve a pedir la ficha (al volver a la pantalla o del login) para
+     * saber si está guardada o tiene una solicitud activa. Si falla la
+     * red, deja la que había.
      */
     fun recargarSinAviso() {
-        viewModelScope.launch {
+        // Mientras se guarda o se envía, la respuesta ya trae lo nuevo.
+        if (_estado.value.guardando || _estado.value.enviando) return
+        recarga?.cancel()
+        recarga = viewModelScope.launch {
             val carga = cargarFicha { fichas.carrera(id) }
             if (carga is Carga.Lista) _estado.update { it.copy(carga = carga) }
         }
@@ -122,6 +135,7 @@ class FichaCarreraViewModel(
     fun alternarFavorito() {
         val carrera = (_estado.value.carga as? Carga.Lista)?.dato ?: return
         if (_estado.value.guardando) return
+        recarga?.cancel()
         _estado.update { it.copy(guardando = true) }
         viewModelScope.launch {
             try {
@@ -146,6 +160,7 @@ class FichaCarreraViewModel(
         val estado = _estado.value
         val carrera = (estado.carga as? Carga.Lista)?.dato ?: return
         if (estado.enviando || !estado.consentimiento) return
+        recarga?.cancel()
         _estado.update { it.copy(enviando = true) }
         viewModelScope.launch {
             try {

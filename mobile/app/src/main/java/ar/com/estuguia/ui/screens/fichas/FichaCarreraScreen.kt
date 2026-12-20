@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ar.com.estuguia.data.api.UrlsWeb
@@ -64,6 +65,11 @@ fun FichaCarreraScreen(viewModel: FichaCarreraViewModel = viewModel(factory = Fi
 
     LaunchedEffect(viewModel) {
         viewModel.avisos.collect { mensajero.mostrar(it.texto, it.tipo) }
+    }
+    // Al volver (por ejemplo, de cerrar la consulta) la solicitud pudo cambiar.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.alVolver()
+        onPauseOrDispose { }
     }
     // Al volver del login (como `?next=` de la web) se pide la ficha de
     // nuevo, para saber si ya estaba guardada o tenía una solicitud.

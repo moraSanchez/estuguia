@@ -43,7 +43,9 @@ fun puedeEnviar(texto: String): Boolean = texto.isNotBlank() && texto.length <= 
 sealed interface PieHilo {
     data object Caja : PieHilo
     data class Revocado(val texto: String) : PieHilo
-    data class Cerrado(val texto: String) : PieHilo
+
+    /** [carreraId]: la ficha para volver a consultar, si sigue publicada. */
+    data class Cerrado(val texto: String, val carreraId: Int?) : PieHilo
     data class SinEntregar(val texto: String) : PieHilo
 }
 
@@ -55,7 +57,12 @@ fun pieHilo(consulta: ConsultaDetalle): PieHilo = when {
     )
     consulta.estado == EstadoLead.CERRADO -> PieHilo.Cerrado(
         "Cerraste esta consulta${consulta.cerradoEn?.let { " el ${fechaCorta(it)}" } ?: ""}. " +
-            "Si necesitás algo más, podés volver a pedir información desde la ficha de la carrera.",
+            if (consulta.carrera.publicada) {
+                "Si necesitás algo más, podés hacer una consulta nueva."
+            } else {
+                "La carrera ya no está publicada."
+            },
+        carreraId = consulta.carrera.id.takeIf { consulta.carrera.publicada },
     )
     else -> PieHilo.SinEntregar(
         "Todavía no pudimos entregar tu solicitud al instituto. La reintentamos y, cuando la " +

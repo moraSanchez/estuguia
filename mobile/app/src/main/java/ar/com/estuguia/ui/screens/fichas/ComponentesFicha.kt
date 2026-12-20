@@ -256,10 +256,6 @@ private fun SolicitudHecha(lead: LeadResumen, navegacion: Navegacion) {
             withLink(LinkAnnotation.Clickable("consultas", estiloEnlace) { navegacion.consulta(lead.id) }) {
                 append("Mis consultas")
             }
-            append("; podés revocar el permiso desde ")
-            withLink(LinkAnnotation.Clickable("favoritos", estiloEnlace) { navegacion.favoritos() }) {
-                append("Mis favoritos")
-            }
             append(".")
         },
         style = estiloFicha(12, FontWeight.Normal),

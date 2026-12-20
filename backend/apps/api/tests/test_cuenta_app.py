@@ -198,6 +198,34 @@ class ConsultasTests:
         assert respuesta.status_code == 400
         assert "no admite mensajes" in respuesta.data["detail"]
 
+    def test_cerrada_permite_volver_a_consultar(self, api_logueada, lead):
+        """Cerrar no bloquea: se puede pedir información de nuevo."""
+        api_logueada.post(url("cerrar", lead.pk))
+        ficha = reverse(
+            "api:catalogo:carrera-detail", args=[lead.carrera_id]
+        )
+        solicitar = reverse(
+            "api:catalogo:carrera-solicitar-informacion",
+            args=[lead.carrera_id],
+        )
+        assert api_logueada.get(ficha).data["lead_activo"] is None
+
+        # La consulta nueva pide su propio consentimiento.
+        assert api_logueada.post(
+            solicitar, {"consentimiento": False}, format="json"
+        ).status_code == 400
+        respuesta = api_logueada.post(
+            solicitar, {"consentimiento": True, "consulta": "Otra duda"},
+            format="json",
+        )
+
+        assert respuesta.data["creado"] is True
+        nuevo = respuesta.data["lead"]["id"]
+        assert nuevo != lead.pk
+        assert api_logueada.get(ficha).data["lead_activo"]["id"] == nuevo
+        lead.refresh_from_db()
+        assert lead.estado == lead.Estado.CERRADO
+
     def test_revocada_no_admite_mensajes(self, api_logueada, lead):
         services.revocar_consentimiento(lead)
         respuesta = api_logueada.post(
