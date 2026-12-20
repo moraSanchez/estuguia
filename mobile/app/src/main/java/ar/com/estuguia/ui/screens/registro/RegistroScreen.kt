@@ -62,7 +62,6 @@ import ar.com.estuguia.ui.theme.EstuGuiaTheme
 @Composable
 fun RegistroScreen(
     onIrALogin: () -> Unit,
-    onExplorarSinCuenta: () -> Unit,
     /** Cuenta creada o reenvío pedido: «Revisá tu correo» con ese correo. */
     onRevisarCorreo: (AvisoActivacion) -> Unit,
     onUnPasoMas: () -> Unit,
@@ -89,7 +88,6 @@ fun RegistroScreen(
         onCrearCuenta = viewModel::crearCuenta,
         onReenviar = viewModel::reenviarActivacion,
         onIrALogin = onIrALogin,
-        onExplorarSinCuenta = onExplorarSinCuenta,
         google = { habilitado -> SeccionGoogle(enRegistro = true, habilitado = habilitado, onUnPasoMas = onUnPasoMas) },
     )
 }
@@ -103,7 +101,6 @@ private fun RegistroContenido(
     onCrearCuenta: () -> Unit,
     onReenviar: () -> Unit,
     onIrALogin: () -> Unit,
-    onExplorarSinCuenta: () -> Unit,
     google: @Composable (habilitado: Boolean) -> Unit = {},
 ) {
     val foco = LocalFocusManager.current
@@ -121,7 +118,6 @@ private fun RegistroContenido(
         pestana = PestanaAcceso.Registrarse,
         onIniciarSesion = onIrALogin,
         onRegistrarse = {},
-        onExplorarSinCuenta = onExplorarSinCuenta,
         habilitado = habilitado,
     ) {
         if (estado.emailPendiente != null) {
@@ -333,7 +329,6 @@ private fun RegistroPreview() {
             onCrearCuenta = {},
             onReenviar = {},
             onIrALogin = {},
-            onExplorarSinCuenta = {},
         )
     }
 }

@@ -5,13 +5,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * Acciones de navegación que comparten las pantallas, como los enlaces de
- * la web (`{% url 'web:...' %}`). La implementa [EstuGuiaNavHost].
+ * la web (`{% url 'web:...' %}`). La implementa [EstuGuiaNavHost] y solo
+ * existe con la sesión iniciada.
  */
 @Stable
 interface Navegacion {
-    /** Hay sesión iniciada (si no, es una invitada). */
-    val logueada: Boolean
-
     /** Correo de contacto del pie de página; vacío si no hay. */
     val contactoEmail: String
 
@@ -37,14 +35,6 @@ interface Navegacion {
 
     /** La flecha del hilo: vuelve al listado de «Mis consultas». */
     fun volverAConsultas()
-    fun ingresar()
-    fun registrarse()
-
-    /**
-     * Sin sesión, como `_pedir_ingreso` de la web: muestra el mensaje y
-     * lleva al login; al ingresar vuelve a la pantalla de antes.
-     */
-    fun pedirIngreso(mensaje: String)
 }
 
 val LocalNavegacion = staticCompositionLocalOf<Navegacion> {

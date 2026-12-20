@@ -13,7 +13,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -90,9 +89,7 @@ import ar.com.estuguia.ui.componentes.ErrorCarga
 import ar.com.estuguia.ui.componentes.FormaBoton
 import ar.com.estuguia.ui.componentes.FormaCaja
 import ar.com.estuguia.ui.componentes.FormaTarjeta
-import ar.com.estuguia.ui.componentes.InvitacionCuenta
 import ar.com.estuguia.ui.componentes.LocalMensajero
-import ar.com.estuguia.ui.componentes.PantallaPestana
 import ar.com.estuguia.ui.componentes.PiePagina
 import ar.com.estuguia.ui.componentes.TarjetaOrientacion
 import ar.com.estuguia.ui.componentes.fondoCielo
@@ -106,29 +103,6 @@ import kotlinx.coroutines.launch
 
 /** Degradé de las opciones elegidas y de la barra (`from-brand-600 to-indigoSoft-600`). */
 private val DegradeHorizontal = Brush.horizontalGradient(listOf(EstuColores.Brand600, EstuColores.Indigo600))
-
-/**
- * Puerta del test y de sus resultados: como la web, sin sesión no se
- * entra. Al ingresar vuelve a esta pantalla y recién ahí se crea su
- * ViewModel.
- */
-@Composable
-fun TestConSesion(contenido: @Composable () -> Unit) {
-    val navegacion = LocalNavegacion.current
-    if (navegacion.logueada) {
-        contenido()
-    } else {
-        PantallaPestana {
-            InvitacionCuenta(
-                icono = Icons.Outlined.Explore,
-                titulo = "Ingresá para hacer el test vocacional",
-                texto = "Necesitás una cuenta para responderlo. Tu resultado queda guardado en tu perfil.",
-                onIniciarSesion = navegacion::ingresar,
-                onCrearCuenta = navegacion::registrarse,
-            )
-        }
-    }
-}
 
 /**
  * Test vocacional RIASEC (`web/test_vocacional.html` + `test.js`):

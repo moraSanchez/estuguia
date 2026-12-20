@@ -139,10 +139,9 @@ class ComunidadReglasTest {
 
     @Test
     fun cuandoSeVeDenunciar() {
-        assertTrue(puedeDenunciar(publicacion(), logueada = true))
-        assertFalse(puedeDenunciar(publicacion(), logueada = false))
-        assertFalse(puedeDenunciar(publicacion(esPropia = true), logueada = true))
-        assertFalse(puedeDenunciar(publicacion(estado = Publicacion.ESTADO_PENDIENTE), logueada = true))
+        assertTrue(puedeDenunciar(publicacion()))
+        assertFalse(puedeDenunciar(publicacion(esPropia = true)))
+        assertFalse(puedeDenunciar(publicacion(estado = Publicacion.ESTADO_PENDIENTE)))
     }
 
     @Test
@@ -244,29 +243,27 @@ class ComunidadReglasTest {
     fun menuDeUnaPublicacionAjena() {
         assertEquals(
             listOf(OpcionMenu.Guardar, OpcionMenu.Denunciar),
-            opcionesPublicacion(publicacion(), logueada = true),
+            opcionesPublicacion(publicacion()),
         )
         assertEquals(
             listOf(OpcionMenu.QuitarGuardada, OpcionMenu.YaDenunciada),
-            opcionesPublicacion(publicacion().copy(guardada = true, yaDenunciada = true), logueada = true),
+            opcionesPublicacion(publicacion().copy(guardada = true, yaDenunciada = true)),
         )
     }
 
     @Test
-    fun menuDeUnaPublicacionPropiaYSinSesion() {
+    fun menuDeUnaPublicacionPropia() {
         assertEquals(
             listOf(OpcionMenu.Guardar, OpcionMenu.Editar, OpcionMenu.Eliminar),
-            opcionesPublicacion(publicacion(esPropia = true), logueada = true),
+            opcionesPublicacion(publicacion(esPropia = true)),
         )
-        // Sin sesión no se guarda; «Denunciar» lleva a ingresar.
-        assertEquals(listOf(OpcionMenu.Denunciar), opcionesPublicacion(publicacion(), logueada = false))
     }
 
     @Test
     fun menuDeUnaRespuesta() {
-        assertEquals(listOf(OpcionMenu.Editar, OpcionMenu.Eliminar), opcionesRespuesta(respuesta(esPropia = true), true))
-        assertEquals(listOf(OpcionMenu.YaDenunciada), opcionesRespuesta(respuesta(yaDenunciada = true), true))
-        assertEquals(listOf(OpcionMenu.Denunciar), opcionesRespuesta(respuesta(), true))
+        assertEquals(listOf(OpcionMenu.Editar, OpcionMenu.Eliminar), opcionesRespuesta(respuesta(esPropia = true)))
+        assertEquals(listOf(OpcionMenu.YaDenunciada), opcionesRespuesta(respuesta(yaDenunciada = true)))
+        assertEquals(listOf(OpcionMenu.Denunciar), opcionesRespuesta(respuesta()))
     }
 
     @Test

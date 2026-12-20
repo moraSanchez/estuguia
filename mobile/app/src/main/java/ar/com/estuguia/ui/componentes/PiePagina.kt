@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
@@ -96,11 +95,7 @@ fun PiePagina(modifier: Modifier = Modifier) {
                 EnlacePie(Icons.Outlined.Search, "Explorar carreras") { navegacion.buscar() }
                 EnlacePie(Icons.Outlined.Explore, "Test vocacional") { navegacion.test() }
                 EnlacePie(Icons.Outlined.Forum, "Comunidad") { navegacion.comunidad() }
-                if (navegacion.logueada) {
-                    EnlacePie(Icons.Outlined.Person, "Mi perfil") { navegacion.perfil() }
-                } else {
-                    EnlacePie(Icons.Outlined.PersonAdd, "Crear cuenta") { navegacion.registrarse() }
-                }
+                EnlacePie(Icons.Outlined.Person, "Mi perfil") { navegacion.perfil() }
             }
             ColumnaPie("Legal y contacto") {
                 EnlacePie(Icons.Outlined.Description, "Términos y Condiciones") { legal = DocumentoLegal.Terminos }

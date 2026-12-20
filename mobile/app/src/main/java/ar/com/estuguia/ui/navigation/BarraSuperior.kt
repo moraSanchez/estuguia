@@ -1,7 +1,6 @@
 package ar.com.estuguia.ui.navigation
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +21,6 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,19 +47,16 @@ import ar.com.estuguia.ui.theme.Inter
 enum class SeccionCuenta { Consultas, Favoritos, Perfil }
 
 /**
- * Barra superior de `parciales/nav.html`. Invitada: "Ingresar". Con
- * sesión: Mis consultas (con las no leídas), Mis favoritos, el avatar
- * (y el nombre en pantallas anchas, como `sm:inline`) y "Salir".
+ * Barra superior de `parciales/nav.html` con sesión: Mis consultas (con las
+ * no leídas), Mis favoritos, el avatar (y el nombre en pantallas anchas, como `sm:inline`) y "Salir".
  */
 @Composable
 fun BarraSuperior(
-    logueada: Boolean,
     perfil: PerfilResumen?,
     foto: Bitmap?,
     nombreGuardado: String?,
     seccion: SeccionCuenta?,
     onLogo: () -> Unit,
-    onIngresar: () -> Unit,
     onConsultas: () -> Unit,
     onFavoritos: () -> Unit,
     onPerfil: () -> Unit,
@@ -86,63 +81,44 @@ fun BarraSuperior(
                     tamanioTexto = if (angosta) 18.sp else 20.sp,
                 )
             }
-            if (logueada) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val sinLeer = perfil?.consultasSinLeer ?: 0
-                    BotonRedondo(
-                        icono = Icons.Outlined.ChatBubbleOutline,
-                        descripcion = "Mis consultas" + if (sinLeer > 0) " ($sinLeer sin leer)" else "",
-                        activo = seccion == SeccionCuenta.Consultas,
-                        colorActivo = EstuColores.Brand600,
-                        anillo = EstuColores.Brand200,
-                        conAviso = sinLeer > 0,
-                        onClick = onConsultas,
-                    )
-                    BotonRedondo(
-                        icono = Icons.Outlined.FavoriteBorder,
-                        descripcion = "Mis favoritos",
-                        activo = seccion == SeccionCuenta.Favoritos,
-                        colorActivo = EstuColores.Rose500,
-                        anillo = EstuColores.Rose200,
-                        onClick = onFavoritos,
-                    )
-                    BotonPerfil(
-                        nombre = perfil?.nombreParaMostrar ?: nombreGuardado.orEmpty(),
-                        iniciales = perfil?.iniciales ?: inicialesDe(nombreGuardado),
-                        foto = foto,
-                        activo = seccion == SeccionCuenta.Perfil,
-                        onClick = onPerfil,
-                    )
-                    Text(
-                        "Salir",
-                        style = estiloNav,
-                        color = EstuColores.Slate600,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onSalir)
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                    )
-                }
-            } else {
-                Surface(
-                    onClick = onIngresar,
-                    shape = CircleShape,
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f)),
-                    modifier = Modifier.shadow(1.dp, CircleShape),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(Modifier.size(8.dp).background(EstuColores.Brand500, CircleShape))
-                        Text("Ingresar", style = estiloNav, color = EstuColores.Slate800)
-                    }
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val sinLeer = perfil?.consultasSinLeer ?: 0
+                BotonRedondo(
+                    icono = Icons.Outlined.ChatBubbleOutline,
+                    descripcion = "Mis consultas" + if (sinLeer > 0) " ($sinLeer sin leer)" else "",
+                    activo = seccion == SeccionCuenta.Consultas,
+                    colorActivo = EstuColores.Brand600,
+                    anillo = EstuColores.Brand200,
+                    conAviso = sinLeer > 0,
+                    onClick = onConsultas,
+                )
+                BotonRedondo(
+                    icono = Icons.Outlined.FavoriteBorder,
+                    descripcion = "Mis favoritos",
+                    activo = seccion == SeccionCuenta.Favoritos,
+                    colorActivo = EstuColores.Rose500,
+                    anillo = EstuColores.Rose200,
+                    onClick = onFavoritos,
+                )
+                BotonPerfil(
+                    nombre = perfil?.nombreParaMostrar ?: nombreGuardado.orEmpty(),
+                    iniciales = perfil?.iniciales ?: inicialesDe(nombreGuardado),
+                    foto = foto,
+                    activo = seccion == SeccionCuenta.Perfil,
+                    onClick = onPerfil,
+                )
+                Text(
+                    "Salir",
+                    style = estiloNav,
+                    color = EstuColores.Slate600,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onSalir)
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                )
             }
         }
         HorizontalDivider(color = EstuColores.Slate200.copy(alpha = 0.7f))

@@ -219,9 +219,6 @@ data class PerfilUiState(
 
 sealed interface EventoPerfil {
     data class Mensaje(val aviso: Aviso) : EventoPerfil
-
-    /** La cuenta ya no existe: ir al inicio con el mensaje de despedida. */
-    data object CuentaEliminada : EventoPerfil
 }
 
 class PerfilViewModel(
@@ -620,9 +617,9 @@ class PerfilViewModel(
         viewModelScope.launch {
             try {
                 perfilRepository.eliminarCuenta(estado.confirmacion, estado.contrasena)
-                // Los tokens ya no sirven: se borra la sesión sin avisar al servidor.
+                // Los tokens ya no sirven: se borra la sesión sin avisar al servidor
+                // y la navegación vuelve al login con el aviso.
                 authRepository.olvidarSesion()
-                _eventos.send(EventoPerfil.CuentaEliminada)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: HttpException) {

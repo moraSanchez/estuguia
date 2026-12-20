@@ -16,20 +16,18 @@ import ar.com.estuguia.data.model.RegistroRequest
 import ar.com.estuguia.data.model.Tokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.io.IOException
 
-/** Cómo está usando la app la persona. Decide la navegación. */
-enum class Acceso {
-    /** Primera vez o cerró sesión: se muestra el login. */
-    SinElegir,
+/** Por qué terminó la sesión. Decide el aviso que se ve en el login. */
+enum class FinDeSesion {
+    /** Tocó «Salir». */
+    Cerrada,
+    CuentaEliminada,
 
-    /** Eligió explorar sin cuenta: ve el catálogo y la barra inferior. */
-    Invitada,
-
-    /** Tiene sesión iniciada. */
-    Logueada,
+    /** El servidor rechazó el token. */
+    Vencida,
 }
 
 /** Cuenta de Google nueva que espera las declaraciones («Un paso más»). */
@@ -53,13 +51,14 @@ class AuthRepository(
 
     val sesion: Flow<Sesion?> = sesionStore.sesion
 
-    val acceso: Flow<Acceso> = combine(sesion, sesionStore.modoInvitado) { sesion, invitada ->
-        when {
-            sesion != null -> Acceso.Logueada
-            invitada -> Acceso.Invitada
-            else -> Acceso.SinElegir
-        }
-    }.distinctUntilChanged()
+    /** Sin sesión solo se ven el login y el registro. */
+    val haySesion: Flow<Boolean> = sesion.map { it != null }.distinctUntilChanged()
+
+    @Volatile
+    private var finElegido: FinDeSesion? = null
+
+    /** Cómo terminó la última sesión; si no la cerró la persona, venció. */
+    fun consumirFinDeSesion(): FinDeSesion = (finElegido ?: FinDeSesion.Vencida).also { finElegido = null }
 
     /**
      * Inicia sesión y guarda los tokens: en el teléfono con [recordar]
@@ -154,38 +153,35 @@ class AuthRepository(
             ),
         )
 
-    /** Recuerda que eligió explorar sin cuenta. */
-    suspend fun entrarComoInvitada() {
-        sesionStore.activarModoInvitado()
-    }
-
     /**
-     * Invalida el refresh token en el servidor (si se puede) y borra la
-     * sesión local siempre, aunque no haya conexión. Como "Salir" en la
-     * web, queda explorando sin cuenta (por defecto).
+     * Borra la sesión local primero, así la app se cierra al instante aunque
+     * no haya conexión, y después invalida el refresh token en el servidor
+     * (si se puede).
      */
-    suspend fun logout(quedarComoInvitada: Boolean = true) {
+    suspend fun logout() {
         val sesion = sesionStore.sesionActual()
-        if (sesion != null) {
-            try {
-                api.logout(LogoutRequest(sesion.refresh))
-            } catch (error: Exception) {
-                // Sin conexión o token ya inválido: igual se cierra local.
-                if (error is CancellationException) throw error
-            }
+        finElegido = FinDeSesion.Cerrada
+        sesionStore.borrar()
+        if (sesion == null) return
+        try {
+            api.logout(LogoutRequest(sesion.refresh))
+        } catch (error: Exception) {
+            // Sin conexión o token ya inválido: ya se cerró local.
+            if (error is CancellationException) throw error
         }
-        sesionStore.borrar(quedarComoInvitada)
     }
 
     /**
      * Después de eliminar la cuenta: los tokens ya no sirven, así que se
-     * borra la sesión local sin llamar al servidor y queda como invitada.
+     * borra la sesión local sin llamar al servidor.
      */
     suspend fun olvidarSesion() {
-        sesionStore.borrar(quedarComoInvitada = true)
+        finElegido = FinDeSesion.CuentaEliminada
+        sesionStore.borrar()
     }
 
     private suspend fun guardarSesion(tokens: Tokens, recordar: Boolean) {
+        finElegido = null
         sesionStore.guardar(
             Sesion(
                 access = tokens.access,

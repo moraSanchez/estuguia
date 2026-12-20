@@ -75,9 +75,9 @@ fun paginasDe(cantidad: Int) = maxOf(1, (cantidad + POR_PAGINA_COMUNIDAD - 1) / 
 /** Se vota, responde y denuncia solo lo publicado. */
 fun puedeInteractuar(publicacion: Publicacion) = publicacion.publicada
 
-/** «Denunciar»: publicada, con sesión y que no sea propia. */
-fun puedeDenunciar(publicacion: Publicacion, logueada: Boolean) =
-    publicacion.publicada && logueada && !publicacion.esPropia
+/** «Denunciar»: publicada y que no sea propia. */
+fun puedeDenunciar(publicacion: Publicacion) =
+    publicacion.publicada && !publicacion.esPropia
 
 /** Motivos del diálogo «Denunciar» (`MOTIVOS_DENUNCIA`), en el orden del sitio. */
 val MOTIVOS_DENUNCIA = listOf(
@@ -105,21 +105,18 @@ enum class OpcionMenu(val etiqueta: String) {
 }
 
 /** Las opciones del menú de una publicación, en el orden del sitio. */
-fun opcionesPublicacion(publicacion: Publicacion, logueada: Boolean): List<OpcionMenu> = buildList {
-    if (logueada) add(if (publicacion.guardada) OpcionMenu.QuitarGuardada else OpcionMenu.Guardar)
+fun opcionesPublicacion(publicacion: Publicacion): List<OpcionMenu> = buildList {
+    add(if (publicacion.guardada) OpcionMenu.QuitarGuardada else OpcionMenu.Guardar)
     when {
         publicacion.esPropia -> addAll(listOf(OpcionMenu.Editar, OpcionMenu.Eliminar))
-        // Sin sesión, «Denunciar» lleva a ingresar.
-        !logueada -> add(OpcionMenu.Denunciar)
         publicacion.yaDenunciada -> add(OpcionMenu.YaDenunciada)
         publicacion.publicada -> add(OpcionMenu.Denunciar)
     }
 }
 
 /** Las opciones del menú de una respuesta. */
-fun opcionesRespuesta(respuesta: RespuestaComunidad, logueada: Boolean): List<OpcionMenu> = when {
+fun opcionesRespuesta(respuesta: RespuestaComunidad): List<OpcionMenu> = when {
     respuesta.esPropia -> listOf(OpcionMenu.Editar, OpcionMenu.Eliminar)
-    !logueada -> listOf(OpcionMenu.Denunciar)
     respuesta.yaDenunciada -> listOf(OpcionMenu.YaDenunciada)
     else -> listOf(OpcionMenu.Denunciar)
 }

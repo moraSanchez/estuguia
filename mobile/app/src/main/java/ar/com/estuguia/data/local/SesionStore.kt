@@ -31,9 +31,6 @@ private val Context.dataStoreSesion: DataStore<Preferences>
  * Guarda la sesión en DataStore. El archivo queda excluido del backup
  * (ver `res/xml/backup_rules.xml` y `data_extraction_rules.xml`).
  *
- * También recuerda si la persona eligió explorar sin cuenta (modo
- * invitado), para no volver a mostrarle el login cada vez que abre la app.
- *
  * Sin «Mantener sesión iniciada» la sesión queda solo en memoria: dura
  * hasta que se cierra la app, como la cookie de sesión de la web.
  */
@@ -48,15 +45,10 @@ class SesionStore(context: Context) {
         memoria ?: guardada
     }.distinctUntilChanged()
 
-    /** `true` si eligió explorar sin cuenta y todavía no inició sesión. */
-    val modoInvitado: Flow<Boolean> = dataStore.data
-        .map { it[MODO_INVITADO] == true }
-        .distinctUntilChanged()
-
     suspend fun sesionActual(): Sesion? = sesion.first()
 
     /**
-     * Guarda la sesión y deja el modo invitado. Con [recordar] en `false`
+     * Guarda la sesión. Con [recordar] en `false`
      * la sesión queda solo en memoria (y se borra la guardada, si había).
      */
     suspend fun guardar(sesion: Sesion, recordar: Boolean = true) {
@@ -75,11 +67,11 @@ class SesionStore(context: Context) {
                 it.remove(EMAIL)
                 it.remove(ES_EQUIPO)
             }
-            it.remove(MODO_INVITADO)
         }
         if (recordar) enMemoria.value = null
     }
 
+    /** Si la sesión se cerró mientras se refrescaba el token, no la revive. */
     suspend fun actualizarTokens(access: String, refresh: String) {
         val memoria = enMemoria.value
         if (memoria != null) {
@@ -87,6 +79,7 @@ class SesionStore(context: Context) {
             return
         }
         dataStore.edit {
+            if (it[ACCESS] == null) return@edit
             it[ACCESS] = access
             it[REFRESH] = refresh
         }
@@ -103,21 +96,10 @@ class SesionStore(context: Context) {
         dataStore.edit { if (it[ACCESS] != null) it[ES_EQUIPO] = esEquipo }
     }
 
-    suspend fun activarModoInvitado() {
-        dataStore.edit { it[MODO_INVITADO] = true }
-    }
-
-    /**
-     * Borra todo, también el modo invitado: la app vuelve al login. Con
-     * [quedarComoInvitada] sigue explorando sin cuenta, como la web después
-     * de "Salir"; se hace en un solo cambio para no pasar por el login.
-     */
-    suspend fun borrar(quedarComoInvitada: Boolean = false) {
+    /** Borra la sesión: la app vuelve al login. */
+    suspend fun borrar() {
         enMemoria.value = null
-        dataStore.edit {
-            it.clear()
-            if (quedarComoInvitada) it[MODO_INVITADO] = true
-        }
+        dataStore.edit { it.clear() }
     }
 
     private fun Preferences.aSesion(): Sesion? {
@@ -132,6 +114,5 @@ class SesionStore(context: Context) {
         val NOMBRE = stringPreferencesKey("nombre")
         val EMAIL = stringPreferencesKey("email")
         val ES_EQUIPO = booleanPreferencesKey("es_equipo")
-        val MODO_INVITADO = booleanPreferencesKey("modo_invitado")
     }
 }

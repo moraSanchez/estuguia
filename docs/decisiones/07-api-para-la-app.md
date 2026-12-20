@@ -1,7 +1,7 @@
 # 07 — API REST para la app Android (paridad con la web)
 
-La app Android tiene que hacer lo mismo que la web para estudiantes e
-invitadas: mismas pantallas, flujos, textos y reglas. Para eso la API
+La app Android tiene que hacer lo mismo que la web para estudiantes:
+mismas pantallas, flujos, textos y reglas. Para eso la API
 `/api/v1/` creció entre los Bloques 3 y 8 de la rama `agus`. Desde el
 Bloque 10 suma el panel del equipo en `/api/v1/admin/`.
 
@@ -15,10 +15,14 @@ para el panel del equipo (Bloques 10 a 20), incluidos los endpoints de
 `/api/v1/admin/`. El contrato completo está en
 `docs/api/openapi.yaml`.
 
+**La app requiere cuenta (2026-12-20).** Sin sesión, la app solo muestra
+el login, el registro y sus pasos; se quitó «Explorar sin cuenta». La web
+y la API siguen dejando ver el catálogo y la comunidad sin sesión.
+
 ## Alcance
 
-- **En la app:** todo lo que ve una estudiante o una invitada en la web
-  y, desde el Bloque 10, el panel del equipo (en etapas, ver «Panel del
+- **En la app:** todo lo que ve una estudiante en la web con sesión y,
+  desde el Bloque 10, el panel del equipo (en etapas, ver «Panel del
   equipo»).
 - **Solo en la web:** el panel institucional, los planes con Mercado Pago
   y la página que usa el instituto para responder una consulta.

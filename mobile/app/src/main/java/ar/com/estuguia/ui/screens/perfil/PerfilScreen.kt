@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -105,12 +104,9 @@ import ar.com.estuguia.ui.componentes.DegradePrincipal
 import ar.com.estuguia.ui.componentes.DialogoConfirmar
 import ar.com.estuguia.ui.componentes.DocumentoLegal
 import ar.com.estuguia.ui.componentes.ErrorCarga
-import ar.com.estuguia.ui.componentes.InvitacionCuenta
 import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.ModalLegal
-import ar.com.estuguia.ui.componentes.PantallaPestana
 import ar.com.estuguia.ui.componentes.PiePagina
-import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.componentes.coloresCampo
 import ar.com.estuguia.ui.componentes.fondoCielo
 import ar.com.estuguia.ui.formato.fechaHoraDosDigitos
@@ -123,8 +119,6 @@ import ar.com.estuguia.ui.theme.EstuColores
 /** «Mi perfil» (`web/cuenta/perfil.html`). */
 @Composable
 fun PerfilScreen(
-    onIniciarSesion: () -> Unit,
-    onCrearCuenta: () -> Unit,
     viewModel: PerfilViewModel = viewModel(factory = PerfilViewModel.Factory),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -135,10 +129,6 @@ fun PerfilScreen(
         viewModel.eventos.collect { evento ->
             when (evento) {
                 is EventoPerfil.Mensaje -> mensajero.mostrar(evento.aviso.texto, evento.aviso.tipo)
-                EventoPerfil.CuentaEliminada -> {
-                    navegacion.inicio()
-                    mensajero.mostrar(CUENTA_ELIMINADA, TipoMensaje.Exito)
-                }
             }
         }
     }
@@ -150,17 +140,7 @@ fun PerfilScreen(
     val perfil = estado.perfil
     val opciones = estado.opciones
     when {
-        !estado.listo -> Unit
-        !estado.logueada -> PantallaPestana {
-            InvitacionCuenta(
-                icono = Icons.Outlined.AccountCircle,
-                titulo = "Todavía no iniciaste sesión",
-                texto = "Con una cuenta podés hacer el test vocacional, guardar carreras " +
-                    "favoritas y pedir información a los institutos.",
-                onIniciarSesion = onIniciarSesion,
-                onCrearCuenta = onCrearCuenta,
-            )
-        }
+        !estado.listo || !estado.logueada -> Unit
         perfil != null && opciones != null -> Perfil(estado, perfil, opciones, viewModel)
         estado.error -> ErrorCarga(onReintentar = viewModel::cargar)
         else -> CargandoPantalla()

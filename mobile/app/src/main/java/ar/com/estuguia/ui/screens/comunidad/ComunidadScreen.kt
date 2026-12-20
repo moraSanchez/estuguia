@@ -44,7 +44,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddComment
@@ -179,23 +178,18 @@ fun ComunidadScreen(viewModel: ComunidadViewModel = viewModel(factory = Comunida
                     .background(EstuColores.Slate50)
                     .verticalScroll(scroll),
             ) {
-                Encabezado(
-                    logueada = navegacion.logueada,
-                    onCrear = viewModel::abrirFormulario,
-                    onIngresar = navegacion::ingresar,
-                )
+                Encabezado(onCrear = viewModel::abrirFormulario)
                 Column(
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 40.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Buscador(estado, navegacion.logueada, viewModel)
+                    Buscador(estado, viewModel)
                     if (estado.cargando) {
                         Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(Modifier.size(28.dp), color = EstuColores.Brand600, strokeWidth = 2.dp)
                         }
                     } else if (publicaciones.isEmpty()) {
                         SinPublicaciones(
-                            logueada = navegacion.logueada,
                             enGuardadas = estado.enGuardadas,
                             conBusqueda = estado.filtros.texto.isNotEmpty(),
                             onCrear = viewModel::abrirFormulario,
@@ -227,7 +221,7 @@ fun ComunidadScreen(viewModel: ComunidadViewModel = viewModel(factory = Comunida
         else -> CargandoPantalla()
     }
 
-    if (estado.formularioAbierto && navegacion.logueada) {
+    if (estado.formularioAbierto) {
         val hoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = viewModel::cerrarFormulario,
@@ -240,7 +234,7 @@ fun ComunidadScreen(viewModel: ComunidadViewModel = viewModel(factory = Comunida
     }
 
     val edicion = estado.edicion
-    if (edicion != null && navegacion.logueada) {
+    if (edicion != null) {
         val hoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = viewModel::cerrarEdicion,
@@ -305,7 +299,7 @@ private fun Tarjeta(modifier: Modifier = Modifier, relleno: Int = 20, contenido:
 // ---------------------------------------------------------------------
 
 @Composable
-private fun Encabezado(logueada: Boolean, onCrear: () -> Unit, onIngresar: () -> Unit) {
+private fun Encabezado(onCrear: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().fondoCielo().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -333,16 +327,7 @@ private fun Encabezado(logueada: Boolean, onCrear: () -> Unit, onIngresar: () ->
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        if (logueada) {
-            BotonPrincipal("Crear consulta", onClick = onCrear, icono = Icons.Outlined.Add, modifier = Modifier.fillMaxWidth())
-        } else {
-            BotonPrincipal(
-                "Ingresá para participar",
-                onClick = onIngresar,
-                icono = Icons.AutoMirrored.Outlined.Login,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        BotonPrincipal("Crear consulta", onClick = onCrear, icono = Icons.Outlined.Add, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -351,7 +336,7 @@ private fun Encabezado(logueada: Boolean, onCrear: () -> Unit, onIngresar: () ->
 // ---------------------------------------------------------------------
 
 @Composable
-private fun Buscador(estado: ComunidadUiState, logueada: Boolean, viewModel: ComunidadViewModel) {
+private fun Buscador(estado: ComunidadUiState, viewModel: ComunidadViewModel) {
     Tarjeta(relleno = 12) {
         OutlinedTextField(
             value = estado.textoBuscador,
@@ -379,8 +364,8 @@ private fun Buscador(estado: ComunidadUiState, logueada: Boolean, viewModel: Com
                         activo = categoria.valor == estado.filtros.categoria,
                         onClick = { viewModel.elegirCategoria(categoria.valor) },
                     )
-                    // «Guardadas» va después de «Todas», solo con sesión (como el sitio).
-                    if (indice == 0 && logueada) {
+                    // «Guardadas» va después de «Todas» (como el sitio).
+                    if (indice == 0) {
                         ChipFiltro(
                             texto = "Guardadas",
                             activo = estado.enGuardadas,
@@ -421,7 +406,7 @@ private fun TarjetaPublicacion(
                     Metadatos(publicacion, viewModel::fotoAutor, viewModel::buscarVinculo)
                 }
                 MenuOpciones(
-                    opciones = opcionesPublicacion(publicacion, navegacion.logueada),
+                    opciones = opcionesPublicacion(publicacion),
                     descripcion = "Más opciones",
                     tamanio = 36.dp,
                     habilitado = !ocupada,
@@ -431,8 +416,7 @@ private fun TarjetaPublicacion(
                         OpcionMenu.Editar -> viewModel.abrirEdicion(publicacion)
                         OpcionMenu.Eliminar ->
                             viewModel.pedirConfirmacion(Confirmacion.EliminarPublicacion(publicacion.id, publicacion.titulo))
-                        OpcionMenu.Denunciar ->
-                            if (navegacion.logueada) viewModel.abrirDenuncia(denunciaDe(publicacion)) else navegacion.ingresar()
+                        OpcionMenu.Denunciar -> viewModel.abrirDenuncia(denunciaDe(publicacion))
                         OpcionMenu.YaDenunciada -> Unit
                     }
                 }
@@ -467,7 +451,7 @@ private fun TarjetaPublicacion(
                 estado = estado,
                 navegacion = navegacion,
                 viewModel = viewModel,
-                onVotar = { if (navegacion.logueada) viewModel.votar(publicacion) else navegacion.ingresar() },
+                onVotar = { viewModel.votar(publicacion) },
                 votoHabilitado = !ocupada,
             )
         }
@@ -790,33 +774,20 @@ private fun Respuestas(
                     FilaRespuesta(
                         respuesta = respuesta,
                         cargarFoto = viewModel::fotoAutor,
-                        opciones = opcionesRespuesta(respuesta, navegacion.logueada),
+                        opciones = opcionesRespuesta(respuesta),
                         habilitado = estado.ocupada != publicacion.id,
                     ) { opcion ->
                         when (opcion) {
                             OpcionMenu.Editar -> viewModel.abrirEdicionRespuesta(respuesta)
                             OpcionMenu.Eliminar ->
                                 viewModel.pedirConfirmacion(Confirmacion.EliminarRespuesta(publicacion.id, respuesta.id))
-                            OpcionMenu.Denunciar -> if (navegacion.logueada) {
-                                viewModel.abrirDenuncia(denunciaDe(publicacion, respuesta))
-                            } else {
-                                navegacion.ingresar()
-                            }
+                            OpcionMenu.Denunciar -> viewModel.abrirDenuncia(denunciaDe(publicacion, respuesta))
                             else -> Unit
                         }
                     }
                 }
                 if (puedeInteractuar(publicacion)) {
-                    if (navegacion.logueada) {
-                        CampoResponder(publicacion, estado, viewModel)
-                    } else {
-                        Text(
-                            "Ingresá para responder",
-                            style = estilo(12, FontWeight.SemiBold),
-                            color = EstuColores.Brand600,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = navegacion::ingresar),
-                        )
-                    }
+                    CampoResponder(publicacion, estado, viewModel)
                 }
             }
         }
@@ -1128,7 +1099,7 @@ private fun CampoResponder(publicacion: Publicacion, estado: ComunidadUiState, v
 }
 
 @Composable
-private fun SinPublicaciones(logueada: Boolean, enGuardadas: Boolean, conBusqueda: Boolean, onCrear: () -> Unit) {
+private fun SinPublicaciones(enGuardadas: Boolean, conBusqueda: Boolean, onCrear: () -> Unit) {
     Tarjeta(relleno = 40) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val titulo = when {
@@ -1148,7 +1119,7 @@ private fun SinPublicaciones(logueada: Boolean, enGuardadas: Boolean, conBusqued
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            if (logueada && !enGuardadas) {
+            if (!enGuardadas) {
                 BotonPrincipal("Crear consulta", onClick = onCrear, icono = null, modifier = Modifier.padding(top = 16.dp))
             }
         }

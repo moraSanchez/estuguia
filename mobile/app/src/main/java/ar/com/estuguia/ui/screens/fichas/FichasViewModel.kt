@@ -51,8 +51,6 @@ private suspend fun <T> cargarFicha(pedir: suspend () -> T): Carga<T> = try {
     Carga.Error
 }
 
-const val MENSAJE_PEDIR_INGRESO = "Ingresá o creá tu cuenta para guardar carreras y pedir información."
-
 /** Mensajes de `web/views_favoritos.py` después de pedir información. */
 fun avisoSolicitud(respuesta: SolicitudCreada, instituto: String): Aviso = when {
     respuesta.lead.estado == EstadoLead.ERROR_ENVIO -> Aviso(

@@ -17,8 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,15 +69,6 @@ fun FichaCarreraScreen(viewModel: FichaCarreraViewModel = viewModel(factory = Fi
         viewModel.alVolver()
         onPauseOrDispose { }
     }
-    // Al volver del login (como `?next=` de la web) se pide la ficha de
-    // nuevo, para saber si ya estaba guardada o tenía una solicitud.
-    val logueada = navegacion.logueada
-    var logueadaAntes by rememberSaveable { mutableStateOf(logueada) }
-    LaunchedEffect(logueada) {
-        if (logueada && !logueadaAntes) viewModel.recargarSinAviso()
-        logueadaAntes = logueada
-    }
-
     when (val carga = estado.carga) {
         Carga.Cargando -> CargandoPantalla()
         Carga.Error -> ErrorCarga(onReintentar = viewModel::cargar)
@@ -88,9 +77,7 @@ fun FichaCarreraScreen(viewModel: FichaCarreraViewModel = viewModel(factory = Fi
             carrera = carga.dato,
             estado = estado,
             navegacion = navegacion,
-            onGuardar = {
-                if (navegacion.logueada) viewModel.alternarFavorito() else navegacion.pedirIngreso(MENSAJE_PEDIR_INGRESO)
-            },
+            onGuardar = viewModel::alternarFavorito,
             formulario = FormularioSolicitud(
                 leadActivo = carga.dato.leadActivo,
                 consulta = estado.consulta,
@@ -98,13 +85,7 @@ fun FichaCarreraScreen(viewModel: FichaCarreraViewModel = viewModel(factory = Fi
                 enviando = estado.enviando,
                 onConsulta = viewModel::cambiarConsulta,
                 onConsentimiento = viewModel::cambiarConsentimiento,
-                onEnviar = {
-                    if (navegacion.logueada) {
-                        viewModel.solicitarInformacion()
-                    } else {
-                        navegacion.pedirIngreso(MENSAJE_PEDIR_INGRESO)
-                    }
-                },
+                onEnviar = viewModel::solicitarInformacion,
             ),
         )
     }
