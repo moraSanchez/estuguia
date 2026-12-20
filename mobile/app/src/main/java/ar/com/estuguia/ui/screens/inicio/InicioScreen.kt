@@ -51,7 +51,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -164,9 +163,9 @@ private fun Hero(
         ) {
             Row(
                 modifier = Modifier
-                    .shadow(1.dp, CircleShape)
+                    .clip(CircleShape)
                     .background(Color.White, CircleShape)
-                    .border(1.dp, Color.White, CircleShape)
+                    .border(1.dp, EstuColores.Slate200, CircleShape)
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -205,9 +204,9 @@ private fun Hero(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .shadow(20.dp, FormaTarjeta, spotColor = EstuColores.Brand900.copy(alpha = 0.25f))
+                    .clip(FormaTarjeta)
                     .background(Color.White, FormaTarjeta)
-                    .border(1.dp, EstuColores.Slate100, FormaTarjeta)
+                    .border(1.dp, EstuColores.Slate200, FormaTarjeta)
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -267,9 +266,8 @@ private fun Hero(
             Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier
-                    .shadow(1.dp, CircleShape)
                     .background(Color.White, CircleShape)
-                    .border(1.dp, Color.White, CircleShape)
+                    .border(1.dp, EstuColores.Slate200, CircleShape)
                     .clip(CircleShape)
                     .clickable { navegacion.test() }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -304,9 +302,8 @@ private fun Hero(
                         style = estilo(12, FontWeight.Bold),
                         color = EstuColores.Slate800,
                         modifier = Modifier
-                            .shadow(12.dp, CircleShape, spotColor = EstuColores.Brand600.copy(alpha = 0.3f))
                             .background(Color.White.copy(alpha = 0.94f), CircleShape)
-                            .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                            .border(1.dp, EstuColores.Slate200, CircleShape)
                             .clip(CircleShape)
                             .clickable { navegacion.buscar(texto = burbuja.texto) }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -337,7 +334,6 @@ private fun Sugerencias(
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(16.dp, FormaCaja)
             .background(Color.White, FormaCaja)
             .border(1.dp, EstuColores.Slate200, FormaCaja)
             .clip(FormaCaja),
@@ -682,7 +678,7 @@ private fun Explorador(inicio: Inicio, navegacion: Navegacion) {
 private fun Ventaja(icono: ImageVector, titulo: String, texto: String, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
-            Modifier.size(36.dp).shadow(1.dp, FormaBoton).background(Color.White, FormaBoton),
+            Modifier.size(36.dp).background(Color.White, FormaBoton).border(1.dp, EstuColores.Slate200, FormaBoton),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icono, null, tint = EstuColores.Indigo600, modifier = Modifier.size(16.dp))
@@ -699,9 +695,9 @@ private fun TarjetaExplorador(inicio: Inicio, navegacion: Navegacion) {
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(20.dp, FormaTarjeta, spotColor = EstuColores.Indigo600.copy(alpha = 0.2f))
+            .clip(FormaTarjeta)
             .background(Color.White, FormaTarjeta)
-            .border(1.dp, Color.White, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta)
             .padding(16.dp),
     ) {
         // El campo de la web es un formulario que lleva al buscador.
@@ -850,9 +846,9 @@ private fun ListaPopularidad(
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(10.dp, FormaTarjeta, spotColor = EstuColores.Indigo600.copy(alpha = 0.1f))
+            .clip(FormaTarjeta)
             .background(Color.White, FormaTarjeta)
-            .border(1.dp, Color.White, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta)
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -928,9 +924,9 @@ private fun BannerConversion(navegacion: Navegacion) {
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(12.dp, FormaTarjeta, spotColor = EstuColores.Indigo600.copy(alpha = 0.1f))
+            .clip(FormaTarjeta)
             .background(Color.White, FormaTarjeta)
-            .border(1.dp, Color.White, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -964,9 +960,7 @@ private fun BannerConversion(navegacion: Navegacion) {
                 onClick = navegacion::test,
                 shape = FormaCaja,
                 color = Color.Transparent,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(12.dp, FormaCaja, spotColor = EstuColores.Brand600.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     Modifier.background(DegradePrincipal).padding(horizontal = 28.dp, vertical = 14.dp),

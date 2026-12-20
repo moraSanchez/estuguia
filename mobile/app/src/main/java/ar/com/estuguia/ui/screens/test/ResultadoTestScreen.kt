@@ -52,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -174,7 +173,6 @@ private fun Hero(test: ResultadoTest) {
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(24.dp, FormaHero, spotColor = EstuColores.Brand900.copy(alpha = 0.2f))
             .clip(FormaHero)
             .background(Brush.linearGradient(listOf(EstuColores.Brand600, EstuColores.Indigo600)))
             .drawBehind {
@@ -205,7 +203,7 @@ private fun Hero(test: ResultadoTest) {
                 Box(
                     Modifier
                         .size(56.dp)
-                        .shadow(10.dp, FormaCaja, spotColor = EstuColores.Brand900.copy(alpha = 0.2f))
+                        .clip(FormaCaja)
                         .background(Color.White, FormaCaja),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -341,9 +339,9 @@ private fun Seccion(contenido: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(10.dp, FormaTarjeta, spotColor = EstuColores.Indigo600.copy(alpha = 0.08f))
+            .clip(FormaTarjeta)
             .background(Color.White, FormaTarjeta)
-            .border(1.dp, Color.White, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta)
             .padding(24.dp),
         content = contenido,
     )
@@ -650,7 +648,7 @@ private fun TarjetaCarrera(indice: Int, item: CarreraRecomendada, resultado: Res
             if (item.publicada) {
                 Row(
                     Modifier
-                        .shadow(6.dp, CircleShape, spotColor = EstuColores.Brand600)
+                        .clip(CircleShape)
                         .background(DegradePrincipal, CircleShape)
                         .clickable { navegacion.fichaCarrera(item.carrera.id) }
                         .padding(horizontal = 16.dp, vertical = 8.dp),

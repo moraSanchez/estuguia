@@ -1,5 +1,6 @@
 package ar.com.estuguia.ui.screens.buscar
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,7 +60,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
@@ -86,8 +86,8 @@ import ar.com.estuguia.ui.componentes.FormaCaja
 import ar.com.estuguia.ui.componentes.FormaTarjeta
 import ar.com.estuguia.ui.componentes.InsigniasPopularidad
 import ar.com.estuguia.ui.componentes.LogoIniciales
-import ar.com.estuguia.ui.componentes.Pildora
 import ar.com.estuguia.ui.componentes.PiePagina
+import ar.com.estuguia.ui.componentes.Pildora
 import ar.com.estuguia.ui.componentes.PuntoVerde
 import ar.com.estuguia.ui.componentes.fondoCielo
 import ar.com.estuguia.ui.formato.nombreModalidad
@@ -176,7 +176,7 @@ private fun Encabezado(texto: String, onTexto: (String) -> Unit, onBuscar: () ->
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            "Tecnicaturas superiores y profesorados con fuente oficial y fecha de verificación. Sin registrarte.",
+            "Tecnicaturas superiores y profesorados con fuente oficial y fecha de verificación.",
             style = estilo(14),
             color = EstuColores.Slate600,
             textAlign = TextAlign.Center,
@@ -186,9 +186,9 @@ private fun Encabezado(texto: String, onTexto: (String) -> Unit, onBuscar: () ->
             Modifier
                 .padding(top = 24.dp)
                 .fillMaxWidth()
-                .shadow(20.dp, CircleShape, spotColor = EstuColores.Brand900.copy(alpha = 0.25f))
+                .clip(CircleShape)
                 .background(Color.White, CircleShape)
-                .border(1.dp, EstuColores.Slate100, CircleShape)
+                .border(1.dp, EstuColores.Slate200, CircleShape)
                 .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -232,7 +232,8 @@ private fun BotonFiltros(activos: Boolean, onClick: () -> Unit) {
         onClick = onClick,
         shape = FormaCaja,
         color = Color.White,
-        modifier = Modifier.fillMaxWidth().shadow(1.dp, FormaCaja).border(1.dp, EstuColores.Slate100, FormaCaja),
+        border = BorderStroke(1.dp, EstuColores.Slate200),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -282,9 +283,9 @@ private fun Resultados(estado: BuscarUiState, navegacion: Navegacion, viewModel:
         Column(
             Modifier
                 .fillMaxWidth()
-                .shadow(10.dp, FormaTarjeta, spotColor = EstuColores.Indigo600.copy(alpha = 0.1f))
+                .clip(FormaTarjeta)
                 .background(Color.White, FormaTarjeta)
-                .border(1.dp, Color.White, FormaTarjeta)
+                .border(1.dp, EstuColores.Slate200, FormaTarjeta)
                 .padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -437,8 +438,9 @@ private fun SinResultados(onQuitarFiltros: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(10.dp, FormaTarjeta, spotColor = EstuColores.Indigo600.copy(alpha = 0.1f))
+            .clip(FormaTarjeta)
             .background(Color.White, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta)
             .padding(40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -484,9 +486,9 @@ private fun TarjetaInstituto(grupo: GrupoInstituto, navegacion: Navegacion) {
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(10.dp, FormaTarjeta, spotColor = EstuColores.Indigo600.copy(alpha = 0.1f))
+            .clip(FormaTarjeta)
             .background(Color.White, FormaTarjeta)
-            .border(1.dp, Color.White, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta)
             .padding(20.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

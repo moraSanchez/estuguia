@@ -21,13 +21,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ar.com.estuguia.ui.theme.EstuColores
 
 /**
- * Tarjeta blanca de la web: borde gris claro y sombra suave. Con
- * `grande = true` usa `rounded-3xl` y la sombra amplia de las fichas.
+ * Tarjeta blanca de la web: borde gris claro, sin sombra. Con
+ * `grande = true` usa `rounded-3xl`, como las fichas.
  */
 @Composable
 fun TarjetaEstuGuia(
@@ -36,17 +35,11 @@ fun TarjetaEstuGuia(
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val forma: Shape = if (grande) MaterialTheme.shapes.large else MaterialTheme.shapes.medium
-    val sombra: Dp = if (grande) 16.dp else 2.dp
     Card(
         shape = forma,
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, if (grande) Color.White else EstuColores.Slate200),
-        modifier = modifier.shadow(
-            elevation = sombra,
-            shape = forma,
-            ambientColor = EstuColores.Indigo600.copy(alpha = 0.10f),
-            spotColor = EstuColores.Indigo600.copy(alpha = 0.10f),
-        ),
+        border = BorderStroke(1.dp, EstuColores.Slate200),
+        modifier = modifier,
         content = contenido,
     )
 }

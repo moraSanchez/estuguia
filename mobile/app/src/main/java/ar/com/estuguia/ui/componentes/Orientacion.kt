@@ -18,7 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -63,7 +63,7 @@ fun TarjetaOrientacion(whatsapp: String, compacta: Boolean = false, modifier: Mo
     Column(
         modifier
             .fillMaxWidth()
-            .shadow(12.dp, FormaTarjeta, spotColor = EstuColores.Emerald600.copy(alpha = 0.15f))
+            .clip(FormaTarjeta)
             .background(
                 Brush.linearGradient(listOf(EstuColores.Emerald50, Color.White, Color.White)),
                 FormaTarjeta,
@@ -75,7 +75,7 @@ fun TarjetaOrientacion(whatsapp: String, compacta: Boolean = false, modifier: Mo
         Box(
             Modifier
                 .size(56.dp)
-                .shadow(1.dp, FormaCaja)
+                .clip(FormaCaja)
                 .background(Color.White, FormaCaja)
                 .border(1.dp, EstuColores.Emerald100, FormaCaja),
             contentAlignment = Alignment.Center,
@@ -127,8 +127,7 @@ fun TarjetaOrientacion(whatsapp: String, compacta: Boolean = false, modifier: Mo
             color = EstuColores.Emerald600,
             contentColor = Color.White,
             modifier = Modifier
-                .fillMaxWidth()
-                .shadow(6.dp, CircleShape, spotColor = EstuColores.Emerald600.copy(alpha = 0.25f)),
+                .fillMaxWidth(),
         ) {
             Row(
                 Modifier.padding(horizontal = 20.dp, vertical = 12.dp),

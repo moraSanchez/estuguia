@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -33,8 +32,8 @@ import ar.com.estuguia.ui.theme.EstuColores
 val DegradePrincipal = Brush.linearGradient(listOf(EstuColores.Brand600, EstuColores.Indigo600))
 
 /**
- * Botón principal (`.btn-gradient-primary`): píldora con degradé, sombra
- * azul y flecha opcional. Deshabilitado queda al 40 %, como en la web.
+ * Botón principal (`.btn-gradient-primary`): píldora con degradé, sin
+ * sombra, y flecha opcional. Deshabilitado queda al 40 %, como en la web.
  */
 @Composable
 fun BotonPrincipal(
@@ -60,18 +59,6 @@ fun BotonPrincipal(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .alpha(if (activo || cargando) 1f else 0.4f)
-            .then(
-                if (activo) {
-                    Modifier.shadow(
-                        elevation = 10.dp,
-                        shape = CircleShape,
-                        ambientColor = EstuColores.Brand600,
-                        spotColor = EstuColores.Brand600,
-                    )
-                } else {
-                    Modifier
-                },
-            )
             .background(DegradePrincipal, CircleShape),
     ) {
         Box(contentAlignment = Alignment.Center) {

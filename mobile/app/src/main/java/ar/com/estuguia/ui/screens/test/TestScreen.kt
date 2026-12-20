@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -154,9 +155,9 @@ private fun Presentacion(cuestionario: Cuestionario, onComenzar: () -> Unit) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .shadow(20.dp, FormaTarjeta, spotColor = EstuColores.Brand900.copy(alpha = 0.10f))
+                    .clip(FormaTarjeta)
                     .background(Color.White, FormaTarjeta)
-                    .border(1.dp, Color.White, FormaTarjeta)
+                    .border(1.dp, EstuColores.Slate200, FormaTarjeta)
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -391,9 +392,9 @@ private fun TarjetaPregunta(
     Column(
         modifier
             .fillMaxWidth()
-            .shadow(10.dp, FormaTarjeta, spotColor = EstuColores.Indigo600.copy(alpha = 0.08f))
+            .clip(FormaTarjeta)
             .background(Color.White, FormaTarjeta)
-            .border(2.dp, if (respondida) EstuColores.Indigo100 else Color.White, FormaTarjeta)
+            .border(2.dp, if (respondida) EstuColores.Indigo100 else EstuColores.Slate200, FormaTarjeta)
             .padding(20.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -435,7 +436,7 @@ private fun OpcionEscalaBoton(opcion: OpcionEscala, elegida: Boolean, modifier: 
             .then(
                 if (elegida) {
                     Modifier
-                        .shadow(6.dp, FormaCaja, spotColor = EstuColores.Brand600.copy(alpha = 0.3f))
+                        .clip(FormaCaja)
                         .background(Brush.linearGradient(listOf(EstuColores.Brand600, EstuColores.Indigo600)), FormaCaja)
                 } else {
                     Modifier
@@ -514,9 +515,9 @@ private fun Contexto(cuestionario: Cuestionario, estado: TestUiState, viewModel:
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(20.dp, FormaTarjeta, spotColor = EstuColores.Brand900.copy(alpha = 0.10f))
+            .clip(FormaTarjeta)
             .background(Color.White, FormaTarjeta)
-            .border(1.dp, Color.White, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta)
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -694,9 +695,9 @@ private fun Analizando() {
         Column(
             Modifier
                 .fillMaxWidth()
-                .shadow(20.dp, FormaTarjeta, spotColor = EstuColores.Brand900.copy(alpha = 0.10f))
+                .clip(FormaTarjeta)
                 .background(Color.White, FormaTarjeta)
-                .border(1.dp, Color.White, FormaTarjeta)
+                .border(1.dp, EstuColores.Slate200, FormaTarjeta)
                 .padding(40.dp)
                 .semantics { contentDescription = "Analizando tu perfil. ${TEXTOS_CARGA[indice]}" },
             horizontalAlignment = Alignment.CenterHorizontally,

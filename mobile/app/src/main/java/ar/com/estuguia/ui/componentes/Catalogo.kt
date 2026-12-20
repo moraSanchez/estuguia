@@ -78,8 +78,8 @@ fun LogoIniciales(nombre: String, modifier: Modifier = Modifier, tamanio: Dp = 6
 }
 
 /**
- * Tarjeta blanca de las fichas (`rounded-3xl border-gray-200 shadow-xl`).
- * Con `bordeBlanco` es la de las páginas de catálogo (`border-white`).
+ * Tarjeta blanca de las fichas (`rounded-3xl border-gray-200`, sin sombra).
+ * Con `bordeBlanco`, la de las páginas de catálogo, el borde es `slate-200`.
  */
 @Composable
 fun TarjetaFicha(
@@ -91,13 +91,8 @@ fun TarjetaFicha(
     Card(
         shape = FormaTarjeta,
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, if (bordeBlanco) Color.White else EstuColores.Gray200),
-        modifier = modifier.shadow(
-            elevation = 10.dp,
-            shape = FormaTarjeta,
-            ambientColor = EstuColores.Indigo600.copy(alpha = 0.06f),
-            spotColor = EstuColores.Indigo600.copy(alpha = 0.06f),
-        ),
+        border = BorderStroke(1.dp, if (bordeBlanco) EstuColores.Slate200 else EstuColores.Gray200),
+        modifier = modifier,
     ) {
         Column(Modifier.padding(relleno), content = contenido)
     }

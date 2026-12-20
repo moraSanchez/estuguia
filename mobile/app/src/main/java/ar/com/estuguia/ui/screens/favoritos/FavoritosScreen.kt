@@ -31,7 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -147,15 +147,15 @@ private fun Encabezado() {
     }
 }
 
-/** Tarjeta blanca de sección (`rounded-3xl border-white shadow-xl`). */
+/** Tarjeta blanca de sección (`rounded-3xl border-slate-200`, sin sombra). */
 @Composable
 private fun Seccion(contenido: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(16.dp, FormaTarjeta, spotColor = EstuColores.Indigo600.copy(alpha = 0.15f))
+            .clip(FormaTarjeta)
             .background(Color.White, FormaTarjeta)
-            .border(1.dp, Color.White, FormaTarjeta),
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta),
         content = contenido,
     )
 }

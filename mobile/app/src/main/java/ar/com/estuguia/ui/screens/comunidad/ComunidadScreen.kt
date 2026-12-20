@@ -96,7 +96,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -279,15 +278,14 @@ private fun abrirPdf(contexto: Context, uri: Uri): Boolean {
 
 private val FormaTarjeta = RoundedCornerShape(24.dp)
 
-/** `bg-white rounded-3xl border border-slate-100 shadow-sm`. */
+/** `bg-white rounded-3xl border border-slate-200`, sin sombra. */
 @Composable
 private fun Tarjeta(modifier: Modifier = Modifier, relleno: Int = 20, contenido: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
-            .shadow(1.dp, FormaTarjeta)
             .background(Color.White, FormaTarjeta)
-            .border(1.dp, EstuColores.Slate100, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta)
             .clip(FormaTarjeta)
             .padding(relleno.dp),
         content = contenido,

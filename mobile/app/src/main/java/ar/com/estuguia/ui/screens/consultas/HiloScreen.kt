@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -326,7 +325,7 @@ private fun Burbuja(mensaje: Mensaje, nombreOtro: String) {
                 style = estilo(14, alto = 1.625f),
                 color = if (propio) Color.White else EstuColores.Slate800,
                 modifier = Modifier
-                    .shadow(1.dp, forma)
+                    .clip(forma)
                     .then(
                         if (propio) {
                             Modifier.background(DegradePrincipal, forma)
@@ -390,7 +389,7 @@ private fun CajaMensaje(texto: String, enviando: Boolean, onTexto: (String) -> U
             Modifier
                 .size(44.dp)
                 .alpha(if (activo || enviando) 1f else 0.4f)
-                .shadow(if (activo) 8.dp else 0.dp, CircleShape, spotColor = EstuColores.Brand600.copy(alpha = 0.5f))
+                .clip(CircleShape)
                 .background(DegradePrincipal, CircleShape)
                 .clickable(enabled = activo, onClick = onEnviar)
                 .semantics { contentDescription = "Enviar mensaje" },

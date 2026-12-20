@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -42,6 +41,9 @@ import ar.com.estuguia.ui.componentes.AvatarUsuario
 import ar.com.estuguia.ui.componentes.LogoEstuGuia
 import ar.com.estuguia.ui.theme.EstuColores
 import ar.com.estuguia.ui.theme.Inter
+
+/** Reemplaza a la sombra en los botones que no están activos. */
+private val BordeSutil = Modifier.border(1.dp, EstuColores.Slate200, CircleShape)
 
 /** Sección de la app abierta, para marcar el botón de la barra superior. */
 enum class SeccionCuenta { Consultas, Favoritos, Perfil }
@@ -146,9 +148,8 @@ private fun BotonRedondo(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .then(if (activo) Modifier.border(2.dp, anillo, CircleShape) else Modifier)
-                .shadow(1.dp, CircleShape)
                 .background(Color.White, CircleShape)
+                .then(if (activo) Modifier.border(2.dp, anillo, CircleShape) else BordeSutil)
                 .clip(CircleShape)
                 .clickable(onClick = onClick)
                 .semantics { contentDescription = descripcion },
@@ -187,9 +188,8 @@ private fun BotonPerfil(
     val conNombre = LocalConfiguration.current.screenWidthDp >= 640
     Row(
         modifier = Modifier
-            .then(if (activo) Modifier.border(2.dp, EstuColores.Brand200, CircleShape) else Modifier)
-            .shadow(1.dp, CircleShape)
             .background(Color.White, CircleShape)
+            .then(if (activo) Modifier.border(2.dp, EstuColores.Brand200, CircleShape) else BordeSutil)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = "Mi perfil: $nombre" }

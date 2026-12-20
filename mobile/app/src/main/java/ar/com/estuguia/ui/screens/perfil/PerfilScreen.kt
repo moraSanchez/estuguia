@@ -69,7 +69,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -243,20 +242,17 @@ private fun Perfil(estado: PerfilUiState, perfil: PerfilResumen, opciones: Opcio
 
 private val FormaTarjeta = RoundedCornerShape(24.dp)
 
-/** `bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5`. */
+/** `bg-white rounded-3xl border border-slate-200`, sin sombra. */
 @Composable
 private fun Seccion(
     modifier: Modifier = Modifier,
     relleno: Dp = 24.dp,
-    borde: Color = Color.White,
-    sombra: Color = EstuColores.Indigo600,
-    alto: Dp = 10.dp,
+    borde: Color = EstuColores.Slate200,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier
             .fillMaxWidth()
-            .shadow(alto, FormaTarjeta, ambientColor = sombra.copy(alpha = 0.08f), spotColor = sombra.copy(alpha = 0.08f))
             .background(Color.White, FormaTarjeta)
             .border(1.dp, borde, FormaTarjeta)
             .clip(FormaTarjeta)
@@ -312,7 +308,7 @@ private fun Encabezado(
     onElegirFoto: () -> Unit,
     onQuitarFoto: () -> Unit,
 ) {
-    Seccion(relleno = 0.dp, alto = 16.dp) {
+    Seccion(relleno = 0.dp) {
         // Banda `h-24` y la foto montada encima (`-mt-12`).
         Box(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().height(96.dp).background(DegradePrincipal))
@@ -329,7 +325,6 @@ private fun Encabezado(
                         .align(Alignment.BottomEnd)
                         .offset(x = 4.dp, y = 4.dp)
                         .size(36.dp)
-                        .shadow(4.dp, CircleShape)
                         .background(Color.White, CircleShape)
                         .border(1.dp, EstuColores.Slate200, CircleShape)
                         .clip(CircleShape)
@@ -809,8 +804,8 @@ private fun TarjetaEnlace(
     Box(
         Modifier
             .fillMaxWidth()
-            .shadow(10.dp, FormaTarjeta, ambientColor = EstuColores.Indigo600.copy(alpha = 0.08f), spotColor = EstuColores.Indigo600.copy(alpha = 0.08f))
             .background(Color.White, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta)
             .clip(FormaTarjeta)
             .clickable(onClick = onClick)
             .padding(20.dp),
@@ -1051,7 +1046,7 @@ private fun Privacidad(
 
 @Composable
 private fun EliminarCuenta(estado: PerfilUiState, perfil: PerfilResumen, opciones: OpcionesPerfil, viewModel: PerfilViewModel) {
-    Seccion(borde = EstuColores.Rose100, sombra = EstuColores.Rose600) {
+    Seccion(borde = EstuColores.Rose100) {
         TituloSeccion("Eliminar mi cuenta", color = EstuColores.Rose700)
         Subtitulo("Borra tu cuenta y tus datos. No se puede deshacer.", Modifier.padding(top = 2.dp))
         Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
