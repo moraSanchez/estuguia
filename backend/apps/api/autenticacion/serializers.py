@@ -150,6 +150,9 @@ class RegistroPendienteSerializer(serializers.Serializer):
 
     pendiente = serializers.BooleanField()
     email = serializers.EmailField()
+    correo_enviado = serializers.BooleanField(
+        help_text="False si el correo de activación no pudo salir."
+    )
     espera_segundos = serializers.IntegerField(
         help_text="Espera mínima antes de pedir otro correo."
     )

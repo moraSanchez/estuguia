@@ -130,6 +130,32 @@ class RegistroPendienteTests:
         assert logueada(client)
 
 
+    def test_si_el_correo_falla_no_hay_500_y_se_puede_reenviar(
+        self, client
+    ):
+        with mock.patch(
+            "apps.cuentas.servicios.send_mail",
+            side_effect=OSError("SMTP caído"),
+        ):
+            respuesta = client.post(
+                reverse("web:registrarse"), REGISTRO, follow=True
+            )
+
+        assert respuesta.status_code == 200
+        assert respuesta.redirect_chain[-1][0] == reverse(
+            "web:activacion_enviada"
+        )
+        assert "no pudimos mandarte el correo" in respuesta.content.decode()
+        usuario = Usuario.objects.get(email=EMAIL)
+        assert usuario.verificacion_pendiente and not usuario.is_active
+        assert len(mail.outbox) == 0
+
+        # Sin espera: el envío fallido no cuenta para el reenvío.
+        client.post(reverse("web:reenviar_activacion"), {"email": EMAIL})
+        assert len(mail.outbox) == 1
+        assert token_del_correo(mail.outbox[0])
+
+
 class ActivacionTests:
     def test_el_get_no_activa(self, client):
         usuario = registrar(client)

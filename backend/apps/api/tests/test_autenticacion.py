@@ -46,6 +46,7 @@ def test_registro_deja_la_cuenta_pendiente_y_manda_el_correo(api):
     assert respuesta.data == {
         "pendiente": True,
         "email": "nueva@example.com",
+        "correo_enviado": True,
         "espera_segundos": 60,
         "validez_horas": 24,
     }
@@ -55,6 +56,32 @@ def test_registro_deja_la_cuenta_pendiente_y_manda_el_correo(api):
     assert usuario.verificacion_pendiente and not usuario.is_active
     assert len(mail.outbox) == 1
     assert "/cuenta/activar/" in mail.outbox[0].body
+
+
+def test_registro_si_el_correo_falla_crea_la_cuenta_igual(api):
+    with mock.patch(
+        "apps.cuentas.servicios.send_mail", side_effect=OSError("SMTP caído")
+    ):
+        respuesta = api.post(URL["registro"], REGISTRO_VALIDO, format="json")
+
+    assert respuesta.status_code == 201
+    assert respuesta.data["correo_enviado"] is False
+    usuario = Usuario.objects.get(email="nueva@example.com")
+    assert usuario.verificacion_pendiente and not usuario.is_active
+    assert len(mail.outbox) == 0
+
+
+def test_recuperar_contrasena_si_el_correo_falla(api, estudiante):
+    with mock.patch(
+        "apps.cuentas.servicios.send_mail", side_effect=OSError("SMTP caído")
+    ):
+        respuesta = api.post(
+            URL["contrasena_recuperar"],
+            {"email": estudiante.email},
+            format="json",
+        )
+
+    assert respuesta.status_code == 200
 
 
 def test_registro_con_correo_pendiente(api):
