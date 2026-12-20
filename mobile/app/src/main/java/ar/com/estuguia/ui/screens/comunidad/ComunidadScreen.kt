@@ -76,6 +76,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -341,6 +342,20 @@ private fun Buscador(estado: ComunidadUiState, viewModel: ComunidadViewModel) {
             onValueChange = viewModel::cambiarBuscador,
             placeholder = { Text("Buscar consultas o reseñas…", style = estilo(14), color = EstuColores.Slate400) },
             leadingIcon = { Icon(Icons.Outlined.Search, null, tint = EstuColores.Slate400, modifier = Modifier.size(16.dp)) },
+            trailingIcon = if (estado.textoBuscador.isEmpty()) {
+                null
+            } else {
+                {
+                    IconButton(onClick = viewModel::limpiarBuscador) {
+                        Icon(
+                            Icons.Outlined.Close,
+                            "Limpiar búsqueda",
+                            tint = EstuColores.Slate400,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            },
             singleLine = true,
             textStyle = estilo(14),
             shape = CircleShape,

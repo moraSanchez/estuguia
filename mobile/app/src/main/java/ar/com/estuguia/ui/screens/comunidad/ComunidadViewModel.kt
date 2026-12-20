@@ -29,6 +29,7 @@ import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.screens.fichas.Aviso
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -428,6 +429,15 @@ data class ComunidadUiState(
 /** Valor de `categoria` de «Guardadas» hasta que llegan las opciones. */
 const val FILTRO_GUARDADAS = "guardadas"
 
+/**
+ * Filtros que corresponden al escribir en el buscador, o null si no cambian.
+ * Escribir no busca (eso pasa al tocar «Buscar»), pero dejar el campo vacío
+ * con una búsqueda aplicada la quita, como `comunidad.js` en la web: vuelven
+ * todas las publicaciones con la categoría y el orden elegidos.
+ */
+fun filtrosAlEscribir(texto: String, filtros: FiltrosComunidad): FiltrosComunidad? =
+    if (texto.isBlank() && filtros.texto.isNotEmpty()) filtros.copy(texto = "") else null
+
 class ComunidadViewModel(
     private val comunidad: ComunidadRepository,
     authRepository: AuthRepository,
@@ -511,6 +521,8 @@ class ComunidadViewModel(
         trabajo = viewModelScope.launch {
             try {
                 val pagina = comunidad.publicaciones(actual.filtros, actual.pagina)
+                // Una respuesta vieja (ya se pidió otra búsqueda) no pisa la lista.
+                ensureActive()
                 _estado.update {
                     it.copy(
                         publicaciones = pagina.results,
@@ -544,7 +556,13 @@ class ComunidadViewModel(
 
     // --- Filtros ---------------------------------------------------------
 
-    fun cambiarBuscador(texto: String) = _estado.update { it.copy(textoBuscador = texto) }
+    fun cambiarBuscador(texto: String) {
+        _estado.update { it.copy(textoBuscador = texto) }
+        filtrosAlEscribir(texto, _estado.value.filtros)?.let { nuevos -> aplicar { nuevos } }
+    }
+
+    /** La × del buscador. */
+    fun limpiarBuscador() = cambiarBuscador("")
 
     fun buscar() = aplicar { it.copy(texto = _estado.value.textoBuscador.trim()) }
 
