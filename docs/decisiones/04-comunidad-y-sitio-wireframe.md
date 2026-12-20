@@ -90,6 +90,20 @@ borradores usando **el mismo servicio que Django Admin**
 `verificado_en` y no publica carreras sin área, título o duración. Para
 editar una carrera, enlaza a Django Admin.
 
+Pestañas del panel: Catálogo, Moderación, Monitoreo y **Solicitudes**
+(`/panel/solicitudes/`). Solicitudes muestra el conteo y el seguimiento de
+los leads entre estudiantes e institutos: totales (generadas, sin
+respuesta del instituto, en conversación, sin enviar), un resumen por
+instituto y la lista con filtro por estado, búsqueda y orden. Usa
+`interacciones.auditoria`, igual que el Django Admin y la app, y pide el
+mismo permiso (`interacciones.view_lead`): ser del equipo no alcanza,
+porque son datos personales. Sin ese permiso la pestaña no aparece. Solo
+muestra metadatos, nunca el texto de los mensajes; si la persona revocó
+el consentimiento, tampoco su nombre ni su correo. El detalle y el
+reenvío de cada lead siguen en el admin. Reemplaza el seguimiento que
+daba la pestaña «Institutos» (vista previa del panel de cada instituto),
+que se quitó en `a15611c`.
+
 ## D. Otros ajustes del sitio
 
 - El test vocacional calcula el puntaje con reglas fijas en el navegador
