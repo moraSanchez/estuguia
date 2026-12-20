@@ -11,7 +11,7 @@
     <div class="flex items-center gap-4">
       {% include "web/parciales/iniciales.html" with nombre=instituto.nombre %}
       <div>
-        <span class="bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md">Gestión {{ instituto.get_gestion_display|lower }}{% if instituto.convenio_activo %} · Con convenio{% endif %}</span>
+        <span class="bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md">Gestión {{ instituto.get_gestion_display|lower }}</span>
         <h1 class="text-xl md:text-2xl font-black text-gray-900 tracking-tight mt-1">{{ instituto.nombre }}</h1>
         <p class="text-xs text-gray-400 font-medium">
           {% regroup instituto.sedes.all|dictsort:"localidad.nombre" by localidad.nombre as localidades %}

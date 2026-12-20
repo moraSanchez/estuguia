@@ -166,3 +166,18 @@ def test_buscar_acepta_orden_alfabetico(client, publicada, orden):
     respuesta = client.get(reverse("web:buscar"), {"orden": orden})
     assert respuesta.context["orden"] == orden
     assert respuesta.context["total"] == 1
+
+
+def test_sin_insignia_de_convenio(client, publicada, instituto, convenio):
+    """Se da por hecho que los institutos cargados tienen convenio."""
+    instituto.convenio_activo = True
+    instituto.save()
+    for url in [
+        reverse("web:buscar"),
+        reverse("web:ficha_instituto", args=[instituto.pk]),
+        reverse("web:ficha_carrera", args=[publicada.pk]),
+    ]:
+        html = client.get(url).content.decode()
+        assert instituto.nombre in html
+        for texto in ["recibe consultas", "con convenio"]:
+            assert texto not in html.lower()

@@ -127,7 +127,6 @@
             </div>
             <div class="flex flex-wrap gap-1.5 sm:justify-end">
               <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold {% if inst.gestion == 'estatal' %}bg-emerald-50 text-emerald-700{% else %}bg-brand-50 text-brand-700{% endif %}">Gestión {{ inst.get_gestion_display }}</span>
-              {% if inst.convenio_activo %}<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigoSoft-50 text-indigoSoft-600">Convenio · recibe consultas</span>{% endif %}
             </div>
           </header>
           <ul class="mt-4 space-y-2">

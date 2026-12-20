@@ -3,7 +3,7 @@
   <h2 class="text-sm font-black tracking-tight uppercase text-blue-900">Contacto del instituto</h2>
   {% if acepta_leads %}
     <div id="pedir-informacion" class="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-3">
-      <p class="text-[11px] text-emerald-800 font-semibold">🤝 Instituto con convenio: puede contactarte si se lo pedís.</p>
+      <p class="text-[11px] text-emerald-800 font-semibold">🤝 El instituto puede contactarte si se lo pedís.</p>
       {% if carrera %}
         {% if lead_activo %}
           <p class="text-xs text-emerald-800">Ya pediste información el {{ lead_activo.consentimiento_en|date:"j/n/Y" }}. Seguí la conversación en <a href="{% url 'web:mi_consulta' lead_activo.pk %}" class="font-bold underline">Mis consultas</a>; podés revocar el permiso desde <a href="{% url 'web:mis_favoritos' %}" class="font-bold underline">Mis favoritos</a>.</p>
