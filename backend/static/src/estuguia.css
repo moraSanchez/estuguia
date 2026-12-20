@@ -110,6 +110,11 @@
 }
 .filtro-check:hover { background: #f8fafc; }
 .filtro-check input { accent-color: #4f46e5; width: 1rem; height: 1rem; }
+/* Panel lateral del buscador: con mouse las opciones van más juntas, para
+   que entren más filtros sin scroll dentro del panel. */
+@media (min-width: 1024px) and (pointer: fine) {
+  #sidebar-filtros .filtro-check { padding-top: 0.15rem; padding-bottom: 0.15rem; }
+}
 .chip {
   display: inline-flex;
   align-items: center;
