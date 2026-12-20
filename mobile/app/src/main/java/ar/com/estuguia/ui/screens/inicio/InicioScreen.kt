@@ -613,7 +613,7 @@ private fun Explorador(inicio: Inicio, navegacion: Navegacion) {
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            "Buscá sin necesidad de registrarte. Compará duraciones, modalidades y sedes en CABA y GBA " +
+            "Buscá tu carrera y compará duraciones, modalidades y sedes en CABA y GBA " +
                 "en menos de 3 pasos.",
             style = estilo(16),
             color = EstuColores.Slate600,
