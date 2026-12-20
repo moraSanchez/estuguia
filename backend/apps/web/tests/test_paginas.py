@@ -1,9 +1,11 @@
 """Pruebas de las páginas públicas del sitio (RF04, RF05, CU03, CU04)."""
+from datetime import date
+
 import pytest
 
 from django.urls import reverse
 
-from apps.catalogo.models import Carrera, Instituto
+from apps.catalogo.models import Carrera, Convenio, Instituto
 
 pytestmark = pytest.mark.django_db
 
@@ -168,10 +170,16 @@ def test_buscar_acepta_orden_alfabetico(client, publicada, orden):
     assert respuesta.context["total"] == 1
 
 
-def test_sin_insignia_de_convenio(client, publicada, instituto, convenio):
+def test_sin_insignia_de_convenio(client, publicada, instituto):
     """Se da por hecho que los institutos cargados tienen convenio."""
     instituto.convenio_activo = True
     instituto.save()
+    Convenio.objects.create(
+        instituto=instituto,
+        tipo=Convenio.Tipo.CAPTACION,
+        email_contacto="admisiones@instituto.example",
+        fecha_inicio=date(2026, 1, 1),
+    )
     for url in [
         reverse("web:buscar"),
         reverse("web:ficha_instituto", args=[instituto.pk]),
