@@ -69,6 +69,7 @@ from apps.cuentas import avatar, derechos, google, servicios
 from apps.cuentas.models import AvatarUsuario
 from apps.estadisticas import selectors as estadisticas_selectors
 from apps.estadisticas import services as estadisticas_services
+from apps.interacciones import selectors as interacciones_selectors
 from apps.interacciones import services as interacciones_services
 from apps.monitoreo import selectors as monitoreo_selectors
 from apps.vocacional import selectors as vocacional_selectors
@@ -280,7 +281,9 @@ def buscar(request):
 def ficha_carrera(request, pk):
     """RF05 / CU04: ficha de la carrera con fuente y verificación."""
     carrera = get_object_or_404(
-        Carrera.objects.filter(estado=PUBLICADA)
+        interacciones_selectors.carreras_para_ficha(
+            Carrera.objects.filter(estado=PUBLICADA), request.user
+        )
         .select_related("instituto", "area", "fuente")
         .prefetch_related(
             Prefetch(
@@ -305,16 +308,15 @@ def ficha_carrera(request, pk):
         "web/ficha_carrera.html",
         {
             "carrera": carrera,
-            "interesados": estadisticas_selectors.interes_carrera(carrera),
+            "interesados": estadisticas_selectors.si_supera_umbral(
+                carrera.personas_interesadas
+            ),
             "umbral": estadisticas_selectors.umbral_minimo(),
-            "es_favorita": interacciones_services.es_favorita(
-                request.user, carrera
-            ),
-            "acepta_leads": interacciones_services.acepta_leads(
-                carrera.instituto
-            ),
-            "lead_activo": interacciones_services.lead_activo(
-                request.user, carrera
+            "es_favorita": carrera.es_favorita,
+            "acepta_leads": carrera.acepta_leads,
+            "lead_activo": (
+                interacciones_services.lead_activo(request.user, carrera)
+                if carrera.tiene_lead_activo else None
             ),
         },
     )
@@ -322,9 +324,11 @@ def ficha_carrera(request, pk):
 
 def ficha_instituto(request, pk):
     instituto = get_object_or_404(
-        Instituto.objects.annotate(
-            cantidad_carreras=Count(
-                "carreras", filter=Q(carreras__estado=PUBLICADA)
+        interacciones_selectors.institutos_para_ficha(
+            Instituto.objects.annotate(
+                cantidad_carreras=Count(
+                    "carreras", filter=Q(carreras__estado=PUBLICADA)
+                )
             )
         )
         .filter(cantidad_carreras__gt=0)
@@ -349,10 +353,8 @@ def ficha_instituto(request, pk):
         {
             "instituto": instituto,
             # Total sin umbral, igual que en el panel del instituto.
-            "interesados": (
-                estadisticas_selectors.personas_favoritos_instituto(instituto)
-            ),
-            "acepta_leads": interacciones_services.acepta_leads(instituto),
+            "interesados": instituto.personas_interesadas,
+            "acepta_leads": instituto.acepta_leads,
         },
     )
 
@@ -423,22 +425,7 @@ def comunidad(request, form=None):
             "categoria": categoria,
             "q": texto,
             "orden": orden,
-            "votadas": comunidad_selectors.ids_votados(
-                request.user, [p.pk for p in pagina.object_list]
-            ),
-            "guardadas": comunidad_selectors.ids_guardadas(
-                request.user, [p.pk for p in pagina.object_list]
-            ),
-            "denunciadas": comunidad_selectors.ids_denunciadas(
-                request.user, [p.pk for p in pagina.object_list]
-            ),
-            "respuestas_denunciadas": (
-                comunidad_selectors.ids_respuestas_denunciadas(
-                    request.user,
-                    [r.pk for p in pagina.object_list
-                     for r in p.respuestas_visibles],
-                )
-            ),
+            **comunidad_selectors.marcas(pagina.object_list),
             "filtro_guardadas": FILTRO_GUARDADAS,
             "form": form or PublicacionForm(),
             "abrir_formulario": form is not None,

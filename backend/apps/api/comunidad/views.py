@@ -91,18 +91,10 @@ def _publicacion_o_404(pk):
 
 def _contexto(request, publicaciones):
     """Lo que el serializer necesita saber de quien pide."""
-    ids = [p.pk for p in publicaciones]
-    usuario = request.user
     return {
         "request": request,
-        "usuario": usuario,
-        "votadas": selectors.ids_votados(usuario, ids),
-        "guardadas": selectors.ids_guardadas(usuario, ids),
-        "denunciadas": selectors.ids_denunciadas(usuario, ids),
-        "respuestas_denunciadas": selectors.ids_respuestas_denunciadas(
-            usuario,
-            [r.pk for p in publicaciones for r in p.respuestas_visibles],
-        ),
+        "usuario": request.user,
+        **selectors.marcas(publicaciones),
     }
 
 
@@ -332,6 +324,7 @@ class OpcionesComunidadView(APIView):
         responses=OpcionesComunidadSerializer,
     )
     def get(self, request):
+        listas = catalogo_selectors.opciones_comunidad()
         datos = {
             "categorias": _opciones(selectors.CATEGORIAS),
             "categorias_consulta": _opciones(
@@ -340,17 +333,9 @@ class OpcionesComunidadView(APIView):
             "ordenes": _opciones(selectors.ETIQUETAS_ORDEN),
             "tipos": _opciones(Publicacion.Tipo.choices),
             "relaciones": _opciones(Relacion.choices),
-            "institutos": catalogo_selectors.institutos_para_resenas(),
-            "institutos_consulta": (
-                catalogo_selectors.institutos_con_oferta().only(
-                    "id", "nombre"
-                )
-            ),
-            "carreras_consulta": (
-                catalogo_selectors.carreras_para_consultas().only(
-                    "id", "nombre", "instituto_id", "instituto__nombre"
-                )
-            ),
+            "institutos": listas["institutos"],
+            "institutos_consulta": listas["con_oferta"],
+            "carreras_consulta": listas["carreras"],
             "temas_populares": selectors.TEMAS_POPULARES,
             "minimo_caracteres": MINIMO_CARACTERES,
             "motivos_denuncia": services.MOTIVOS_DENUNCIA,

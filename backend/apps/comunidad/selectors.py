@@ -2,7 +2,16 @@
 import unicodedata
 
 from django.core.paginator import Paginator
-from django.db.models import Count, Func, Prefetch, Q, TextField, Value
+from django.db.models import (
+    Count,
+    Exists,
+    Func,
+    OuterRef,
+    Prefetch,
+    Q,
+    TextField,
+    Value,
+)
 from django.db.models.functions import Lower
 
 from apps.cuentas.models import AvatarUsuario
@@ -12,7 +21,9 @@ from .models import (
     Denuncia,
     DenunciaRespuesta,
     Publicacion,
+    PublicacionGuardada,
     Respuesta,
+    Voto,
 )
 
 # Filtros de la pestaña Comunidad: (valor, etiqueta). "resenas" filtra por
@@ -103,10 +114,18 @@ def _visibles_para(usuario):
     return filtro
 
 
+def _hizo(modelo, usuario, campo="publicacion"):
+    """Si ``usuario`` tiene un ``modelo`` (voto, denuncia…) de la fila."""
+    return Exists(modelo.objects.filter(
+        **{campo: OuterRef("pk")}, usuario=usuario
+    ))
+
+
 def publicaciones(usuario=None, *, categoria="", texto="",
                   orden="recientes", solo_guardadas=False):
     """Publicaciones de la pestaña Comunidad, con votos y respuestas.
 
+    Con sesión trae también lo que hizo ``usuario`` (ver ``marcas``).
     ``solo_guardadas``: las que guardó ``usuario`` y siguen a la vista.
     """
     queryset = Publicacion.objects.filter(_visibles_para(usuario))
@@ -117,10 +136,18 @@ def publicaciones(usuario=None, *, categoria="", texto="",
     elif categoria:
         queryset = queryset.filter(categoria=categoria)
     queryset = _buscar(queryset, texto)
-    respuestas_visibles = Q(estado=Respuesta.Estado.PUBLICADA)
+    respuestas = Respuesta.objects.filter(estado=Respuesta.Estado.PUBLICADA)
     if usuario is not None and usuario.is_authenticated:
-        respuestas_visibles |= Q(
-            autor=usuario, estado=Respuesta.Estado.PENDIENTE
+        queryset = queryset.annotate(
+            votada=_hizo(Voto, usuario),
+            guardada=_hizo(PublicacionGuardada, usuario),
+            denunciada=_hizo(Denuncia, usuario),
+        )
+        respuestas = Respuesta.objects.filter(
+            Q(estado=Respuesta.Estado.PUBLICADA)
+            | Q(autor=usuario, estado=Respuesta.Estado.PENDIENTE)
+        ).annotate(
+            denunciada=_hizo(DenunciaRespuesta, usuario, "respuesta")
         )
     return (
         queryset.select_related("autor", "instituto", "carrera", "adjunto")
@@ -129,8 +156,9 @@ def publicaciones(usuario=None, *, categoria="", texto="",
         .prefetch_related(
             Prefetch(
                 "respuestas",
-                queryset=Respuesta.objects.filter(respuestas_visibles)
-                .select_related("autor").order_by("creada_en", "pk"),
+                queryset=respuestas.select_related("autor").order_by(
+                    "creada_en", "pk"
+                ),
                 to_attr="respuestas_visibles",
             )
         )
@@ -138,44 +166,23 @@ def publicaciones(usuario=None, *, categoria="", texto="",
     )
 
 
-def ids_votados(usuario, publicaciones_ids):
-    if usuario is None or not usuario.is_authenticated:
-        return set()
-    return set(
-        usuario.votos_comunidad.filter(
-            publicacion_id__in=publicaciones_ids
-        ).values_list("publicacion_id", flat=True)
-    )
+def marcas(publicaciones):
+    """Lo que votó, guardó o denunció quien pidió ``publicaciones``.
 
+    Conjuntos de ids, leídos de lo que ya anotó la consulta (vacíos sin
+    sesión).
+    """
+    respuestas = [r for p in publicaciones for r in p.respuestas_visibles]
 
-def ids_guardadas(usuario, publicaciones_ids):
-    if usuario is None or not usuario.is_authenticated:
-        return set()
-    return set(
-        usuario.publicaciones_guardadas.filter(
-            publicacion_id__in=publicaciones_ids
-        ).values_list("publicacion_id", flat=True)
-    )
+    def con(objetos, marca):
+        return {o.pk for o in objetos if getattr(o, marca, False)}
 
-
-def ids_denunciadas(usuario, publicaciones_ids):
-    if usuario is None or not usuario.is_authenticated:
-        return set()
-    return set(
-        usuario.denuncias_comunidad.filter(
-            publicacion_id__in=publicaciones_ids
-        ).values_list("publicacion_id", flat=True)
-    )
-
-
-def ids_respuestas_denunciadas(usuario, respuestas_ids):
-    if usuario is None or not usuario.is_authenticated:
-        return set()
-    return set(
-        usuario.denuncias_respuestas.filter(
-            respuesta_id__in=respuestas_ids
-        ).values_list("respuesta_id", flat=True)
-    )
+    return {
+        "votadas": con(publicaciones, "votada"),
+        "guardadas": con(publicaciones, "guardada"),
+        "denunciadas": con(publicaciones, "denunciada"),
+        "respuestas_denunciadas": con(respuestas, "denunciada"),
+    }
 
 
 def respuesta_propia(usuario, pk):
@@ -244,18 +251,18 @@ def foto_de_autor(autor_id, usuario=None):
         usuario is not None and usuario.is_authenticated
         and usuario.pk == autor_id
     )
-    if not (
-        es_propia
-        or Publicacion.objects.filter(
-            autor_id=autor_id, estado=Publicacion.Estado.PUBLICADA
-        ).exists()
-        or Respuesta.objects.filter(
-            autor_id=autor_id, estado=Respuesta.Estado.PUBLICADA,
-            publicacion__estado=Publicacion.Estado.PUBLICADA,
-        ).exists()
-    ):
-        return None
-    return AvatarUsuario.objects.filter(usuario_id=autor_id).first()
+    fotos = AvatarUsuario.objects.filter(usuario_id=autor_id)
+    if not es_propia:
+        fotos = fotos.filter(
+            Exists(Publicacion.objects.filter(
+                autor_id=autor_id, estado=Publicacion.Estado.PUBLICADA
+            ))
+            | Exists(Respuesta.objects.filter(
+                autor_id=autor_id, estado=Respuesta.Estado.PUBLICADA,
+                publicacion__estado=Publicacion.Estado.PUBLICADA,
+            ))
+        )
+    return fotos.first()
 
 
 # ---------------------------------------------------------------------
@@ -348,13 +355,16 @@ def respuestas_pendientes():
 
 
 def resumen_moderacion():
-    """Contadores de las pestañas de moderación."""
-    totales = {
-        clave: _con_denuncias(Publicacion.objects.all())
-        .filter(condicion).count()
-        for clave, (_, condicion) in FILTROS_MODERACION.items()
-        if clave in ("pendientes", "denunciadas", "ocultas")
-    }
+    """Contadores de las pestañas de moderación (dos consultas)."""
+    Estado = Publicacion.Estado
+    totales = Publicacion.objects.aggregate(
+        pendientes=Count("pk", filter=Q(estado=Estado.PENDIENTE)),
+        denunciadas=Count("pk", filter=Exists(
+            Denuncia.objects.filter(publicacion=OuterRef("pk"),
+                                    revisada=False)
+        )),
+        ocultas=Count("pk", filter=Q(estado=Estado.OCULTA)),
+    )
     totales["respuestas"] = respuestas_pendientes().count()
     totales["por_revisar"] = (
         totales["pendientes"] + totales["denunciadas"] + totales["respuestas"]
@@ -371,6 +381,9 @@ def pagina_moderacion(filtro="", pagina=1):
     if filtro not in FILTROS_MODERACION:
         filtro = FILTRO_MODERACION_INICIAL
     resumen = resumen_moderacion()
+    paginador = Paginator(cola_moderacion(filtro), MODERACION_POR_PAGINA)
+    if filtro in resumen:
+        paginador.count = resumen[filtro]  # ya contado: no se repite
     return {
         "filtro": filtro,
         "filtros": [
@@ -378,10 +391,8 @@ def pagina_moderacion(filtro="", pagina=1):
             for clave, (etiqueta, _) in FILTROS_MODERACION.items()
         ],
         "resumen": resumen,
-        "pagina": Paginator(
-            cola_moderacion(filtro), MODERACION_POR_PAGINA
-        ).get_page(pagina),
+        "pagina": paginador.get_page(pagina),
         "respuestas": list(
             respuestas_pendientes()[:MAXIMO_RESPUESTAS_PENDIENTES]
-        ),
+        ) if resumen["respuestas"] else [],
     }

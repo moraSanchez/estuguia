@@ -37,6 +37,7 @@ from apps.catalogo.models import (
 )
 from apps.estadisticas import selectors as estadisticas_selectors
 from apps.estadisticas import services as estadisticas_services
+from apps.interacciones import selectors as interacciones_selectors
 from apps.interacciones import services as interacciones_services
 
 from .filtros import (
@@ -140,8 +141,17 @@ class CarreraViewSet(_CatalogoViewSet):
             queryset = filtrar_carreras(
                 queryset, self._filtros(CarreraFiltroSerializer)
             )
-            return queryset.prefetch_related("ofertas__sede__localidad")
-        return queryset.select_related("fuente").prefetch_related(
+            return queryset.prefetch_related(
+                Prefetch(
+                    "ofertas",
+                    queryset=OfertaSede.objects.select_related(
+                        "sede__localidad"
+                    ),
+                )
+            )
+        return interacciones_selectors.carreras_para_ficha(
+            queryset, self.request.user
+        ).select_related("fuente").prefetch_related(
             Prefetch(
                 "ofertas",
                 queryset=OfertaSede.objects.select_related(
@@ -180,16 +190,14 @@ class CarreraViewSet(_CatalogoViewSet):
         estadisticas_selectors.insignias(
             [carrera], estadisticas_selectors.zona_para(request)
         )
-        carrera.interesados = estadisticas_selectors.interes_carrera(carrera)
+        # ``acepta_leads`` y ``es_favorita`` ya vienen en la consulta.
+        carrera.interesados = estadisticas_selectors.si_supera_umbral(
+            carrera.personas_interesadas
+        )
         carrera.umbral = estadisticas_selectors.umbral_minimo()
-        carrera.acepta_leads = interacciones_services.acepta_leads(
-            carrera.instituto
-        )
-        carrera.es_favorita = interacciones_services.es_favorita(
-            usuario, carrera
-        )
-        carrera.lead_activo = interacciones_services.lead_activo(
-            usuario, carrera
+        carrera.lead_activo = (
+            interacciones_services.lead_activo(usuario, carrera)
+            if carrera.tiene_lead_activo else None
         )
         return Response(self.get_serializer(carrera).data)
 
@@ -300,7 +308,9 @@ class InstitutoViewSet(_CatalogoViewSet):
             return filtrar_institutos(
                 queryset, self._filtros(InstitutoFiltroSerializer)
             )
-        return queryset.prefetch_related(
+        return interacciones_selectors.institutos_para_ficha(
+            queryset
+        ).prefetch_related(
             Prefetch(
                 "carreras",
                 queryset=Carrera.objects.filter(estado=PUBLICADA)
@@ -320,13 +330,8 @@ class InstitutoViewSet(_CatalogoViewSet):
         estadisticas_services.registrar_vista(request, instituto=instituto)
         # Total sin umbral, como la ficha del sitio (la de carrera sí lo
         # aplica).
-        instituto.interesados = (
-            estadisticas_selectors.personas_favoritos_instituto(instituto)
-        )
+        instituto.interesados = instituto.personas_interesadas
         instituto.umbral = estadisticas_selectors.umbral_minimo()
-        instituto.acepta_leads = interacciones_services.acepta_leads(
-            instituto
-        )
         return Response(self.get_serializer(instituto).data)
 
 

@@ -1,5 +1,5 @@
 """Datos disponibles en todas las plantillas del sitio."""
-from functools import partial
+from functools import lru_cache, partial
 
 from django.conf import settings
 
@@ -71,6 +71,11 @@ def _client_id_google():
     return client_id_web()
 
 
+def _una_vez(funcion, *argumentos):
+    """Se calcula solo si la plantilla lo usa, y una sola vez por página."""
+    return lru_cache(maxsize=1)(partial(funcion, *argumentos))
+
+
 def sitio(request):
     match = getattr(request, "resolver_match", None)
     seccion = match.url_name if match else ""
@@ -88,12 +93,11 @@ def sitio(request):
         "google_client_id": _client_id_google(),
         "contacto_email": settings.CONTACTO_EMAIL,
         # Respuestas de institutos sin leer (punto en «Mis consultas»).
-        # Se calcula solo si la plantilla lo usa.
-        "consultas_sin_leer": partial(
+        "consultas_sin_leer": _una_vez(
             _consultas_sin_leer, getattr(request, "user", None)
         ),
         # Instituto: consultas sin abrir o con mensajes sin leer.
-        "consultas_pendientes_instituto": partial(
+        "consultas_pendientes_instituto": _una_vez(
             _consultas_pendientes_instituto, getattr(request, "user", None)
         ),
     }

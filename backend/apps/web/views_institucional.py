@@ -48,22 +48,21 @@ def acceso_panel_institucional(vista):
 
     @wraps(vista)
     def envoltura(request):
-        respuesta = _sin_acceso_institucional(request)
-        if respuesta is not None:
-            return respuesta
-        return vista(request, instituto_del_lector(request.user))
+        instituto = instituto_del_lector(request.user)
+        if instituto is None:
+            return _sin_acceso_institucional(request)
+        return vista(request, instituto)
 
     return require_safe(envoltura)
 
 
 def _sin_acceso_institucional(request):
-    """Respuesta para quien no puede usar el panel del instituto, o None."""
+    """Respuesta para quien no puede usar el panel del instituto: sin
+    sesión, del equipo o sin un acceso activo."""
     if not request.user.is_authenticated:
         return redirect_to_login(
             request.get_full_path(), reverse("web:ingresar")
         )
-    if instituto_del_lector(request.user) is not None:
-        return None
     if es_equipo(request.user):
         messages.info(
             request,
@@ -86,6 +85,7 @@ def panel_instituto(request, instituto):
         instituto, periodo
     )
     exportar = reverse("web:panel_instituto_exportar")
+    pendientes = interacciones.consultas_pendientes_del_instituto(instituto)
     return render(
         request,
         "web/panel_instituto.html",
@@ -99,9 +99,9 @@ def panel_instituto(request, instituto):
                 ("365", "Último año"),
             ],
             "url_exportar": f"{exportar}?periodo={periodo}",
-            "consultas_pendientes": (
-                interacciones.consultas_pendientes_del_instituto(instituto)
-            ),
+            "consultas_pendientes": pendientes,
+            # Para la barra superior: así no las vuelve a contar.
+            "consultas_pendientes_instituto": pendientes,
         },
     )
 

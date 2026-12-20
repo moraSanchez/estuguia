@@ -2,6 +2,7 @@
 from django.core.paginator import Paginator
 from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q
 
+from .cache import datos_publicos, listas_formulario
 from .models import (
     AreaEstudio,
     Carrera,
@@ -56,14 +57,14 @@ REVISION_POR_PAGINA = 25
 
 
 def areas_con_publicadas():
-    """Áreas de estudio que tienen al menos una carrera publicada."""
-    return (
+    """Lista de áreas con al menos una carrera publicada (en caché)."""
+    return datos_publicos("areas_con_publicadas", lambda: list(
         AreaEstudio.objects.annotate(
             cantidad=Count("carreras", filter=Q(carreras__estado=PUBLICADA))
         )
         .filter(cantidad__gt=0)
         .order_by("-cantidad", "nombre")
-    )
+    ))
 
 
 def burbujas_inicio():
@@ -79,16 +80,20 @@ def areas_estudio():
 
 
 def total_publicadas():
-    return Carrera.objects.filter(estado=PUBLICADA).count()
+    """Cantidad de carreras publicadas (en caché)."""
+    return datos_publicos(
+        "total_publicadas",
+        lambda: Carrera.objects.filter(estado=PUBLICADA).count(),
+    )
 
 
 def carreras_destacadas(limite=6):
-    """Últimas carreras verificadas, para el explorador del inicio."""
-    return (
+    """Últimas carreras verificadas, para el inicio (lista, en caché)."""
+    return datos_publicos(("destacadas", limite), lambda: list(
         Carrera.objects.filter(estado=PUBLICADA)
         .select_related("instituto", "area")
         .order_by("-verificado_en", "nombre")[:limite]
-    )
+    ))
 
 
 def carreras_por_area(ids_area, limite_por_area=4):
@@ -230,6 +235,28 @@ def carreras_para_consultas():
         Carrera.objects.filter(estado=PUBLICADA)
         .select_related("instituto").order_by("nombre", "instituto__nombre")
     )
+
+
+def opciones_comunidad():
+    """Listas en caché del formulario de la comunidad.
+
+    Solo para mostrar: al publicar se valida contra la base.
+    """
+    return listas_formulario("opciones_comunidad", lambda: {
+        "institutos": list(institutos_para_resenas()),
+        "con_oferta": list(institutos_con_oferta().only("id", "nombre")),
+        "carreras": list(carreras_para_consultas().only(
+            "id", "nombre", "instituto_id", "instituto__nombre"
+        )),
+    })
+
+
+def opciones_perfil():
+    """Listas en caché del formulario del perfil (zonas y áreas)."""
+    return listas_formulario("opciones_perfil", lambda: {
+        "localidades": list(localidades()),
+        "areas": list(areas()),
+    })
 
 
 def localidades():

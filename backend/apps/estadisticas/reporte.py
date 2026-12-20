@@ -8,7 +8,7 @@ zona y el área usa carreras de otros institutos y solo se muestra si hay
 al menos ``MIN_INSTITUTOS_COMPARACION`` institutos.
 """
 import csv
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -114,18 +114,28 @@ def _zona_del_instituto(instituto):
     return filtro
 
 
-def _promedio_zona(carrera, filtro_zona, vistas_por_carrera):
-    """Vistas promedio de carreras de la misma área y zona en otros
-    institutos. None si hay menos de MIN_INSTITUTOS_COMPARACION."""
-    if carrera.area_id is None or not filtro_zona:
-        return None, 0
-    pares = list(
+def _comparables_por_area(instituto, carreras, filtro_zona):
+    """Carreras de otros institutos en la misma zona, en una consulta:
+    ``{area_id: [(carrera_id, instituto_id), ...]}``."""
+    areas = {c.area_id for c in carreras if c.area_id is not None}
+    comparables = defaultdict(list)
+    if not areas or not filtro_zona:
+        return comparables
+    filas = (
         Carrera.objects.filter(filtro_zona, estado=PUBLICADA,
-                               area_id=carrera.area_id)
-        .exclude(instituto_id=carrera.instituto_id)
-        .values_list("pk", "instituto_id")
+                               area_id__in=areas)
+        .exclude(instituto_id=instituto.pk)
+        .values_list("area_id", "pk", "instituto_id")
         .distinct()
     )
+    for area_id, pk, instituto_id in filas:
+        comparables[area_id].append((pk, instituto_id))
+    return comparables
+
+
+def _promedio_zona(pares, vistas_por_carrera):
+    """Vistas promedio de ``pares``, las carreras comparables. None si son
+    de menos de MIN_INSTITUTOS_COMPARACION institutos."""
     institutos = {instituto for _, instituto in pares}
     if len(institutos) < MIN_INSTITUTOS_COMPARACION:
         return None, len(institutos)
@@ -139,9 +149,10 @@ def _carreras(instituto, desde, hasta):
         .select_related("area").order_by("nombre")
     )
     del_periodo = EventoUso.objects.filter(dia__range=(desde, hasta))
+    # De todos los institutos: las de los otros son para comparar.
     por_carrera = {
         fila["carrera"]: fila
-        for fila in del_periodo.filter(carrera__in=carreras)
+        for fila in del_periodo.filter(carrera__isnull=False)
         .values("carrera")
         .annotate(
             vistas=Count("pk", filter=Q(tipo=Tipo.VISTA_CARRERA)),
@@ -151,17 +162,16 @@ def _carreras(instituto, desde, hasta):
             ),
         )
     }
-    vistas_globales = dict(
-        del_periodo.filter(tipo=Tipo.VISTA_CARRERA, carrera__isnull=False)
-        .values("carrera").annotate(n=Count("pk"))
-        .values_list("carrera", "n")
-    )
+    vistas_globales = {
+        pk: fila["vistas"] for pk, fila in por_carrera.items()
+    }
     filtro_zona = _zona_del_instituto(instituto)
+    comparables = _comparables_por_area(instituto, carreras, filtro_zona)
     filas = []
     for carrera in carreras:
         datos = por_carrera.get(carrera.pk, {})
         promedio, comparadas = _promedio_zona(
-            carrera, filtro_zona, vistas_globales
+            comparables.get(carrera.area_id, []), vistas_globales
         )
         filas.append(FilaCarrera(
             carrera=carrera,

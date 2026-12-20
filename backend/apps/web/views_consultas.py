@@ -191,9 +191,14 @@ def consulta_instituto(request, token):
 # ---------------------------------------------------------------------
 def _render_bandeja(request, instituto, lead=None, status=200,
                     borrador=""):
+    consultas = services.consultas_del_instituto(instituto)
     contexto = {
         "instituto": instituto,
-        "consultas": services.consultas_del_instituto(instituto),
+        "consultas": consultas,
+        # Para la barra superior: sale del listado, sin otra consulta.
+        "consultas_pendientes_instituto": sum(
+            services.pendiente_del_instituto(c) for c in consultas
+        ),
         "lead_actual": lead,
         "largo_maximo": services.LARGO_MAXIMO_MENSAJE,
     }
@@ -223,10 +228,9 @@ def panel_consulta(request, pk):
     Solo para el lector institucional del instituto de la carrera: la
     consulta de otro instituto da 404. El equipo audita desde el admin.
     """
-    respuesta = _sin_acceso_institucional(request)
-    if respuesta is not None:
-        return respuesta
     instituto = instituto_del_lector(request.user)
+    if instituto is None:
+        return _sin_acceso_institucional(request)
     lead = get_object_or_404(
         Lead.objects.select_related("usuario", "carrera__instituto"),
         pk=pk, carrera__instituto=instituto,

@@ -9,3 +9,7 @@ CORREO_VERIFICAR_DNS = False
 # Las pruebas revisan los correos a institutos en mail.outbox; las del
 # envío simulado lo activan.
 LEADS_ENVIO_SIMULADO = False
+# Sin caché de datos públicos: las pruebas cambian el catálogo y lo leen
+# enseguida. Las de la caché la activan.
+CATALOGO_CACHE_SEGUNDOS = 0
+LISTAS_CACHE_SEGUNDOS = 0

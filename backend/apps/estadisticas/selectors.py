@@ -12,6 +12,7 @@ from django.conf import settings
 from django.db.models import Count, F, Q
 from django.utils import timezone
 
+from apps.catalogo.cache import datos_publicos, listas_formulario
 from apps.catalogo.models import Carrera
 from apps.interacciones.models import Favorito
 
@@ -22,6 +23,9 @@ PUBLICADA = Carrera.Estado.PUBLICADA
 
 UMBRAL_POR_DEFECTO = 10
 DIAS_SEMANA = 7
+# Carreras que se guardan en la caché de cada ranking; cada pantalla
+# muestra las primeras. Es el máximo de ``limite``.
+TOPE_RANKING = 50
 TIPOS_INTERES = (
     Tipo.VISTA_CARRERA, Tipo.FAVORITO, Tipo.SOLICITUD_INFORMACION,
 )
@@ -38,6 +42,11 @@ def umbral_minimo():
 
 def supera_umbral(cantidad):
     return cantidad >= umbral_minimo()
+
+
+def si_supera_umbral(cantidad):
+    """La cantidad, o None si no alcanza para mostrarse."""
+    return cantidad if supera_umbral(cantidad) else None
 
 
 @dataclass(frozen=True)
@@ -80,7 +89,11 @@ def zona_para(request, provincias_elegidas=()):
     if usuario is not None and usuario.is_authenticated and getattr(
         usuario, "localidad_id", None
     ):
-        return zona_de_localidad(usuario.localidad)
+        # En caché por localidad: la zona no depende de la persona.
+        return listas_formulario(
+            ("zona", usuario.localidad_id),
+            lambda: zona_de_localidad(usuario.localidad),
+        )
     elegidas = [p for p in provincias_elegidas if p]
     if len(elegidas) == 1:
         if elegidas[0] == "CABA":
@@ -99,22 +112,35 @@ def _desde(dias):
 def mas_guardadas_semana(limite=6):
     """Carreras publicadas que más personas guardaron en los últimos 7
     días (favoritos vigentes), solo si superan el umbral."""
+    carreras = datos_publicos("mas_guardadas", _ranking_guardadas)[:limite]
+    return sorted(carreras, key=lambda c: (-c.guardadas_semana, c.nombre))
+
+
+def _en_orden(puntos, atributo):
+    """Las carreras de ``{id: puntos}`` en ese orden, con los puntos en
+    ``atributo``."""
+    carreras = Carrera.objects.filter(pk__in=puntos).select_related(
+        "instituto", "area"
+    )
+    por_id = {carrera.pk: carrera for carrera in carreras}
+    for pk, carrera in por_id.items():
+        setattr(carrera, atributo, puntos[pk])
+    return [por_id[pk] for pk in puntos if pk in por_id]
+
+
+def _ranking_guardadas():
     desde = timezone.now() - timedelta(days=DIAS_SEMANA)
     ranking = (
         Favorito.objects.filter(fecha__gte=desde, carrera__estado=PUBLICADA)
         .values("carrera")
         .annotate(personas=Count("usuario", distinct=True))
         .filter(personas__gte=umbral_minimo())
-        .order_by("-personas", "carrera")[:limite]
+        .order_by("-personas", "carrera")[:TOPE_RANKING]
     )
-    personas = {fila["carrera"]: fila["personas"] for fila in ranking}
-    carreras = Carrera.objects.filter(pk__in=personas).select_related(
-        "instituto", "area"
+    return _en_orden(
+        {fila["carrera"]: fila["personas"] for fila in ranking},
+        "guardadas_semana",
     )
-    resultado = sorted(carreras, key=lambda c: (-personas[c.pk], c.nombre))
-    for carrera in resultado:
-        carrera.guardadas_semana = personas[carrera.pk]
-    return resultado
 
 
 # ---------------------------------------------------------------------
@@ -126,6 +152,13 @@ def en_tendencia(zona=TODA_LA_ZONA, limite=6):
     Puntaje: vistas únicas + 3 × favoritos + 5 × solicitudes. Solo entran
     las que superan el umbral de personas distintas.
     """
+    carreras = datos_publicos(
+        ("en_tendencia", zona), lambda: _ranking_tendencia(zona)
+    )[:limite]
+    return sorted(carreras, key=lambda c: (-c.puntaje_tendencia, c.nombre))
+
+
+def _ranking_tendencia(zona):
     eventos = EventoUso.objects.filter(
         tipo__in=TIPOS_INTERES, dia__gte=_desde(DIAS_SEMANA),
         carrera__estado=PUBLICADA,
@@ -150,20 +183,19 @@ def en_tendencia(zona=TODA_LA_ZONA, limite=6):
         .annotate(
             puntaje=F("vistas") + 3 * F("favoritos") + 5 * F("solicitudes")
         )
-        .order_by("-puntaje", "carrera")[:limite]
+        .order_by("-puntaje", "carrera")[:TOPE_RANKING]
     )
-    puntajes = {fila["carrera"]: fila["puntaje"] for fila in ranking}
-    carreras = Carrera.objects.filter(pk__in=puntajes).select_related(
-        "instituto", "area"
+    return _en_orden(
+        {fila["carrera"]: fila["puntaje"] for fila in ranking},
+        "puntaje_tendencia",
     )
-    return sorted(carreras, key=lambda c: (-puntajes[c.pk], c.nombre))
 
 
 def insignias(carreras, zona=TODA_LA_ZONA):
     """Marca cada carrera con ``insignia_guardada`` e
     ``insignia_tendencia`` (bool) para las tarjetas del buscador."""
-    guardadas = {c.pk for c in mas_guardadas_semana(limite=50)}
-    tendencia = {c.pk for c in en_tendencia(zona, limite=50)}
+    guardadas = {c.pk for c in mas_guardadas_semana(TOPE_RANKING)}
+    tendencia = {c.pk for c in en_tendencia(zona, TOPE_RANKING)}
     for carrera in carreras:
         carrera.insignia_guardada = carrera.pk in guardadas
         carrera.insignia_tendencia = carrera.pk in tendencia
@@ -175,8 +207,9 @@ def insignias(carreras, zona=TODA_LA_ZONA):
 # ---------------------------------------------------------------------
 def interes_carrera(carrera):
     """Personas que guardaron la carrera, o None si no supera el umbral."""
-    cantidad = Favorito.objects.filter(carrera=carrera).count()
-    return cantidad if supera_umbral(cantidad) else None
+    return si_supera_umbral(
+        Favorito.objects.filter(carrera=carrera).count()
+    )
 
 
 def personas_favoritos_instituto(instituto):
@@ -196,5 +229,4 @@ def personas_favoritos_instituto(instituto):
 def interes_instituto(instituto):
     """Como ``personas_favoritos_instituto``, o None si no supera el
     umbral (lo usa la API de la app)."""
-    cantidad = personas_favoritos_instituto(instituto)
-    return cantidad if supera_umbral(cantidad) else None
+    return si_supera_umbral(personas_favoritos_instituto(instituto))

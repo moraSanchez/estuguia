@@ -16,6 +16,9 @@ import hmac
 import re
 
 from django.conf import settings
+from django.db import connection
+from django.db.models.constants import OnConflict
+from django.db.models.sql import InsertQuery
 from django.utils import timezone
 
 from .models import EventoUso
@@ -109,21 +112,22 @@ def huella_anonima(request, dia):
 def _guardar_si_no_existe(evento):
     """Inserta el evento salvo que ya exista el del mismo día.
 
-    Devuelve True si se guardó. La restricción única de la base cubre
-    la carrera entre dos pedidos simultáneos.
+    Devuelve True si se guardó. Lo decide la restricción única de la
+    base, en un solo viaje: ``bulk_create(ignore_conflicts=True)`` haría
+    tres (BEGIN, INSERT y COMMIT) y no dice si la fila ya estaba.
     """
-    filtro = {
-        "tipo": evento.tipo, "visitante": evento.visitante,
-        "dia": evento.dia,
-    }
-    if evento.carrera_id is not None:
-        filtro["carrera_id"] = evento.carrera_id
-    elif evento.tipo == Tipo.VISTA_INSTITUTO:
-        filtro["instituto_id"] = evento.instituto_id
-    if EventoUso.objects.filter(**filtro).exists():
-        return False
-    EventoUso.objects.bulk_create([evento], ignore_conflicts=True)
-    return True
+    consulta = InsertQuery(EventoUso, on_conflict=OnConflict.IGNORE)
+    consulta.insert_values(
+        [campo for campo in EventoUso._meta.concrete_fields
+         if not campo.primary_key],
+        [evento],
+    )
+    (sql, parametros), = consulta.get_compiler(
+        connection=connection
+    ).as_sql()
+    with connection.cursor() as cursor:
+        cursor.execute(sql, parametros)
+        return cursor.rowcount == 1
 
 
 def registrar_vista(request, *, carrera=None, instituto=None):
