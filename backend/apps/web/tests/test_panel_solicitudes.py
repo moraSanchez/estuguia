@@ -129,9 +129,8 @@ def test_respuesta_y_error_de_envio(cliente_admin, lead):
 
 def test_filtro_por_estado_y_busqueda(cliente_admin, lead):
     def ids(**parametros):
-        return [
-            item.pk for item in cliente_admin.get(URL, parametros).context["pagina"]
-        ]
+        pagina = cliente_admin.get(URL, parametros).context["pagina"]
+        return [item.pk for item in pagina]
 
     assert ids(estado=Estado.ENVIADO) == [lead.pk]
     assert ids(estado=Estado.CERRADO) == []
