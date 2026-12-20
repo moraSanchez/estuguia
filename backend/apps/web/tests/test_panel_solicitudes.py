@@ -36,6 +36,10 @@ def lead(carrera, estudiante):
     return lead
 
 
+def url_detalle(pk):
+    return reverse("web:panel_solicitud", args=[pk])
+
+
 def _staff(django_user_model, *permisos):
     staff = django_user_model.objects.create_user(
         email="staff@estuguia.example", password="clave-segura-123",
@@ -106,7 +110,9 @@ def test_resumen_y_por_instituto(cliente_admin, lead):
     html = respuesta.content.decode()
     assert lead.usuario.email in html
     assert lead.carrera.nombre in html
-    assert reverse("admin:interacciones_lead_change", args=[lead.pk]) in html
+    assert url_detalle(lead.pk) in html
+    assert "Ver más" in html
+    assert "/admin/" not in html
     # Solo metadatos: nunca el texto de los mensajes.
     assert CONSULTA not in html
 
@@ -144,3 +150,55 @@ def test_revocado_oculta_los_datos_personales(cliente_admin, lead):
     html = cliente_admin.get(URL).content.decode()
     assert lead.usuario.email not in html
     assert "Datos ocultos (consentimiento revocado)" in html
+
+
+# ---------------------------------------------------------------------
+# Detalle («Ver más»)
+# ---------------------------------------------------------------------
+def test_detalle_pide_el_permiso(client, django_user_model, estudiante, lead):
+    assert client.get(url_detalle(lead.pk)).status_code == 302
+    client.force_login(estudiante)
+    assert client.get(url_detalle(lead.pk)).url == reverse("web:inicio")
+    client.force_login(_staff(django_user_model))
+    assert client.get(url_detalle(lead.pk)).url == reverse("web:panel")
+
+
+def test_detalle_inexistente(cliente_admin):
+    assert cliente_admin.get(url_detalle(999999)).status_code == 404
+
+
+def test_detalle_apertura_cierre_e_historial(cliente_admin, lead):
+    services.responder_como_instituto(lead, "Sí, quedan vacantes.")
+
+    respuesta = cliente_admin.get(url_detalle(lead.pk))
+
+    assert respuesta.status_code == 200
+    html = respuesta.content.decode()
+    for titulo in ("Apertura", "Estado de cierre", "Historial de actividad"):
+        assert titulo in html
+    assert lead.usuario.email in html
+    assert "Solicitud de información con consentimiento" in html
+    assert "Respuesta enviada por el instituto" in html
+    assert "Abierta" in html
+    # Solo metadatos: ni la consulta ni la respuesta.
+    assert CONSULTA not in html
+    assert "quedan vacantes" not in html
+
+
+def test_detalle_vuelve_a_la_lista_filtrada(cliente_admin, lead):
+    volver = f"{URL}?estado=enviado"
+    respuesta = cliente_admin.get(url_detalle(lead.pk), {"next": volver})
+    assert respuesta.context["volver"] == volver
+    otro_sitio = cliente_admin.get(
+        url_detalle(lead.pk), {"next": "https://otro.example/"}
+    )
+    assert otro_sitio.context["volver"] == URL
+
+
+def test_detalle_revocado_oculta_los_datos(cliente_admin, lead):
+    services.revocar_consentimiento(lead)
+
+    html = cliente_admin.get(url_detalle(lead.pk)).content.decode()
+    assert lead.usuario.email not in html
+    assert "Datos ocultos (consentimiento revocado)" in html
+    assert "Consentimiento revocado" in html

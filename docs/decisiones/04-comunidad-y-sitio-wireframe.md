@@ -99,8 +99,10 @@ instituto y la lista con filtro por estado, búsqueda y orden. Usa
 mismo permiso (`interacciones.view_lead`): ser del equipo no alcanza,
 porque son datos personales. Sin ese permiso la pestaña no aparece. Solo
 muestra metadatos, nunca el texto de los mensajes; si la persona revocó
-el consentimiento, tampoco su nombre ni su correo. El detalle y el
-reenvío de cada lead siguen en el admin. Reemplaza el seguimiento que
+el consentimiento, tampoco su nombre ni su correo. «Ver más» abre el
+detalle dentro del panel (`/panel/solicitudes/<id>/`) con la apertura, el
+estado de cierre y el historial de actividad; el reenvío sigue en el
+admin. Reemplaza el seguimiento que
 daba la pestaña «Institutos» (vista previa del panel de cada instituto),
 que se quitó en `a15611c`.
 

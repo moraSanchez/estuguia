@@ -185,6 +185,11 @@ urlpatterns = [
         name="panel_solicitudes",
     ),
     path(
+        "panel/solicitudes/<int:pk>/",
+        views_solicitudes.panel_solicitud,
+        name="panel_solicitud",
+    ),
+    path(
         "comunidad/respuestas/<int:pk>/editar/",
         views.comunidad_respuesta_editar,
         name="comunidad_respuesta_editar",

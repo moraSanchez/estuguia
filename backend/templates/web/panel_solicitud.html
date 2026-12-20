@@ -1,0 +1,98 @@
+{% extends "web/base.html" %}
+
+{% block titulo %}Solicitud #{{ lead.pk }} | EstuGuía{% endblock %}
+
+{% block contenido %}
+<main id="solicitud" class="flex-1 bg-slate-50">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 pt-10 pb-28 md:pb-16 space-y-6">
+    <div class="space-y-4">
+      <a href="{{ volver }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-brand-600"><i data-lucide="arrow-left" class="w-4 h-4"></i> Volver a las solicitudes</a>
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div class="min-w-0">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigoSoft-600 mb-2">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i> Solicitud de información #{{ lead.pk }}
+          </span>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">{{ lead.carrera.nombre }}</h1>
+          <p class="mt-1 text-sm text-slate-600">{{ lead.carrera.instituto.nombre }}</p>
+        </div>
+        <span class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap {% if lead.estado == 'en_conversacion' %}bg-emerald-50 text-emerald-700{% elif lead.estado == 'enviado' or lead.estado == 'visto_por_instituto' %}bg-amber-50 text-amber-700{% elif lead.estado == 'error_envio' or lead.estado == 'pendiente' or lead.estado == 'revocado' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ lead.get_estado_display }}</span>
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-4">
+      <!-- Apertura -->
+      <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6" aria-labelledby="titulo-apertura">
+        <div class="flex items-center gap-3 mb-4">
+          <span class="w-9 h-9 rounded-xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center"><i data-lucide="door-open" class="w-4 h-4"></i></span>
+          <h2 id="titulo-apertura" class="font-display font-bold text-lg text-slate-900">Apertura</h2>
+        </div>
+        <dl class="space-y-3 text-sm">
+          <div>
+            <dt class="text-xs font-semibold text-slate-500">Fecha</dt>
+            <dd class="text-slate-900">{{ lead.consentimiento_en|date:"d/m/Y H:i" }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold text-slate-500">Estudiante</dt>
+            {% if anonimo %}
+              <dd class="text-slate-400 italic">Datos ocultos (consentimiento revocado)</dd>
+            {% else %}
+              <dd class="text-slate-900">{{ lead.usuario.nombre_para_mostrar }}<span class="block text-xs text-slate-500">{{ lead.usuario.email }}</span></dd>
+            {% endif %}
+          </div>
+          <div>
+            <dt class="text-xs font-semibold text-slate-500">Visto por el instituto</dt>
+            <dd class="text-slate-900">{% if lead.visto_en %}{{ lead.visto_en|date:"d/m/Y H:i" }}{% else %}<span class="text-slate-400">Todavía no</span>{% endif %}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- Estado de cierre -->
+      <section class="bg-white rounded-3xl border border-white shadow-lg shadow-indigoSoft-600/5 p-5 sm:p-6" aria-labelledby="titulo-cierre">
+        <div class="flex items-center gap-3 mb-4">
+          <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="flag" class="w-4 h-4"></i></span>
+          <h2 id="titulo-cierre" class="font-display font-bold text-lg text-slate-900">Estado de cierre</h2>
+        </div>
+        <dl class="space-y-3 text-sm">
+          <div>
+            <dt class="text-xs font-semibold text-slate-500">Estado</dt>
+            <dd class="text-slate-900">
+              {% if lead.revocado_en %}Consentimiento revocado el {{ lead.revocado_en|date:"d/m/Y H:i" }}
+              {% elif lead.cerrado_en %}Cerrada el {{ lead.cerrado_en|date:"d/m/Y H:i" }}
+              {% else %}Abierta · {{ lead.get_estado_display }}{% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold text-slate-500">Primera respuesta del instituto</dt>
+            <dd class="text-slate-900">{% if primera_respuesta %}A los {{ primera_respuesta }}{% else %}<span class="text-slate-400">Sin respuesta</span>{% endif %}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold text-slate-500">Mensajes</dt>
+            <dd class="text-slate-900">{{ cantidad_mensajes }} <span class="text-xs text-slate-500">({{ cantidad_estudiante }} del estudiante · {{ cantidad_instituto }} del instituto)</span></dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <!-- Historial de actividad -->
+    <section class="bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 p-5 sm:p-6" aria-labelledby="titulo-historial">
+      <div class="flex items-center gap-3 mb-1">
+        <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="history" class="w-4 h-4"></i></span>
+        <h2 id="titulo-historial" class="font-display font-bold text-lg text-slate-900">Historial de actividad</h2>
+      </div>
+      <p class="text-xs text-slate-500 mb-5 sm:ml-12">Solo metadatos: el equipo no lee el texto de la conversación.</p>
+      <ol class="relative border-l-2 border-slate-100 ml-4 space-y-5">
+        {% for evento in eventos %}
+          <li class="pl-6 relative">
+            <span class="absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 border-white {% if evento.tipo == 'ok' %}bg-emerald-500{% elif evento.tipo == 'mensaje' %}bg-indigoSoft-600{% elif evento.tipo == 'alerta' %}bg-rose-500{% else %}bg-slate-400{% endif %}"></span>
+            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <p class="font-semibold text-slate-900 text-sm">{{ evento.accion }}</p>
+              <span class="text-[11px] font-semibold text-slate-400">{{ evento.actor_nombre }}</span>
+            </div>
+            <p class="text-xs text-slate-500">{{ evento.fecha|date:"d/m/Y H:i" }}{% for detalle in evento.detalles %} · {{ detalle }}{% endfor %}</p>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+</main>
+{% endblock %}

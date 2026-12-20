@@ -129,7 +129,6 @@ class RegistroPendienteTests:
         assert respuesta.status_code == 302
         assert logueada(client)
 
-
     def test_si_el_correo_falla_no_hay_500_y_se_puede_reenviar(
         self, client
     ):
