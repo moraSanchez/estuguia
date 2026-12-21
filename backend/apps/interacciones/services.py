@@ -29,7 +29,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import EmailMessage, send_mail
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.models import Count, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.template.loader import render_to_string
@@ -576,10 +576,22 @@ def avisos_sin_leer(usuario):
     avisos = notificaciones(usuario).filter(
         destinatario=OuterRef("pk"), leida=False
     )
-    fila = Usuario.objects.filter(pk=usuario.pk).annotate(
+    consulta = Usuario.objects.filter(pk=usuario.pk).annotate(
         consultas=_cantidad(mensajes, "lead__usuario"),
         comunidad=_cantidad(avisos, "destinatario"),
-    ).values("consultas", "comunidad").first()
+    ).values("consultas", "comunidad")
+    if connection.in_atomic_block:
+        # Dentro de una transacción, un error la deja inutilizable: no se
+        # puede seguir como si nada.
+        return consulta.first() or {"consultas": 0, "comunidad": 0}
+    try:
+        fila = consulta.first()
+    except DatabaseError:
+        # Un punto rojo nunca tira la página (ej. el deploy del 20/12/2026,
+        # con el código nuevo antes que su migración). Sin sesión de
+        # transacción, la conexión sigue sana para el resto del pedido.
+        logger.exception("No se pudieron contar los avisos de la barra.")
+        return {"consultas": consultas_sin_leer(usuario), "comunidad": 0}
     return fila or {"consultas": 0, "comunidad": 0}
 
 

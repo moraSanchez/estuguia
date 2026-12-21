@@ -1,7 +1,9 @@
 """Lecturas de la app comunidad."""
+import logging
 import unicodedata
 
 from django.core.paginator import Paginator
+from django.db import DatabaseError, connection
 from django.db.models import (
     Count,
     Exists,
@@ -26,6 +28,8 @@ from .models import (
     Respuesta,
     Voto,
 )
+
+logger = logging.getLogger(__name__)
 
 # Filtros de la pestaña Comunidad: (valor, etiqueta). "resenas" filtra por
 # tipo; el resto, por categoría de consulta.
@@ -205,8 +209,20 @@ def notificaciones(usuario):
 
 
 def notificaciones_sin_leer(usuario):
-    """Cantidad para el punto rojo de «Comunidad» (como «Mis consultas»)."""
-    return notificaciones(usuario).filter(leida=False).count()
+    """Cantidad para el punto rojo de «Comunidad» (como «Mis consultas»).
+
+    Si la consulta falla (ej. falta la migración), devuelve 0 y lo deja en
+    el log: un punto rojo nunca tira la página ni el perfil de la app.
+    Dentro de una transacción el error sube, porque la deja inutilizable.
+    """
+    sin_leer = notificaciones(usuario).filter(leida=False)
+    if connection.in_atomic_block:
+        return sin_leer.count()
+    try:
+        return sin_leer.count()
+    except DatabaseError:
+        logger.exception("No se pudieron contar las notificaciones.")
+        return 0
 
 
 def respuesta_propia(usuario, pk):

@@ -1,6 +1,8 @@
 """Escrituras de la app comunidad (decisión 04, Sección 6.2)."""
+import logging
+
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 
 from .models import (
@@ -14,6 +16,8 @@ from .models import (
     Respuesta,
     Voto,
 )
+
+logger = logging.getLogger(__name__)
 
 # Cantidad de denuncias que oculta un aporte hasta su revisión.
 UMBRAL_DENUNCIAS = 3
@@ -209,13 +213,21 @@ def _notificar_respuesta(respuesta):
     destinatario = respuesta.publicacion.autor_id
     if destinatario == respuesta.autor_id:
         return
-    NotificacionComunidad.objects.get_or_create(
-        destinatario_id=destinatario, respuesta=respuesta,
-        defaults={
-            "actor_id": respuesta.autor_id,
-            "publicacion_id": respuesta.publicacion_id,
-        },
-    )
+    try:
+        # Punto de guardado: si el aviso falla, la respuesta se guarda igual.
+        with transaction.atomic():
+            NotificacionComunidad.objects.get_or_create(
+                destinatario_id=destinatario, respuesta=respuesta,
+                defaults={
+                    "actor_id": respuesta.autor_id,
+                    "publicacion_id": respuesta.publicacion_id,
+                },
+            )
+    except DatabaseError:
+        logger.exception(
+            "No se pudo crear la notificación de la respuesta %s.",
+            respuesta.pk,
+        )
 
 
 def marcar_notificacion_leida(usuario, pk):

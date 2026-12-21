@@ -1,10 +1,15 @@
 """Comunidad en el sitio: punto rojo y página de notificaciones."""
 import pytest
 
+from django.db import connection
 from django.urls import reverse
 
 from apps.comunidad import services
-from apps.comunidad.models import NotificacionComunidad, Publicacion
+from apps.comunidad.models import (
+    NotificacionComunidad,
+    Publicacion,
+    Respuesta,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -136,3 +141,39 @@ def test_marcar_todas_no_redirige_afuera(client, notificacion, estudiante):
     client.force_login(estudiante)
     respuesta = client.post(LEIDAS, {"next": "https://otro.example/"})
     assert respuesta["Location"] == LISTA
+
+
+@pytest.mark.django_db(transaction=True)
+def test_sin_la_tabla_las_paginas_siguen_andando(client, estudiante,
+                                                 administradora, caplog):
+    """Si falta la migración 0007 (como en el deploy del 20/12/2026), el
+    punto rojo no tira el sitio: queda en 0 y el error va al log.
+
+    Sin transacción envolvente, como un pedido en producción.
+    """
+    publicacion = Publicacion.objects.create(
+        autor=estudiante, tipo="consulta", categoria="cursada",
+        relacion="aspirante", titulo="¿Turno noche?", texto="Texto.",
+        estado=Publicacion.Estado.PUBLICADA,
+    )
+    with connection.schema_editor() as editor:
+        editor.delete_model(NotificacionComunidad)
+    try:
+        client.force_login(estudiante)
+        for url in ("/", "/buscar/", "/comunidad/", BANDEJA, "/perfil/"):
+            assert client.get(url).status_code == 200, url
+        perfil = client.get(reverse("api:perfil:detalle"))
+        assert perfil.status_code == 200
+        assert perfil.json()["comunidad_sin_leer"] == 0
+        assert "No se pudieron contar" in caplog.text
+        # Responder sigue andando, aunque no se pueda crear el aviso.
+        client.force_login(administradora)
+        respuesta = client.post(
+            reverse("web:comunidad_responder", args=[publicacion.pk]),
+            {"texto": "Otra respuesta.", "relacion": "egresado"},
+        )
+        assert respuesta.status_code == 302
+        assert Respuesta.objects.filter(texto="Otra respuesta.").exists()
+    finally:
+        with connection.schema_editor() as editor:
+            editor.create_model(NotificacionComunidad)
