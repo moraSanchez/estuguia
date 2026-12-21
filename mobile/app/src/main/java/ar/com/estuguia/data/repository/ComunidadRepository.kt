@@ -8,6 +8,8 @@ import ar.com.estuguia.data.model.AporteEnviado
 import ar.com.estuguia.data.model.DenunciaComunidad
 import ar.com.estuguia.data.model.EdicionPublicacion
 import ar.com.estuguia.data.model.EdicionRespuesta
+import ar.com.estuguia.data.model.NotificacionComunidad
+import ar.com.estuguia.data.model.NotificacionLeida
 import ar.com.estuguia.data.model.NuevaDenuncia
 import ar.com.estuguia.data.model.NuevaPublicacion
 import ar.com.estuguia.data.model.NuevaRespuesta
@@ -17,6 +19,9 @@ import ar.com.estuguia.data.model.Publicacion
 import ar.com.estuguia.data.model.VotoComunidad
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -33,6 +38,8 @@ data class FiltrosComunidad(
     val texto: String = "",
     val categoria: String = "",
     val orden: String = ORDEN_POR_DEFECTO,
+    /** Solo esa publicación: la que se abrió desde una notificación. */
+    val publicacion: Int? = null,
 ) {
     companion object {
         const val ORDEN_POR_DEFECTO = "recientes"
@@ -52,7 +59,31 @@ class ComunidadRepository(private val api: EstuGuiaApi) {
             categoria = filtros.categoria.ifBlank { null },
             orden = filtros.orden.takeIf { it != FiltrosComunidad.ORDEN_POR_DEFECTO },
             pagina = pagina,
+            publicacion = filtros.publicacion,
         )
+
+    /** Respuestas a publicaciones propias, la más nueva primero. */
+    suspend fun notificaciones(): Paginado<NotificacionComunidad> = api.notificacionesComunidad()
+
+    /** Al abrirla; también marca las otras de esa publicación. */
+    suspend fun marcarLeida(id: Int): NotificacionLeida = api.marcarNotificacionLeida(id)
+
+    suspend fun marcarTodasLeidas(): Int = api.marcarNotificacionesLeidas().sinLeer
+
+    /**
+     * Publicación que tiene que abrir la pestaña Comunidad: la de la
+     * notificación que se tocó en «Mis consultas».
+     */
+    private val _publicacionPorAbrir = MutableStateFlow<Int?>(null)
+    val publicacionPorAbrir: StateFlow<Int?> = _publicacionPorAbrir.asStateFlow()
+
+    fun abrirPublicacion(id: Int) {
+        _publicacionPorAbrir.value = id
+    }
+
+    fun publicacionAbierta() {
+        _publicacionPorAbrir.value = null
+    }
 
     suspend fun opciones(): OpcionesComunidad = api.opcionesComunidad()
 

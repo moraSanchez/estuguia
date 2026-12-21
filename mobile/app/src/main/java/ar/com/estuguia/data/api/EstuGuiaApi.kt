@@ -41,6 +41,8 @@ import ar.com.estuguia.data.model.MensajePanel
 import ar.com.estuguia.data.model.Moderacion
 import ar.com.estuguia.data.model.ModeracionHecha
 import ar.com.estuguia.data.model.Monitoreo
+import ar.com.estuguia.data.model.NotificacionComunidad
+import ar.com.estuguia.data.model.NotificacionLeida
 import ar.com.estuguia.data.model.NuevaDenuncia
 import ar.com.estuguia.data.model.NuevaPublicacion
 import ar.com.estuguia.data.model.NuevaRespuesta
@@ -65,6 +67,7 @@ import ar.com.estuguia.data.model.ResultadoHistorial
 import ar.com.estuguia.data.model.ResultadoTest
 import ar.com.estuguia.data.model.ResumenPanel
 import ar.com.estuguia.data.model.RevisionCatalogo
+import ar.com.estuguia.data.model.SinLeerComunidad
 import ar.com.estuguia.data.model.Solicitud
 import ar.com.estuguia.data.model.SolicitudCreada
 import ar.com.estuguia.data.model.SolicitudInformacionRequest
@@ -264,7 +267,21 @@ interface EstuGuiaApi {
         @Query("categoria") categoria: String?,
         @Query("orden") orden: String?,
         @Query("page") pagina: Int,
+        /** Solo esa publicación (al abrir una notificación). */
+        @Query("publicacion") publicacion: Int? = null,
     ): Paginado<Publicacion>
+
+    @GET("comunidad/notificaciones/")
+    suspend fun notificacionesComunidad(@Query("page") pagina: Int = 1): Paginado<NotificacionComunidad>
+
+    @GET("comunidad/notificaciones/sin-leer/")
+    suspend fun notificacionesSinLeer(): SinLeerComunidad
+
+    @POST("comunidad/notificaciones/{id}/leida/")
+    suspend fun marcarNotificacionLeida(@Path("id") id: Int): NotificacionLeida
+
+    @POST("comunidad/notificaciones/leidas/")
+    suspend fun marcarNotificacionesLeidas(): SinLeerComunidad
 
     @GET("comunidad/opciones/")
     suspend fun opcionesComunidad(): OpcionesComunidad

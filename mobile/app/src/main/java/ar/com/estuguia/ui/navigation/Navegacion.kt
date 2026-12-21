@@ -30,6 +30,9 @@ interface Navegacion {
     fun favoritos()
     fun consultas()
 
+    /** «Mis consultas» en la pestaña «Comunidad» (la campana de Comunidad). */
+    fun notificacionesComunidad()
+
     /** El hilo de una consulta (`mis-consultas/<id>/`). */
     fun consulta(id: Int)
 

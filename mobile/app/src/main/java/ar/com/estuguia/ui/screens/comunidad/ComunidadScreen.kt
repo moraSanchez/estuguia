@@ -63,6 +63,7 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Paid
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.School
@@ -135,10 +136,12 @@ import ar.com.estuguia.ui.componentes.ChipFiltro
 import ar.com.estuguia.ui.componentes.ErrorCarga
 import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.PiePagina
+import ar.com.estuguia.ui.componentes.PuntoAviso
 import ar.com.estuguia.ui.componentes.SelectorPildora
 import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.componentes.coloresCampo
 import ar.com.estuguia.ui.componentes.fondoCielo
+import ar.com.estuguia.ui.componentes.textoSinLeer
 import ar.com.estuguia.ui.formato.tiempoDesde
 import ar.com.estuguia.ui.navigation.LocalNavegacion
 import ar.com.estuguia.ui.navigation.Navegacion
@@ -151,6 +154,7 @@ import ar.com.estuguia.ui.theme.EstuColores
 @Composable
 fun ComunidadScreen(viewModel: ComunidadViewModel = viewModel(factory = ComunidadViewModel.Factory)) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val sinLeer by viewModel.sinLeer.collectAsStateWithLifecycle()
     val navegacion = LocalNavegacion.current
     val mensajero = LocalMensajero.current
     val scroll = rememberScrollState()
@@ -178,12 +182,22 @@ fun ComunidadScreen(viewModel: ComunidadViewModel = viewModel(factory = Comunida
                     .background(EstuColores.Slate50)
                     .verticalScroll(scroll),
             ) {
-                Encabezado(onCrear = viewModel::abrirFormulario)
+                Encabezado(
+                    onCrear = viewModel::abrirFormulario,
+                    sinLeer = sinLeer,
+                    onNotificaciones = navegacion::notificacionesComunidad,
+                )
                 Column(
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 40.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Buscador(estado, viewModel)
+                    if (estado.enPublicacionSola) {
+                        AvisoPublicacionSola(
+                            onNotificaciones = navegacion::notificacionesComunidad,
+                            onVerTodas = viewModel::verTodas,
+                        )
+                    }
                     if (estado.cargando) {
                         Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(Modifier.size(28.dp), color = EstuColores.Brand600, strokeWidth = 2.dp)
@@ -298,7 +312,7 @@ private fun Tarjeta(modifier: Modifier = Modifier, relleno: Int = 20, contenido:
 // ---------------------------------------------------------------------
 
 @Composable
-private fun Encabezado(onCrear: () -> Unit) {
+private fun Encabezado(onCrear: () -> Unit, sinLeer: Int, onNotificaciones: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().fondoCielo().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -326,7 +340,67 @@ private fun Encabezado(onCrear: () -> Unit) {
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        BotonPrincipal("Crear consulta", onClick = onCrear, icono = Icons.Outlined.Add, modifier = Modifier.fillMaxWidth())
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BotonPrincipal("Crear consulta", onClick = onCrear, icono = Icons.Outlined.Add, modifier = Modifier.weight(1f))
+            Campana(sinLeer, onNotificaciones)
+        }
+    }
+}
+
+/**
+ * Campana de `parciales/boton_notificaciones.html`: el botón redondo y el punto de «Mis consultas».
+ * Lleva a «Mis consultas» › «Comunidad», como en el sitio.
+ */
+@Composable
+private fun Campana(sinLeer: Int, onClick: () -> Unit) {
+    val descripcion = "Notificaciones" + if (sinLeer > 0) ": ${textoSinLeer(sinLeer)}" else ""
+    Box {
+        Box(
+            Modifier
+                .size(48.dp)
+                .background(Color.White, CircleShape)
+                .border(1.dp, EstuColores.Slate200, CircleShape)
+                .clip(CircleShape)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = descripcion },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.Notifications, null, tint = EstuColores.Slate600, modifier = Modifier.size(18.dp))
+        }
+        if (sinLeer > 0) PuntoAviso(Modifier.align(Alignment.TopEnd))
+    }
+}
+
+/** Como el aviso del sitio con `?publicacion=`: se ve solo la que se abrió. */
+@Composable
+private fun AvisoPublicacionSola(onNotificaciones: () -> Unit, onVerTodas: () -> Unit) {
+    val forma = RoundedCornerShape(16.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(EstuColores.Brand50, forma)
+            .border(1.dp, EstuColores.Brand100, forma)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Outlined.Notifications, null, tint = EstuColores.Brand700, modifier = Modifier.size(16.dp))
+            Text("Estás viendo una publicación de tus notificaciones.", style = estilo(13), color = EstuColores.Brand700)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                "Notificaciones",
+                style = estilo(13, FontWeight.SemiBold),
+                color = EstuColores.Brand700,
+                modifier = Modifier.clickable(onClick = onNotificaciones),
+            )
+            Text(
+                "Ver todas las publicaciones",
+                style = estilo(13, FontWeight.SemiBold),
+                color = EstuColores.Brand700,
+                modifier = Modifier.clickable(onClick = onVerTodas),
+            )
+        }
     }
 }
 

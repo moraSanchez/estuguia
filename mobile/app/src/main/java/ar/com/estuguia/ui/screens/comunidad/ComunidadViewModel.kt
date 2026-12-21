@@ -23,6 +23,7 @@ import ar.com.estuguia.data.repository.AdjuntoNuevo
 import ar.com.estuguia.data.repository.AuthRepository
 import ar.com.estuguia.data.repository.ComunidadRepository
 import ar.com.estuguia.data.repository.FiltrosComunidad
+import ar.com.estuguia.data.repository.PerfilRepository
 import ar.com.estuguia.data.repository.TAMANIO_MAXIMO_ADJUNTO
 import ar.com.estuguia.data.repository.errorAdjunto
 import ar.com.estuguia.ui.componentes.TipoMensaje
@@ -33,9 +34,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
@@ -413,6 +418,9 @@ data class ComunidadUiState(
     /** Id del adjunto (PDF) que se está bajando para abrir. */
     val abriendoAdjunto: Int? = null,
 ) {
+    /** Se está viendo una sola publicación (abierta desde una notificación). */
+    val enPublicacionSola: Boolean get() = filtros.publicacion != null
+
     val paginas: Int get() = paginasDe(cantidad)
 
     /** El chip «Guardadas» está elegido. */
@@ -442,10 +450,16 @@ class ComunidadViewModel(
     private val comunidad: ComunidadRepository,
     authRepository: AuthRepository,
     private val archivos: Archivos,
+    private val perfil: PerfilRepository,
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(ComunidadUiState())
     val estado: StateFlow<ComunidadUiState> = _estado.asStateFlow()
+
+    /** Punto rojo de la campana: el mismo número que la pestaña «Comunidad». */
+    val sinLeer: StateFlow<Int> = perfil.resumen
+        .map { it?.comunidadSinLeer ?: 0 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val _avisos = Channel<Aviso>(Channel.BUFFERED)
     val avisos: Flow<Aviso> = _avisos.receiveAsFlow()
@@ -459,6 +473,13 @@ class ComunidadViewModel(
 
     init {
         cargarOpciones()
+        // Notificación tocada en «Mis consultas»: se abre esa publicación.
+        viewModelScope.launch {
+            comunidad.publicacionPorAbrir.filterNotNull().collect { publicacion ->
+                comunidad.publicacionAbierta()
+                verPublicacion(publicacion)
+            }
+        }
         // Al iniciar o cerrar sesión cambia lo que se ve (lo propio en
         // moderación, los votos): se vuelve a pedir la página.
         viewModelScope.launch {
@@ -508,11 +529,12 @@ class ComunidadViewModel(
         pedir()
     }
 
-    /** Deslizar para actualizar. */
+    /** Deslizar para actualizar (también el punto rojo de la campana). */
     fun actualizar() {
         _estado.update { it.copy(actualizando = true) }
         if (_estado.value.opciones == null) cargarOpciones()
         pedir()
+        viewModelScope.launch { perfil.actualizar() }
     }
 
     private fun pedir() {
@@ -564,11 +586,30 @@ class ComunidadViewModel(
     /** La × del buscador. */
     fun limpiarBuscador() = cambiarBuscador("")
 
-    fun buscar() = aplicar { it.copy(texto = _estado.value.textoBuscador.trim()) }
+    fun buscar() = aplicar { it.copy(texto = _estado.value.textoBuscador.trim(), publicacion = null) }
 
-    fun elegirCategoria(categoria: String) = aplicar { it.copy(categoria = categoria) }
+    fun elegirCategoria(categoria: String) = aplicar { it.copy(categoria = categoria, publicacion = null) }
 
-    fun elegirOrden(orden: String) = aplicar { it.copy(orden = orden) }
+    fun elegirOrden(orden: String) = aplicar { it.copy(orden = orden, publicacion = null) }
+
+    // --- Notificaciones --------------------------------------------------
+
+    /** Solo [publicacion], con sus respuestas: la de una notificación tocada en «Mis consultas». */
+    fun verPublicacion(publicacion: Int) {
+        _estado.update {
+            it.copy(
+                textoBuscador = "",
+                filtros = FiltrosComunidad(publicacion = publicacion),
+                pagina = 1,
+                cargando = true,
+                abiertas = setOf(publicacion),
+            )
+        }
+        pedir()
+    }
+
+    /** «Ver todas las publicaciones»: sale de la publicación abierta. */
+    fun verTodas() = aplicar { FiltrosComunidad(orden = it.orden) }
 
     /** Chip de carrera o instituto de una publicación: `?q=nombre&orden=…`, como el sitio. */
     fun buscarVinculo(nombre: String) {
@@ -1019,6 +1060,7 @@ class ComunidadViewModel(
                     app.contenedor.comunidadRepository,
                     app.contenedor.authRepository,
                     app.contenedor.archivos,
+                    app.contenedor.perfilRepository,
                 )
             }
         }

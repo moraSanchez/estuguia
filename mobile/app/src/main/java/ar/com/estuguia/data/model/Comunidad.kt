@@ -169,3 +169,29 @@ data class DenunciaComunidad(val nueva: Boolean, val mensaje: String)
 /** Schema `AporteEnviado`: el aviso y la publicación al día. */
 @Serializable
 data class AporteEnviado(val mensaje: String, val publicacion: Publicacion)
+
+/** Schema `Notificacion`: alguien respondió una publicación propia. */
+@Serializable
+data class NotificacionComunidad(
+    val id: Int,
+    @SerialName("publicacion_id") val publicacionId: Int,
+    @SerialName("publicacion_titulo") val publicacionTitulo: String,
+    @SerialName("respuesta_id") val respuestaId: Int,
+    /** Alias de quien respondió («Lucía M.»). */
+    val actor: String,
+    /** Comienzo de la respuesta (hasta 120 caracteres). */
+    val extracto: String = "",
+    val leida: Boolean = false,
+    @SerialName("creada_en") val creadaEn: String,
+)
+
+/** `comunidad/notificaciones/sin-leer/` y `…/leidas/`. */
+@Serializable
+data class SinLeerComunidad(@SerialName("sin_leer") val sinLeer: Int = 0)
+
+/** `comunidad/notificaciones/{id}/leida/`. */
+@Serializable
+data class NotificacionLeida(
+    @SerialName("publicacion_id") val publicacionId: Int,
+    @SerialName("sin_leer") val sinLeer: Int = 0,
+)

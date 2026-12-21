@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import ar.com.estuguia.data.model.PerfilResumen
 import ar.com.estuguia.ui.componentes.AvatarUsuario
 import ar.com.estuguia.ui.componentes.LogoEstuGuia
+import ar.com.estuguia.ui.componentes.PuntoAviso
 import ar.com.estuguia.ui.theme.EstuColores
 import ar.com.estuguia.ui.theme.Inter
 
@@ -164,14 +165,7 @@ private fun BotonRedondo(
         }
         if (conAviso) {
             // Solo un punto: la cantidad se lee en la descripción del botón.
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .size(12.dp)
-                    .background(Color.White, CircleShape)
-                    .padding(2.dp)
-                    .background(EstuColores.Rose500, CircleShape),
-            )
+            PuntoAviso(Modifier.align(Alignment.TopEnd))
         }
     }
 }

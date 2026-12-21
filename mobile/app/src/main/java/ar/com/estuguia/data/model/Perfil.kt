@@ -26,6 +26,8 @@ data class PerfilResumen(
     /** Cambia con cada foto (0 = sin foto). */
     @SerialName("avatar_version") val avatarVersion: Int = 0,
     @SerialName("consultas_sin_leer") val consultasSinLeer: Int = 0,
+    /** Respuestas sin leer en publicaciones propias (punto de «Comunidad»). */
+    @SerialName("comunidad_sin_leer") val comunidadSinLeer: Int = 0,
     @SerialName("es_equipo") val esEquipo: Boolean = false,
     @SerialName("puede_eliminarse") val puedeEliminarse: Boolean = false,
 ) {

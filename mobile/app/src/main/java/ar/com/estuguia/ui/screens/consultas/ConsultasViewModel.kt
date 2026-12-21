@@ -13,20 +13,30 @@ import ar.com.estuguia.data.api.mensajeParaUsuario
 import ar.com.estuguia.data.model.ConsultaDetalle
 import ar.com.estuguia.data.model.ConsultaLista
 import ar.com.estuguia.data.model.EstadoLead
+import ar.com.estuguia.data.model.NotificacionComunidad
+import ar.com.estuguia.data.repository.ComunidadRepository
 import ar.com.estuguia.data.repository.CuentaRepository
+import ar.com.estuguia.data.repository.PerfilRepository
 import ar.com.estuguia.ui.componentes.TipoMensaje
 import ar.com.estuguia.ui.formato.fechaCorta
 import ar.com.estuguia.ui.formato.fechaHora
 import ar.com.estuguia.ui.navigation.RutaConsulta
+import ar.com.estuguia.ui.navigation.RutaConsultas
+import ar.com.estuguia.ui.screens.comunidad.NOTIFICACION_NO_DISPONIBLE
+import ar.com.estuguia.ui.screens.comunidad.TODAS_LEIDAS
+import ar.com.estuguia.ui.screens.comunidad.conLeidas
 import ar.com.estuguia.ui.screens.fichas.Aviso
 import ar.com.estuguia.ui.screens.fichas.Carga
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
@@ -113,22 +123,114 @@ private suspend fun <T> pedirCarga(pedir: suspend () -> T): Pedido<T> = try {
 // ---------------------------------------------------------------------
 // Listado
 // ---------------------------------------------------------------------
+/** Pestañas de «Mis consultas», como `?seccion=` del sitio. */
+enum class SeccionBandeja { Institutos, Comunidad }
+
 data class ConsultasUiState(
     val carga: Carga<List<ConsultaLista>> = Carga.Cargando,
     /** Con [Carga.Error]: null si fue la conexión. */
     val falla: Falla? = null,
     val actualizando: Boolean = false,
+    val seccion: SeccionBandeja = SeccionBandeja.Institutos,
+    /** Notificaciones de la comunidad; `null` mientras cargan. */
+    val notificaciones: List<NotificacionComunidad>? = null,
+    val errorNotificaciones: Boolean = false,
 )
 
-class ConsultasViewModel(private val cuenta: CuentaRepository) : ViewModel() {
+/** Puntos rojos de las pestañas: los mismos números de la barra (vienen en el perfil). */
+data class SinLeerBandeja(val institutos: Int = 0, val comunidad: Int = 0)
 
-    private val _estado = MutableStateFlow(ConsultasUiState())
+class ConsultasViewModel(
+    private val cuenta: CuentaRepository,
+    private val comunidad: ComunidadRepository,
+    private val perfil: PerfilRepository,
+    comunidadPrimero: Boolean = false,
+) : ViewModel() {
+
+    private val _estado = MutableStateFlow(
+        ConsultasUiState(seccion = if (comunidadPrimero) SeccionBandeja.Comunidad else SeccionBandeja.Institutos),
+    )
     val estado: StateFlow<ConsultasUiState> = _estado.asStateFlow()
+
+    val sinLeer: StateFlow<SinLeerBandeja> = perfil.resumen
+        .map { SinLeerBandeja(it?.consultasSinLeer ?: 0, it?.comunidadSinLeer ?: 0) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SinLeerBandeja())
+
+    private val _avisos = Channel<Aviso>(Channel.BUFFERED)
+    val avisos: Flow<Aviso> = _avisos.receiveAsFlow()
+
+    /** Se tocó una notificación: la pestaña Comunidad abre su publicación. */
+    private val _abrirComunidad = Channel<Unit>(Channel.BUFFERED)
+    val abrirComunidad: Flow<Unit> = _abrirComunidad.receiveAsFlow()
 
     private var vistaUnaVez = false
 
     init {
         cargar()
+        if (comunidadPrimero) cargarNotificaciones()
+    }
+
+    fun elegirSeccion(seccion: SeccionBandeja) {
+        if (seccion == _estado.value.seccion) return
+        _estado.update { it.copy(seccion = seccion) }
+        if (seccion == SeccionBandeja.Comunidad) cargarNotificaciones()
+    }
+
+    fun cargarNotificaciones() {
+        _estado.update { it.copy(errorNotificaciones = false) }
+        viewModelScope.launch {
+            try {
+                val pagina = comunidad.notificaciones()
+                _estado.update { it.copy(notificaciones = pagina.results) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Si ya había una lista, se deja.
+                _estado.update { it.copy(errorNotificaciones = it.notificaciones == null) }
+            } finally {
+                _estado.update { it.copy(actualizando = false) }
+            }
+            perfil.actualizar()
+        }
+    }
+
+    /** Como tocarla en el sitio: la marca leída y abre la publicación en Comunidad. */
+    fun abrirNotificacion(notificacion: NotificacionComunidad) {
+        viewModelScope.launch {
+            try {
+                comunidad.marcarLeida(notificacion.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: HttpException) {
+                // 404: la respuesta o la publicación ya no está a la vista.
+                val texto = if (error.code() == 404) NOTIFICACION_NO_DISPONIBLE else error.mensajeParaUsuario()
+                _avisos.send(Aviso(texto, TipoMensaje.Error))
+                if (error.code() == 404) cargarNotificaciones()
+                return@launch
+            } catch (error: Exception) {
+                _avisos.send(Aviso(error.mensajeParaUsuario(), TipoMensaje.Error))
+                return@launch
+            }
+            _estado.update { it.copy(notificaciones = conLeidas(it.notificaciones, notificacion.publicacionId)) }
+            comunidad.abrirPublicacion(notificacion.publicacionId)
+            _abrirComunidad.send(Unit)
+            perfil.actualizar()
+        }
+    }
+
+    fun marcarTodasLeidas() {
+        viewModelScope.launch {
+            try {
+                comunidad.marcarTodasLeidas()
+                _estado.update { it.copy(notificaciones = conLeidas(it.notificaciones)) }
+                _avisos.send(Aviso(TODAS_LEIDAS, TipoMensaje.Exito))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _avisos.send(Aviso(error.mensajeParaUsuario(), TipoMensaje.Error))
+            }
+            perfil.actualizar()
+        }
     }
 
     fun cargar() {
@@ -146,6 +248,10 @@ class ConsultasViewModel(private val cuenta: CuentaRepository) : ViewModel() {
 
     fun actualizar(deslizando: Boolean = false) {
         if (deslizando) _estado.update { it.copy(actualizando = true) }
+        if (_estado.value.seccion == SeccionBandeja.Comunidad) {
+            cargarNotificaciones()
+            return
+        }
         viewModelScope.launch {
             val (carga, falla) = pedirCarga { cuenta.misConsultas() }
             _estado.update { estado ->
@@ -160,7 +266,13 @@ class ConsultasViewModel(private val cuenta: CuentaRepository) : ViewModel() {
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as EstuGuiaApp
-                ConsultasViewModel(app.contenedor.cuentaRepository)
+                val ruta = createSavedStateHandle().toRoute<RutaConsultas>()
+                ConsultasViewModel(
+                    app.contenedor.cuentaRepository,
+                    app.contenedor.comunidadRepository,
+                    app.contenedor.perfilRepository,
+                    comunidadPrimero = ruta.comunidad,
+                )
             }
         }
     }

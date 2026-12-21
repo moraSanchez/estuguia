@@ -44,6 +44,7 @@ import ar.com.estuguia.ui.componentes.AvisoMensaje
 import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.Mensajero
 import ar.com.estuguia.ui.componentes.TipoMensaje
+import ar.com.estuguia.ui.componentes.textoSinLeer
 import ar.com.estuguia.ui.screens.acceso.AvisoActivacion
 import ar.com.estuguia.ui.screens.acceso.ESPERA_REENVIO_SEGUNDOS
 import ar.com.estuguia.ui.screens.acceso.MENSAJE_CUENTA_GOOGLE_CREADA
@@ -138,8 +139,9 @@ object RutaComunidad
 @Serializable
 object RutaFavoritos
 
+/** «Mis consultas»; con [comunidad], abierta en la pestaña «Comunidad». */
 @Serializable
-object RutaConsultas
+data class RutaConsultas(val comunidad: Boolean = false)
 
 @Serializable
 data class RutaConsulta(val id: Int)
@@ -409,7 +411,8 @@ private fun NavegacionConSesion(
             override fun comunidad() = navController.irAPestana(Pestana.Comunidad)
             override fun perfil() = navController.irASeccion(RutaPerfil)
             override fun favoritos() = navController.irASeccion(RutaFavoritos)
-            override fun consultas() = navController.irASeccion(RutaConsultas)
+            override fun consultas() = navController.irASeccion(RutaConsultas())
+            override fun notificacionesComunidad() = navController.irASeccion(RutaConsultas(comunidad = true))
             override fun consulta(id: Int) = navController.navigate(RutaConsulta(id)) { launchSingleTop = true }
             override fun volverAConsultas() {
                 val anterior = navController.previousBackStackEntry?.destination
@@ -417,7 +420,7 @@ private fun NavegacionConSesion(
                     navController.popBackStack()
                 } else {
                     // Se abrió desde la ficha o Mis favoritos: el listado reemplaza al hilo.
-                    navController.navigate(RutaConsultas) {
+                    navController.navigate(RutaConsultas()) {
                         navController.currentDestination?.id?.let { popUpTo(it) { inclusive = true } }
                         launchSingleTop = true
                     }
@@ -452,10 +455,18 @@ private fun NavegacionConSesion(
             },
             bottomBar = {
                 if (!enHilo) {
+                    // Punto rojo de «Comunidad», como el de «Mis consultas»: sale del
+                    // perfil, que se pide al entrar, en cada pantalla y al volver a la app.
+                    val comunidadSinLeer = perfil?.comunidadSinLeer ?: 0
                     BarraInferior(
                         pestanas = pestanasVisibles(esEquipo),
                         elegida = destino?.pestana(),
                         onElegir = { navController.irAPestana(it) },
+                        avisos = if (comunidadSinLeer > 0) {
+                            mapOf(Pestana.Comunidad to textoSinLeer(comunidadSinLeer))
+                        } else {
+                            emptyMap()
+                        },
                     )
                 }
             },

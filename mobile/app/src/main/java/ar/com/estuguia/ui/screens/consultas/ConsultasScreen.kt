@@ -12,24 +12,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,10 +53,14 @@ import ar.com.estuguia.ui.componentes.ErrorCarga
 import ar.com.estuguia.ui.componentes.EstadoConsulta
 import ar.com.estuguia.ui.componentes.FormaCaja
 import ar.com.estuguia.ui.componentes.FormaTarjeta
+import ar.com.estuguia.ui.componentes.LocalMensajero
 import ar.com.estuguia.ui.componentes.PiePagina
+import ar.com.estuguia.ui.componentes.PuntoAviso
+import ar.com.estuguia.ui.componentes.textoSinLeer
 import ar.com.estuguia.ui.formato.diaMesCorto
 import ar.com.estuguia.ui.navigation.LocalNavegacion
 import ar.com.estuguia.ui.navigation.Navegacion
+import ar.com.estuguia.ui.screens.comunidad.FilaNotificacion
 import ar.com.estuguia.ui.screens.favoritos.estilo
 import ar.com.estuguia.ui.screens.favoritos.estiloDisplay
 import ar.com.estuguia.ui.screens.fichas.Carga
@@ -60,38 +71,172 @@ import ar.com.estuguia.ui.theme.EstuColores
 @Composable
 fun ConsultasScreen(viewModel: ConsultasViewModel = viewModel(factory = ConsultasViewModel.Factory)) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val sinLeer by viewModel.sinLeer.collectAsStateWithLifecycle()
     val navegacion = LocalNavegacion.current
+    val mensajero = LocalMensajero.current
     LifecycleResumeEffect(viewModel) {
         viewModel.alVolver()
         onPauseOrDispose { }
     }
+    LaunchedEffect(viewModel) { viewModel.avisos.collect { mensajero.mostrar(it.texto, it.tipo) } }
+    LaunchedEffect(viewModel) { viewModel.abrirComunidad.collect { navegacion.comunidad() } }
 
+    if (estado.seccion == SeccionBandeja.Comunidad) {
+        Bandeja(estado, sinLeer, viewModel) {
+            SeccionComunidad(estado, navegacion, viewModel)
+        }
+        return
+    }
     when (val carga = estado.carga) {
         Carga.Cargando -> CargandoPantalla()
         Carga.Error, Carga.NoEncontrada -> {
             val falla = estado.falla
             if (falla?.sinPermiso == true) {
-                BandejaEnLaWeb(falla.mensaje)
+                BandejaEnLaWeb(falla.mensaje, onComunidad = { viewModel.elegirSeccion(SeccionBandeja.Comunidad) })
             } else {
                 ErrorCarga(onReintentar = viewModel::cargar, mensaje = falla?.mensaje)
             }
         }
-        is Carga.Lista -> PullToRefreshBox(
-            isRefreshing = estado.actualizando,
-            onRefresh = { viewModel.actualizar(deslizando = true) },
-            modifier = Modifier.fillMaxSize(),
+        is Carga.Lista -> Bandeja(estado, sinLeer, viewModel) { Listado(carga.dato, navegacion) }
+    }
+}
+
+/** El layout de la bandeja: encabezado, pestañas y la sección elegida. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Bandeja(
+    estado: ConsultasUiState,
+    sinLeer: SinLeerBandeja,
+    viewModel: ConsultasViewModel,
+    contenido: @Composable () -> Unit,
+) {
+    PullToRefreshBox(
+        isRefreshing = estado.actualizando,
+        onRefresh = { viewModel.actualizar(deslizando = true) },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(EstuColores.Slate50)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 40.dp)) {
+                Encabezado()
+                PestanasBandeja(estado.seccion, sinLeer, viewModel::elegirSeccion)
+                contenido()
+            }
+            PiePagina()
+        }
+    }
+}
+
+/** `parciales/pestanas_bandeja.html`: «Institutos» y «Comunidad», con el punto rojo de siempre. */
+@Composable
+private fun PestanasBandeja(seccion: SeccionBandeja, sinLeer: SinLeerBandeja, onElegir: (SeccionBandeja) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+            .background(EstuColores.Slate100, CircleShape)
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(
+            Triple(SeccionBandeja.Institutos, "Institutos", sinLeer.institutos),
+            Triple(SeccionBandeja.Comunidad, "Comunidad", sinLeer.comunidad),
+        ).forEach { (valor, texto, cantidad) ->
+            val elegida = valor == seccion
+            Box(
                 Modifier
-                    .fillMaxSize()
-                    .background(EstuColores.Slate50)
-                    .verticalScroll(rememberScrollState()),
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(if (elegida) Color.White else Color.Transparent, CircleShape)
+                    .selectable(selected = elegida, role = Role.Tab, onClick = { onElegir(valor) })
+                    .then(
+                        if (cantidad > 0) Modifier.semantics { stateDescription = textoSinLeer(cantidad) } else Modifier,
+                    )
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 40.dp)) {
-                    Encabezado()
-                    Listado(carga.dato, navegacion)
+                Text(
+                    texto,
+                    style = estilo(14, FontWeight.SemiBold),
+                    color = if (elegida) EstuColores.Slate900 else EstuColores.Slate500,
+                )
+                if (cantidad > 0) PuntoAviso(Modifier.align(Alignment.TopEnd).padding(end = 8.dp))
+            }
+        }
+    }
+}
+
+/** «Mis consultas» › «Comunidad»: las notificaciones, aparte de las conversaciones. */
+@Composable
+private fun SeccionComunidad(estado: ConsultasUiState, navegacion: Navegacion, viewModel: ConsultasViewModel) {
+    val notificaciones = estado.notificaciones
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(FormaTarjeta)
+            .background(Color.White, FormaTarjeta)
+            .border(1.dp, EstuColores.Slate200, FormaTarjeta),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Notificaciones",
+                style = estiloDisplay(14, FontWeight.Bold),
+                color = EstuColores.Slate900,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            if (notificaciones?.any { !it.leida } == true) {
+                TextButton(onClick = viewModel::marcarTodasLeidas) {
+                    Text("Marcar todas como leídas", style = estilo(12, FontWeight.SemiBold), color = EstuColores.Brand600)
                 }
-                PiePagina()
+            } else if (notificaciones != null) {
+                Text(
+                    notificaciones.size.toString(),
+                    style = estilo(12, FontWeight.SemiBold),
+                    color = EstuColores.Slate400,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+        }
+        HorizontalDivider(color = EstuColores.Slate100)
+        when {
+            estado.errorNotificaciones -> Column(
+                Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("No pudimos cargar tus notificaciones.", style = estilo(14), color = EstuColores.Slate600)
+                TextButton(onClick = viewModel::cargarNotificaciones) {
+                    Text("Reintentar", style = estilo(14, FontWeight.SemiBold), color = EstuColores.Brand600)
+                }
+            }
+            notificaciones == null -> Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(28.dp), color = EstuColores.Brand600, strokeWidth = 2.dp)
+            }
+            notificaciones.isEmpty() -> Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 48.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Icons.Outlined.Notifications, null, tint = EstuColores.Slate300, modifier = Modifier.size(24.dp))
+                Text(
+                    "Todavía no tenés notificaciones. Te avisamos acá cuando alguien responda tus consultas o " +
+                        "reseñas de la comunidad.",
+                    style = estilo(14),
+                    color = EstuColores.Slate500,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                )
+                BotonPrincipal(texto = "Ir a la comunidad", onClick = { navegacion.comunidad() }, icono = null)
+            }
+            else -> Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                notificaciones.forEach { notificacion ->
+                    FilaNotificacion(notificacion, onClick = { viewModel.abrirNotificacion(notificacion) })
+                }
             }
         }
     }
@@ -99,7 +244,7 @@ fun ConsultasScreen(viewModel: ConsultasViewModel = viewModel(factory = Consulta
 
 /** Cuentas de instituto: su bandeja está en el panel de la web. */
 @Composable
-private fun BandejaEnLaWeb(mensaje: String) {
+private fun BandejaEnLaWeb(mensaje: String, onComunidad: () -> Unit) {
     val uri = LocalUriHandler.current
     Column(
         Modifier.fillMaxSize().padding(24.dp),
@@ -126,6 +271,10 @@ private fun BandejaEnLaWeb(mensaje: String) {
             onClick = { runCatching { uri.openUri(UrlsWeb.consultasDelInstituto()) } },
             icono = null,
         )
+        // Las notificaciones de la comunidad sí se ven en la app.
+        TextButton(onClick = onComunidad, modifier = Modifier.padding(top = 8.dp)) {
+            Text("Ver mis notificaciones de la comunidad", style = estilo(14, FontWeight.SemiBold), color = EstuColores.Brand600)
+        }
     }
 }
 
