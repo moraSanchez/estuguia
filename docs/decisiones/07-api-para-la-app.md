@@ -74,6 +74,8 @@ y la API siguen dejando ver el catálogo y la comunidad sin sesión.
 | 7 | `comunidad/publicaciones/` | Listar (10 por página, búsqueda, categoría y orden) y publicar consultas o reseñas |
 | 7 | `comunidad/autores/{id}/foto/` | Foto de perfil del autor (`autor_foto` en publicaciones y respuestas) |
 | 7 | `comunidad/publicaciones/{id}/voto/`, `…/respuestas/`, `…/denuncia/` | Votar, responder y denunciar |
+| 7 | `comunidad/notificaciones/`, `…/sin-leer/` | Respuestas a publicaciones propias (20 por página) y cuántas faltan leer. `perfil/` trae la cantidad en `comunidad_sin_leer`, y `comunidad/publicaciones/?publicacion=<id>` abre una sola |
+| 7 | `comunidad/notificaciones/{id}/leida/`, `…/leidas/` | Marcar una (y las otras de esa publicación) o todas como leídas. Las ajenas dan 404 |
 | 8 | `auth/activacion/reenviar/` | Reenviar el correo de activación (60 s de espera, 5 por hora) |
 
 ## Panel del equipo (`/api/v1/admin/`)

@@ -73,6 +73,7 @@ el mínimo de 5 reseñas de la Sección 6.2).
 | `PUBLICACION_GUARDADA` | `publicacion` FK, `usuario` FK, `guardada_en` · `UNIQUE(publicacion, usuario)` |
 | `DENUNCIA_COMUNIDAD` | `publicacion` FK, `usuario` FK, `motivo`, `creada_en`, `revisada` · `UNIQUE(publicacion, usuario)` |
 | `DENUNCIA_RESPUESTA` | `respuesta` FK, `usuario` FK, `motivo`, `creada_en`, `revisada` · `UNIQUE(respuesta, usuario)` |
+| `NOTIFICACION_COMUNIDAD` | `destinatario` FK, `actor` FK, `publicacion` FK, `respuesta` FK, `leida`, `creada_en` · `UNIQUE(destinatario, respuesta)` |
 
 Restricciones en la base: una reseña tiene instituto y puntaje, una
 consulta tiene categoría (`publicacion_datos_segun_tipo`), y no hay dos
@@ -80,6 +81,36 @@ reseñas del mismo autor para el mismo instituto (`una_resena_por_instituto`).
 
 La moderación se hace desde Django Admin (acciones *Aprobar y publicar* y
 *Rechazar*).
+
+### Notificaciones dentro del sitio y la app (2026-12-20)
+
+Cuando alguien responde una publicación (consulta o reseña), su autor
+recibe una notificación sin leer; responder lo propio no avisa. Se crea
+en `services.responder`, el mismo para el sitio y la app.
+
+- **Qué cuenta:** solo las notificaciones de respuestas y publicaciones
+  a la vista (`publicada`). Si el equipo oculta una respuesta o su
+  publicación, el aviso desaparece; si se borra la respuesta, también.
+- **Punto rojo:** el mismo de «Mis consultas», en la pestaña «Comunidad»
+  (barra, menú del celular y barra inferior de la app) y en una campana
+  dentro de Comunidad. En el sitio, los dos puntos de la barra salen de
+  una sola consulta (`interacciones.services.avisos_sin_leer`). Las
+  cuentas institucionales no tienen el punto en la pestaña, solo la
+  campana.
+- **Dónde se ven:** en «Mis consultas», pestaña «Comunidad», aparte de
+  las conversaciones con institutos (pestaña «Institutos»), cada pestaña
+  con su punto rojo. La campana de Comunidad lleva ahí. Las cuentas
+  institucionales no tienen «Mis consultas»: la campana les abre
+  `/comunidad/notificaciones/`. En la app es igual: «Mis consultas» tiene
+  las dos pestañas y la campana abre la de «Comunidad».
+- **Leer:** al abrir una notificación se ve solo esa publicación
+  (`?publicacion=<id>`) con las respuestas desplegadas, y se marcan
+  leídas las de esa publicación. También hay «Marcar todas como leídas».
+  Cada usuario ve y marca solo las suyas; las ajenas dan 404.
+- **Sin push:** no hay notificaciones push (siguen fuera de alcance). La
+  app actualiza el contador con `perfil/` (`comunidad_sin_leer`) al
+  abrirse, en cada pantalla, al volver a la app, al deslizar para
+  actualizar y después de leer.
 
 ## C. Panel admin dentro del sitio
 

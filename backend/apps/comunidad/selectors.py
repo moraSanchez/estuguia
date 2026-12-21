@@ -20,6 +20,7 @@ from .models import (
     AdjuntoPublicacion,
     Denuncia,
     DenunciaRespuesta,
+    NotificacionComunidad,
     Publicacion,
     PublicacionGuardada,
     Respuesta,
@@ -122,13 +123,16 @@ def _hizo(modelo, usuario, campo="publicacion"):
 
 
 def publicaciones(usuario=None, *, categoria="", texto="",
-                  orden="recientes", solo_guardadas=False):
+                  orden="recientes", solo_guardadas=False, publicacion=None):
     """Publicaciones de la pestaña Comunidad, con votos y respuestas.
 
     Con sesión trae también lo que hizo ``usuario`` (ver ``marcas``).
     ``solo_guardadas``: las que guardó ``usuario`` y siguen a la vista.
+    ``publicacion``: solo esa (al abrir una notificación).
     """
     queryset = Publicacion.objects.filter(_visibles_para(usuario))
+    if publicacion is not None:
+        queryset = queryset.filter(pk=publicacion)
     if solo_guardadas:
         queryset = queryset.filter(guardados__usuario=usuario)
     if categoria == FILTRO_RESENAS:
@@ -183,6 +187,26 @@ def marcas(publicaciones):
         "denunciadas": con(publicaciones, "denunciada"),
         "respuestas_denunciadas": con(respuestas, "denunciada"),
     }
+
+
+def notificaciones(usuario):
+    """Notificaciones de ``usuario``, la más nueva primero.
+
+    Solo las de respuestas que siguen a la vista: si el equipo oculta la
+    respuesta o la publicación, el aviso desaparece (y no cuenta).
+    """
+    if usuario is None or not usuario.is_authenticated:
+        return NotificacionComunidad.objects.none()
+    return (
+        NotificacionComunidad.objects.visibles()
+        .filter(destinatario=usuario)
+        .select_related("actor", "publicacion", "respuesta")
+    )
+
+
+def notificaciones_sin_leer(usuario):
+    """Cantidad para el punto rojo de «Comunidad» (como «Mis consultas»)."""
+    return notificaciones(usuario).filter(leida=False).count()
 
 
 def respuesta_propia(usuario, pk):

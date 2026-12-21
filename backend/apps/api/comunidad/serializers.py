@@ -170,6 +170,57 @@ class FiltrosComunidadSerializer(serializers.Serializer):
     orden = serializers.CharField(
         required=False, allow_blank=True, default="recientes"
     )
+    publicacion = serializers.IntegerField(
+        required=False, min_value=1, default=None
+    )
+
+
+# Largo del extracto de la respuesta en la lista de notificaciones.
+LARGO_EXTRACTO = 120
+
+
+class NotificacionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    publicacion_id = serializers.IntegerField()
+    publicacion_titulo = serializers.CharField(source="publicacion.titulo")
+    respuesta_id = serializers.IntegerField()
+    actor = serializers.SerializerMethodField(
+        help_text="Alias de quien respondió («Lucía M.»)."
+    )
+    extracto = serializers.SerializerMethodField(
+        help_text=f"Comienzo de la respuesta (hasta {LARGO_EXTRACTO} "
+                  "caracteres)."
+    )
+    leida = serializers.BooleanField()
+    creada_en = serializers.DateTimeField()
+
+    def get_actor(self, notificacion) -> str:
+        return alias(notificacion.actor)
+
+    def get_extracto(self, notificacion) -> str:
+        texto = " ".join(notificacion.respuesta.texto.split())
+        if len(texto) <= LARGO_EXTRACTO:
+            return texto
+        return texto[:LARGO_EXTRACTO - 1].rstrip() + "…"
+
+
+class PaginaNotificacionesSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = NotificacionSerializer(many=True)
+
+
+class SinLeerSerializer(serializers.Serializer):
+    sin_leer = serializers.IntegerField(
+        help_text="Para el punto rojo de «Comunidad»."
+    )
+
+
+class NotificacionLeidaSerializer(SinLeerSerializer):
+    publicacion_id = serializers.IntegerField(
+        help_text="Abrir con `publicaciones/?publicacion=<id>`."
+    )
 
 
 class OpcionesComunidadSerializer(serializers.Serializer):

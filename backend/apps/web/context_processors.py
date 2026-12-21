@@ -13,6 +13,7 @@ PESTANAS = {
     "test_resultado_guardado": "test",
     "comunidad": "comunidad",
     "comunidad_publicar": "comunidad",
+    "comunidad_notificaciones": "comunidad",
     "panel": "panel",
     "panel_moderacion": "panel",
     "panel_monitoreo": "panel",
@@ -46,12 +47,22 @@ def es_lector_institucional(usuario):
     )
 
 
-def _consultas_sin_leer(usuario):
-    if usuario is None or not usuario.is_authenticated:
-        return 0
-    from apps.interacciones.services import consultas_sin_leer
+def _avisos(usuario):
+    """Los puntos rojos de la barra: «Mis consultas» y «Comunidad».
 
-    return consultas_sin_leer(usuario)
+    Con una sola consulta a la base para las dos cantidades.
+    """
+    if usuario is None or not usuario.is_authenticated:
+        return {"consultas": 0, "comunidad": 0}
+    if es_lector_institucional(usuario):
+        # Su barra no tiene «Mis consultas» ni el punto de «Comunidad»:
+        # solo la campana de la página de la comunidad lo pide.
+        from apps.comunidad.selectors import notificaciones_sin_leer
+
+        return {"consultas": 0, "comunidad": notificaciones_sin_leer(usuario)}
+    from apps.interacciones.services import avisos_sin_leer
+
+    return avisos_sin_leer(usuario)
 
 
 def _consultas_pendientes_instituto(usuario):
@@ -78,6 +89,9 @@ def _una_vez(funcion, *argumentos):
 
 
 def sitio(request):
+    usuario = getattr(request, "user", None)
+    avisos = _una_vez(_avisos, usuario)
+    institucional = es_lector_institucional(usuario)
     match = getattr(request, "resolver_match", None)
     seccion = match.url_name if match else ""
     return {
@@ -94,8 +108,14 @@ def sitio(request):
         "google_client_id": _client_id_google(),
         "contacto_email": settings.CONTACTO_EMAIL,
         # Respuestas de institutos sin leer (punto en «Mis consultas»).
-        "consultas_sin_leer": _una_vez(
-            _consultas_sin_leer, getattr(request, "user", None)
+        "consultas_sin_leer": lambda: avisos()["consultas"],
+        # Respuestas sin leer en publicaciones propias (campana de
+        # Comunidad, igual que el punto de «Mis consultas»).
+        "comunidad_sin_leer": lambda: avisos()["comunidad"],
+        # Punto de la pestaña «Comunidad» en la barra y el menú del
+        # celular; las cuentas institucionales no lo tienen.
+        "punto_comunidad": lambda: (
+            0 if institucional else avisos()["comunidad"]
         ),
         # Instituto: consultas sin abrir o con mensajes sin leer.
         "consultas_pendientes_instituto": _una_vez(

@@ -3,7 +3,9 @@
     <a href="{% url 'web:inicio' %}" class="nav-movil{% if pestana == 'inicio' %} activa{% endif %}"><i data-lucide="home" class="w-5 h-5"></i>Inicio</a>
     <a href="{% url 'web:buscar' %}" class="nav-movil{% if pestana == 'buscar' %} activa{% endif %}"><i data-lucide="search" class="w-5 h-5"></i>Buscar</a>
     <a href="{% url 'web:test_vocacional' %}" class="nav-movil{% if pestana == 'test' %} activa{% endif %}"><i data-lucide="compass" class="w-5 h-5"></i>Test</a>
-    <a href="{% url 'web:comunidad' %}" class="nav-movil{% if pestana == 'comunidad' %} activa{% endif %}"><i data-lucide="messages-square" class="w-5 h-5"></i>Comunidad</a>
+    {% with sin_leer=punto_comunidad %}
+    <a href="{% url 'web:comunidad' %}" class="nav-movil{% if pestana == 'comunidad' %} activa{% endif %}"><span class="relative"><i data-lucide="messages-square" class="w-5 h-5"></i>{% if sin_leer %}<span class="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" aria-hidden="true"></span>{% endif %}</span>Comunidad{% if sin_leer %}<span class="sr-only">: {{ sin_leer }} respuesta{{ sin_leer|pluralize }} sin leer</span>{% endif %}</a>
+    {% endwith %}
     {% if es_lector_institucional %}
       <a href="{% url 'web:panel_instituto' %}" class="nav-movil{% if pestana == 'panel' %} activa{% endif %}"><i data-lucide="bar-chart-3" class="w-5 h-5"></i>Instituto</a>
     {% endif %}

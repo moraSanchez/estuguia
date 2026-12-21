@@ -60,6 +60,21 @@ urlpatterns = [
     # Comunidad: consultas y reseñas (decisión 04)
     path("comunidad/", views.comunidad, name="comunidad"),
     path(
+        "comunidad/notificaciones/",
+        views.comunidad_notificaciones,
+        name="comunidad_notificaciones",
+    ),
+    path(
+        "comunidad/notificaciones/leidas/",
+        views.comunidad_notificaciones_leidas,
+        name="comunidad_notificaciones_leidas",
+    ),
+    path(
+        "comunidad/notificaciones/<int:pk>/",
+        views.comunidad_notificacion,
+        name="comunidad_notificacion",
+    ),
+    path(
         "comunidad/publicar/",
         views.comunidad_publicar,
         name="comunidad_publicar",

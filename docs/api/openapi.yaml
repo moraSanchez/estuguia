@@ -1152,7 +1152,9 @@ paths:
       operationId: auth_registro_create
       description: 'Como la web, la cuenta queda pendiente: se manda un enlace de
         activación por correo (se abre en el navegador) y después se inicia sesión.
-        Si el correo ya tiene un registro pendiente, 400 con `code: cuenta_pendiente`.'
+        Si el correo ya tiene un registro pendiente, 400 con `code: cuenta_pendiente`.
+        Si el correo no pudo salir, la cuenta se crea igual con `correo_enviado: false`
+        y se puede pedir el reenvío.'
       summary: Registrarse con correo y contraseña
       tags:
       - Autenticación
@@ -1769,6 +1771,88 @@ paths:
           description: ''
         '404':
           description: Sin foto a la vista.
+  /api/v1/comunidad/notificaciones/:
+    get:
+      operationId: comunidad_notificaciones_retrieve
+      description: Respuestas de otras personas a publicaciones propias, la más nueva
+        primero, 20 por página. Las respuestas ocultas por el equipo no aparecen.
+      summary: Notificaciones de la comunidad
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaNotificaciones'
+          description: ''
+  /api/v1/comunidad/notificaciones/{id}/leida/:
+    post:
+      operationId: comunidad_notificaciones_leida_create
+      description: Al abrirla. También marca las otras de esa publicación. 404 si
+        no es propia o ya no está a la vista.
+      summary: Marcar una notificación como leída
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificacionLeida'
+          description: ''
+        '404':
+          description: No es propia o ya no está a la vista.
+  /api/v1/comunidad/notificaciones/leidas/:
+    post:
+      operationId: comunidad_notificaciones_leidas_create
+      summary: Marcar todas las notificaciones como leídas
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SinLeer'
+          description: ''
+  /api/v1/comunidad/notificaciones/sin-leer/:
+    get:
+      operationId: comunidad_notificaciones_sin_leer_retrieve
+      description: El mismo número llega en `perfil/` como `comunidad_sin_leer`.
+      summary: Notificaciones sin leer
+      tags:
+      - Comunidad
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SinLeer'
+          description: ''
   /api/v1/comunidad/opciones/:
     get:
       operationId: comunidad_opciones_retrieve
@@ -1812,6 +1896,11 @@ paths:
         name: page
         schema:
           type: integer
+      - in: query
+        name: publicacion
+        schema:
+          type: integer
+        description: Solo esa publicación (al abrir una notificación).
       - in: query
         name: q
         schema:
@@ -4934,6 +5023,51 @@ components:
       - pagina
       - paginas
       - resumen
+    Notificacion:
+      type: object
+      properties:
+        id:
+          type: integer
+        publicacion_id:
+          type: integer
+        publicacion_titulo:
+          type: string
+        respuesta_id:
+          type: integer
+        actor:
+          type: string
+          readOnly: true
+          description: Alias de quien respondió («Lucía M.»).
+        extracto:
+          type: string
+          readOnly: true
+          description: Comienzo de la respuesta (hasta 120 caracteres).
+        leida:
+          type: boolean
+        creada_en:
+          type: string
+          format: date-time
+      required:
+      - actor
+      - creada_en
+      - extracto
+      - id
+      - leida
+      - publicacion_id
+      - publicacion_titulo
+      - respuesta_id
+    NotificacionLeida:
+      type: object
+      properties:
+        sin_leer:
+          type: integer
+          description: Para el punto rojo de «Comunidad».
+        publicacion_id:
+          type: integer
+          description: Abrir con `publicaciones/?publicacion=<id>`.
+      required:
+      - publicacion_id
+      - sin_leer
     NuevaDenuncia:
       type: object
       properties:
@@ -5258,6 +5392,28 @@ components:
       - localidades
       - max_areas_interes
       - rangos_etarios
+    PaginaNotificaciones:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notificacion'
+      required:
+      - count
+      - next
+      - previous
+      - results
     PaginaPublicaciones:
       type: object
       description: Una página de 10 publicaciones (formato de `PageNumberPagination`).
@@ -5580,6 +5736,11 @@ components:
           type: integer
           readOnly: true
           description: Respuestas de institutos sin leer («Mis consultas»).
+        comunidad_sin_leer:
+          type: integer
+          readOnly: true
+          description: Respuestas sin leer en publicaciones propias de la comunidad
+            (punto rojo de «Comunidad»).
         es_equipo:
           type: boolean
           readOnly: true
@@ -5679,6 +5840,11 @@ components:
           type: integer
           readOnly: true
           description: Respuestas de institutos sin leer («Mis consultas»).
+        comunidad_sin_leer:
+          type: integer
+          readOnly: true
+          description: Respuestas sin leer en publicaciones propias de la comunidad
+            (punto rojo de «Comunidad»).
         es_equipo:
           type: boolean
           readOnly: true
@@ -5691,6 +5857,7 @@ components:
       - acepta_terminos_en
       - areas_interes
       - avatar_version
+      - comunidad_sin_leer
       - consultas_sin_leer
       - declara_mayor_18
       - email
@@ -5733,7 +5900,6 @@ components:
         ciclo_lectivo:
           type: integer
           maximum: 32767
-          minimum: 0
         fecha_inicio:
           type: string
           format: date
@@ -6076,6 +6242,9 @@ components:
         email:
           type: string
           format: email
+        correo_enviado:
+          type: boolean
+          description: False si el correo de activación no pudo salir.
         espera_segundos:
           type: integer
           description: Espera mínima antes de pedir otro correo.
@@ -6083,6 +6252,7 @@ components:
           type: integer
           description: Horas que vale el enlace de activación.
       required:
+      - correo_enviado
       - email
       - espera_segundos
       - pendiente
@@ -6532,6 +6702,14 @@ components:
       - lat
       - lng
       - localidad
+    SinLeer:
+      type: object
+      properties:
+        sin_leer:
+          type: integer
+          description: Para el punto rojo de «Comunidad».
+      required:
+      - sin_leer
     Solicitud:
       type: object
       description: Una solicitud de información de «Mis favoritos».

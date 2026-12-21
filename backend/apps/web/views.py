@@ -405,9 +405,13 @@ def comunidad(request, form=None):
         )
     texto = request.GET.get("q", "")
     orden = request.GET.get("orden", "recientes")
+    # Una sola publicación: la que se abrió desde una notificación.
+    sola = request.GET.get("publicacion", "")
+    sola = int(sola) if sola.isdigit() else None
     publicaciones = comunidad_selectors.publicaciones(
         request.user, categoria="" if ver_guardadas else categoria,
         texto=texto, orden=orden, solo_guardadas=ver_guardadas,
+        publicacion=sola,
     )
     pagina = Paginator(publicaciones, 10).get_page(request.GET.get("page"))
     for publicacion in pagina.object_list:
@@ -425,6 +429,7 @@ def comunidad(request, form=None):
             "categoria": categoria,
             "q": texto,
             "orden": orden,
+            "publicacion_sola": sola,
             **comunidad_selectors.marcas(pagina.object_list),
             "filtro_guardadas": FILTRO_GUARDADAS,
             "form": form or PublicacionForm(),
@@ -607,6 +612,53 @@ def comunidad_responder(request, pk):
         messages.error(request, " ".join(error.messages))
         return _volver_a_comunidad(request, f"#respuestas-{pk}")
     return _volver_a_comunidad(request, f"#respuesta-{respuesta.pk}")
+
+
+@login_required(login_url="web:ingresar")
+def comunidad_notificaciones(request):
+    """Respuestas a publicaciones propias, la más nueva primero.
+
+    Se ven en «Mis consultas», en la pestaña «Comunidad». Las cuentas
+    institucionales no tienen esa bandeja: para ellas queda esta página.
+    """
+    if not es_lector_institucional(request.user):
+        return redirect(f"{reverse('web:mis_consultas')}?seccion=comunidad")
+    pagina = Paginator(
+        comunidad_selectors.notificaciones(request.user), 20
+    ).get_page(request.GET.get("page"))
+    for notificacion in pagina.object_list:
+        notificacion.alias_actor = alias(notificacion.actor)
+    return render(
+        request, "web/comunidad_notificaciones.html", {"pagina": pagina}
+    )
+
+
+@login_required(login_url="web:ingresar")
+def comunidad_notificacion(request, pk):
+    """Abre la publicación en la respuesta y marca el aviso como leído.
+
+    Las notificaciones ajenas dan 404, como si no existieran.
+    """
+    notificacion = comunidad_services.marcar_notificacion_leida(
+        request.user, pk
+    )
+    if notificacion is None:
+        raise Http404("Notificación no disponible.")
+    filtro = urlencode({"publicacion": notificacion.publicacion_id})
+    return redirect(
+        f"{reverse('web:comunidad')}?{filtro}"
+        f"#respuesta-{notificacion.respuesta_id}"
+    )
+
+
+@login_required(login_url="web:ingresar")
+@require_POST
+def comunidad_notificaciones_leidas(request):
+    if comunidad_services.marcar_notificaciones_leidas(request.user):
+        messages.success(request, "Marcaste todas como leídas.")
+    return redirect(
+        _destino_seguro(request, reverse("web:comunidad_notificaciones"))
+    )
 
 
 @login_required(login_url="web:ingresar")

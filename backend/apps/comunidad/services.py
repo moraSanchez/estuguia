@@ -7,6 +7,7 @@ from .models import (
     AdjuntoPublicacion,
     Denuncia,
     DenunciaRespuesta,
+    NotificacionComunidad,
     Publicacion,
     PublicacionGuardada,
     Relacion,
@@ -194,10 +195,54 @@ def responder(publicacion, autor, *, texto, relacion):
         raise ValidationError(errores)
     if relacion not in Relacion.values:
         raise ValidationError({"relacion": "Indicá tu relación."})
-    return Respuesta.objects.create(
-        publicacion=publicacion, autor=autor, texto=texto,
-        relacion=relacion, estado=Respuesta.Estado.PUBLICADA,
+    with transaction.atomic():
+        respuesta = Respuesta.objects.create(
+            publicacion=publicacion, autor=autor, texto=texto,
+            relacion=relacion, estado=Respuesta.Estado.PUBLICADA,
+        )
+        _notificar_respuesta(respuesta)
+    return respuesta
+
+
+def _notificar_respuesta(respuesta):
+    """Avisa al autor de la publicación, salvo que se responda a sí mismo."""
+    destinatario = respuesta.publicacion.autor_id
+    if destinatario == respuesta.autor_id:
+        return
+    NotificacionComunidad.objects.get_or_create(
+        destinatario_id=destinatario, respuesta=respuesta,
+        defaults={
+            "actor_id": respuesta.autor_id,
+            "publicacion_id": respuesta.publicacion_id,
+        },
     )
+
+
+def marcar_notificacion_leida(usuario, pk):
+    """Marca leída la notificación ``pk`` de ``usuario`` al abrirla.
+
+    También las otras de esa publicación: al abrirla se ven todas sus
+    respuestas. Devuelve la notificación, o ``None`` si no es de
+    ``usuario`` (nadie marca las ajenas) o ya no está a la vista.
+    """
+    notificacion = NotificacionComunidad.objects.visibles().filter(
+        pk=pk, destinatario=usuario
+    ).first()
+    if notificacion is None:
+        return None
+    NotificacionComunidad.objects.filter(
+        destinatario=usuario, publicacion_id=notificacion.publicacion_id,
+        leida=False,
+    ).update(leida=True)
+    notificacion.leida = True
+    return notificacion
+
+
+def marcar_notificaciones_leidas(usuario):
+    """«Marcar todas como leídas». Devuelve cuántas se marcaron."""
+    return NotificacionComunidad.objects.filter(
+        destinatario=usuario, leida=False
+    ).update(leida=True)
 
 
 def _respuesta_propia(respuesta, usuario):

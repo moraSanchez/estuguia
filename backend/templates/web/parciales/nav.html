@@ -6,7 +6,10 @@
       <a href="{% url 'web:inicio' %}" class="nav-pestana{% if pestana == 'inicio' %} activa" aria-current="page{% endif %}">Inicio</a>
       <a href="{% url 'web:buscar' %}" class="nav-pestana{% if pestana == 'buscar' %} activa" aria-current="page{% endif %}">Buscar carreras</a>
       <a href="{% url 'web:test_vocacional' %}" class="nav-pestana{% if pestana == 'test' %} activa" aria-current="page{% endif %}">Test vocacional</a>
-      <a href="{% url 'web:comunidad' %}" class="nav-pestana{% if pestana == 'comunidad' %} activa" aria-current="page{% endif %}">Comunidad</a>
+      {# Punto rojo como el de «Mis consultas»: respuestas sin leer en publicaciones propias. #}
+      {% with sin_leer=punto_comunidad %}
+      <a href="{% url 'web:comunidad' %}" class="nav-pestana{% if pestana == 'comunidad' %} activa" aria-current="page{% endif %}"{% if sin_leer %} title="Comunidad ({{ sin_leer }} sin leer)"{% endif %}>Comunidad{% if sin_leer %}<span class="sr-only">: {{ sin_leer }} respuesta{{ sin_leer|pluralize }} sin leer</span><span class="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" aria-hidden="true"></span>{% endif %}</a>
+      {% endwith %}
       {% if es_lector_institucional %}
         <a href="{% url 'web:panel_instituto' %}" class="nav-pestana{% if pestana == 'panel' %} activa" aria-current="page{% endif %}">Panel instituto</a>
       {% endif %}

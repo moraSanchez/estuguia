@@ -30,7 +30,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.mail import EmailMessage, send_mail
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -556,6 +556,42 @@ def cerrar_consulta(lead, usuario):
         pk=lead.pk, usuario=usuario, estado__in=ESTADOS_HILO_ABIERTO
     ).update(estado=Lead.Estado.CERRADO, cerrado_en=timezone.now())
     return bool(actualizados)
+
+
+def avisos_sin_leer(usuario):
+    """Los dos puntos rojos de la barra, en una sola consulta a la base.
+
+    ``consultas``: como ``consultas_sin_leer``. ``comunidad``: respuestas
+    sin leer en publicaciones propias
+    (``comunidad.selectors.notificaciones_sin_leer``).
+    """
+    from apps.comunidad.selectors import notificaciones
+    from apps.cuentas.models import Usuario
+
+    mensajes = MensajeLead.objects.filter(
+        lead__usuario=OuterRef("pk"),
+        remitente_tipo=MensajeLead.Remitente.INSTITUTO,
+        leido_en__isnull=True,
+    )
+    avisos = notificaciones(usuario).filter(
+        destinatario=OuterRef("pk"), leida=False
+    )
+    fila = Usuario.objects.filter(pk=usuario.pk).annotate(
+        consultas=_cantidad(mensajes, "lead__usuario"),
+        comunidad=_cantidad(avisos, "destinatario"),
+    ).values("consultas", "comunidad").first()
+    return fila or {"consultas": 0, "comunidad": 0}
+
+
+def _cantidad(queryset, por):
+    """COUNT de ``queryset`` como subconsulta (0 si no hay filas)."""
+    return Coalesce(
+        Subquery(
+            queryset.order_by().values(por).annotate(n=Count("pk"))
+            .values("n")
+        ),
+        0,
+    )
 
 
 def consultas_sin_leer(usuario):

@@ -21,6 +21,50 @@
 
       {# Listado de hilos #}
       <aside class="{% if lead_actual %}hidden md:block {% endif %}bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 overflow-hidden md:sticky md:top-20" aria-labelledby="titulo-listado">
+        {% include "web/parciales/pestanas_bandeja.html" %}
+        {% if seccion_bandeja == "comunidad" %}
+        {# Notificaciones de la comunidad: aparte de las conversaciones con institutos. #}
+        <h2 id="titulo-listado" class="px-4 sm:px-5 py-3.5 border-b border-slate-100 font-display font-bold text-sm text-slate-900 flex items-center justify-between gap-2">
+          Notificaciones
+          {% if comunidad_sin_leer %}
+          <form method="post" action="{% url 'web:comunidad_notificaciones_leidas' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'web:mis_consultas' %}?seccion=comunidad">
+            <button type="submit" class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer">Marcar todas como leídas</button>
+          </form>
+          {% else %}
+          <span class="text-xs font-semibold text-slate-400">{{ notificaciones|length }}</span>
+          {% endif %}
+        </h2>
+        <ul class="divide-y divide-slate-100 md:max-h-[calc(100dvh-12rem)] md:overflow-y-auto">
+          {% for notificacion in notificaciones %}
+            <li>
+              <a href="{% url 'web:comunidad_notificacion' notificacion.pk %}" class="flex items-start gap-3 px-4 sm:px-5 py-3.5 transition hover:bg-slate-50">
+                <span class="w-10 h-10 shrink-0 rounded-2xl bg-indigoSoft-50 text-indigoSoft-600 flex items-center justify-center" aria-hidden="true"><i data-lucide="messages-square" class="w-4 h-4"></i></span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-start justify-between gap-2">
+                    <span class="text-sm text-slate-900 truncate{% if not notificacion.leida %} font-bold{% else %} font-semibold{% endif %}">{{ notificacion.alias_actor }} respondió</span>
+                    <time class="shrink-0 text-[11px] text-slate-400" datetime="{{ notificacion.creada_en|date:'c' }}">{{ notificacion.creada_en|date:"j/n" }}</time>
+                  </span>
+                  <span class="block text-xs text-slate-500 truncate">«{{ notificacion.publicacion.titulo }}»</span>
+                  <span class="mt-1.5 flex items-center justify-between gap-2">
+                    <span class="block text-xs text-slate-400 truncate">{{ notificacion.respuesta.texto|truncatechars:80 }}</span>
+                    {% if not notificacion.leida %}
+                      <span class="w-2.5 h-2.5 shrink-0 rounded-full bg-rose-500" title="Sin leer"><span class="sr-only">Sin leer</span></span>
+                    {% endif %}
+                  </span>
+                </span>
+              </a>
+            </li>
+          {% empty %}
+            <li class="px-5 py-12 text-center text-sm text-slate-500">
+              <i data-lucide="bell" class="w-6 h-6 mx-auto mb-2 text-slate-300"></i>
+              Todavía no tenés notificaciones. Te avisamos acá cuando alguien responda tus consultas o reseñas de la comunidad.
+              <div class="mt-4"><a href="{% url 'web:comunidad' %}" class="inline-flex px-4 py-2 rounded-full btn-gradient-primary text-white text-xs font-semibold">Ir a la comunidad</a></div>
+            </li>
+          {% endfor %}
+        </ul>
+        {% else %}
         <h2 id="titulo-listado" class="px-4 sm:px-5 py-3.5 border-b border-slate-100 font-display font-bold text-sm text-slate-900 flex items-center justify-between">
           Conversaciones <span class="text-xs font-semibold text-slate-400">{{ consultas|length }}</span>
         </h2>
@@ -52,6 +96,7 @@
             </li>
           {% endfor %}
         </ul>
+        {% endif %}
       </aside>
 
       {% if lead_actual %}
@@ -104,8 +149,13 @@
       {% else %}
         <section class="hidden md:flex flex-col items-center justify-center text-center bg-white rounded-3xl border border-white shadow-xl shadow-indigoSoft-600/10 h-[min(46rem,calc(100dvh-9rem))] px-8">
           <span class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mb-4"><i data-lucide="messages-square" class="w-7 h-7"></i></span>
+          {% if seccion_bandeja == "comunidad" %}
+          <p class="font-display font-bold text-slate-900">Elegí una notificación</p>
+          <p class="mt-1 text-sm text-slate-500 max-w-xs">Se abre la publicación en Comunidad, con las respuestas, y queda leída.</p>
+          {% else %}
           <p class="font-display font-bold text-slate-900">Elegí una conversación</p>
           <p class="mt-1 text-sm text-slate-500 max-w-xs">Vas a ver los mensajes con el instituto y podés seguir la charla desde acá.</p>
+          {% endif %}
         </section>
       {% endif %}
     </div>

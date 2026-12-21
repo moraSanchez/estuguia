@@ -1,0 +1,11 @@
+{# Pestañas de «Mis consultas»: institutos y comunidad, cada una con el punto rojo de siempre. #}
+{% with consultas=consultas_sin_leer comunidad=comunidad_sin_leer %}
+<nav class="flex gap-1 p-1.5 m-3 mb-0 rounded-full bg-slate-100" aria-label="Secciones de la bandeja">
+  <a href="{% url 'web:mis_consultas' %}" class="relative flex-1 text-center px-3 py-2 rounded-full text-sm font-semibold transition{% if seccion_bandeja == 'institutos' %} bg-white text-slate-900 shadow-sm" aria-current="page{% else %} text-slate-500 hover:text-slate-900{% endif %}">
+    Institutos{% if consultas %}<span class="sr-only">: {{ consultas }} sin leer</span><span class="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" aria-hidden="true"></span>{% endif %}
+  </a>
+  <a href="{% url 'web:mis_consultas' %}?seccion=comunidad" class="relative flex-1 text-center px-3 py-2 rounded-full text-sm font-semibold transition{% if seccion_bandeja == 'comunidad' %} bg-white text-slate-900 shadow-sm" aria-current="page{% else %} text-slate-500 hover:text-slate-900{% endif %}">
+    Comunidad{% if comunidad %}<span class="sr-only">: {{ comunidad }} sin leer</span><span class="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" aria-hidden="true"></span>{% endif %}
+  </a>
+</nav>
+{% endwith %}

@@ -20,6 +20,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.comunidad import selectors as comunidad_selectors
+from apps.comunidad.models import alias
 from apps.interacciones import services
 from apps.interacciones.models import Lead, MensajeLead
 
@@ -53,12 +55,29 @@ def _consultas_de(usuario):
     )
 
 
+# Notificaciones de la comunidad que se listan en «Mis consultas».
+LIMITE_NOTIFICACIONES = 50
+
+
 def _render_consultas(request, lead=None, status=200):
+    # «Institutos» (las conversaciones) o «Comunidad» (las notificaciones,
+    # aparte). Con un hilo abierto, siempre «Institutos».
+    comunidad = lead is None and request.GET.get("seccion") == "comunidad"
     contexto = {
-        "consultas": _consultas_de(request.user),
+        "seccion_bandeja": "comunidad" if comunidad else "institutos",
+        "consultas": [] if comunidad else _consultas_de(request.user),
         "lead_actual": lead,
         "largo_maximo": services.LARGO_MAXIMO_MENSAJE,
     }
+    if comunidad:
+        notificaciones = list(
+            comunidad_selectors.notificaciones(request.user)[
+                :LIMITE_NOTIFICACIONES
+            ]
+        )
+        for notificacion in notificaciones:
+            notificacion.alias_actor = alias(notificacion.actor)
+        contexto["notificaciones"] = notificaciones
     if lead is not None:
         contexto.update(
             mensajes_hilo=lead.mensajes.all(),

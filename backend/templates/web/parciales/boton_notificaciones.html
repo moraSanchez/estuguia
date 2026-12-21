@@ -1,0 +1,7 @@
+{# Campana de Comunidad: mismo botón redondo y punto rojo que «Mis consultas» en la barra. #}
+{% with sin_leer=comunidad_sin_leer %}
+<a href="{% url 'web:comunidad_notificaciones' %}" class="relative w-10 h-10 shrink-0 rounded-full bg-white text-slate-600 hover:text-brand-600 shadow-sm border border-white/80 flex items-center justify-center transition{% if seccion == 'comunidad_notificaciones' %} ring-2 ring-brand-200 text-brand-600{% endif %}" title="Notificaciones{% if sin_leer %} ({{ sin_leer }} sin leer){% endif %}" aria-label="Notificaciones{% if sin_leer %}: {{ sin_leer }} sin leer{% endif %}">
+  <i data-lucide="bell" class="w-4 h-4"></i>
+  {% if sin_leer %}<span class="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" aria-hidden="true"></span>{% endif %}
+</a>
+{% endwith %}

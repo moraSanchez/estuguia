@@ -12,6 +12,7 @@ from apps.api.catalogo.serializers import (
 )
 from apps.api.permisos import es_equipo
 from apps.catalogo.models import AreaEstudio, Localidad
+from apps.comunidad import selectors as comunidad_selectors
 from apps.cuentas import derechos
 from apps.cuentas.models import RangoEtario, Usuario
 from apps.interacciones import services as interacciones_services
@@ -63,6 +64,10 @@ class PerfilSerializer(serializers.ModelSerializer):
     consultas_sin_leer = serializers.SerializerMethodField(
         help_text="Respuestas de institutos sin leer («Mis consultas»)."
     )
+    comunidad_sin_leer = serializers.SerializerMethodField(
+        help_text="Respuestas sin leer en publicaciones propias de la "
+                  "comunidad (punto rojo de «Comunidad»)."
+    )
 
     class Meta:
         model = Usuario
@@ -87,6 +92,7 @@ class PerfilSerializer(serializers.ModelSerializer):
             "tiene_avatar",
             "avatar_version",
             "consultas_sin_leer",
+            "comunidad_sin_leer",
             "es_equipo",
             "puede_eliminarse",
         ]
@@ -107,6 +113,9 @@ class PerfilSerializer(serializers.ModelSerializer):
 
     def get_consultas_sin_leer(self, usuario) -> int:
         return interacciones_services.consultas_sin_leer(usuario)
+
+    def get_comunidad_sin_leer(self, usuario) -> int:
+        return comunidad_selectors.notificaciones_sin_leer(usuario)
 
     def get_es_equipo(self, usuario) -> bool:
         return es_equipo(usuario)

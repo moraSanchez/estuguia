@@ -304,6 +304,62 @@ class DenunciaRespuesta(models.Model):
         return f"Denuncia de una respuesta a «{self.respuesta.publicacion}»"
 
 
+class NotificacionesQuerySet(models.QuerySet):
+    def visibles(self):
+        """Las de respuestas y publicaciones que siguen a la vista."""
+        return self.filter(
+            respuesta__estado=Respuesta.Estado.PUBLICADA,
+            publicacion__estado=Publicacion.Estado.PUBLICADA,
+        )
+
+
+class NotificacionComunidad(models.Model):
+    """Aviso en el sitio y la app: respondieron una publicación propia.
+
+    Se crea al responder (``services.responder``) y nunca para quien
+    responde lo suyo. Se ve solo mientras la respuesta y la publicación
+    estén a la vista (``selectors.notificaciones``).
+    """
+
+    destinatario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notificaciones_comunidad",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="+",
+        help_text="Quien respondió.",
+    )
+    publicacion = models.ForeignKey(
+        Publicacion, on_delete=models.CASCADE, related_name="notificaciones"
+    )
+    respuesta = models.ForeignKey(
+        Respuesta, on_delete=models.CASCADE, related_name="notificaciones"
+    )
+    leida = models.BooleanField(default=False)
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    objects = NotificacionesQuerySet.as_manager()
+
+    class Meta:
+        db_table = "notificacion_comunidad"
+        verbose_name = "notificación de la comunidad"
+        verbose_name_plural = "notificaciones de la comunidad"
+        ordering = ["-creada_en", "-pk"]
+        indexes = [models.Index(fields=["destinatario", "leida"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["destinatario", "respuesta"],
+                name="una_notificacion_por_respuesta",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Respuesta a «{self.publicacion}» para {self.destinatario}"
+
+
 def alias(usuario):
     """Nombre público del autor: primer nombre e inicial ("Lucía M.").
 

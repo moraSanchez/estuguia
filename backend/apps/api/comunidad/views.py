@@ -36,12 +36,16 @@ from .serializers import (
     EditarRespuestaSerializer,
     FiltrosComunidadSerializer,
     GuardadaSerializer,
+    NotificacionLeidaSerializer,
+    NotificacionSerializer,
     NuevaDenunciaSerializer,
     NuevaPublicacionSerializer,
     NuevaRespuestaSerializer,
     OpcionesComunidadSerializer,
+    PaginaNotificacionesSerializer,
     PaginaPublicacionesSerializer,
     PublicacionSerializer,
+    SinLeerSerializer,
     VotoSerializer,
 )
 
@@ -189,6 +193,11 @@ class PublicacionesView(APIView):
             OpenApiParameter(
                 "orden", str, enum=list(selectors.ORDENES),
             ),
+            OpenApiParameter(
+                "publicacion", int,
+                description="Solo esa publicación (al abrir una "
+                            "notificación).",
+            ),
             OpenApiParameter("page", int),
         ],
         responses=PaginaPublicacionesSerializer,
@@ -204,7 +213,7 @@ class PublicacionesView(APIView):
             request.user,
             categoria="" if guardadas else datos["categoria"],
             texto=datos["q"], orden=datos["orden"],
-            solo_guardadas=guardadas,
+            solo_guardadas=guardadas, publicacion=datos["publicacion"],
         )
         paginador = PaginacionComunidad()
         pagina = paginador.paginate_queryset(consulta, request, view=self)
@@ -391,6 +400,89 @@ class AdjuntoView(APIView):
         respuesta["Cache-Control"] = "private, max-age=3600"
         respuesta["X-Content-Type-Options"] = "nosniff"
         return respuesta
+
+
+class PaginacionNotificaciones(PageNumberPagination):
+    page_size = 20
+
+
+def _sin_leer(usuario):
+    return selectors.notificaciones_sin_leer(usuario)
+
+
+class NotificacionesView(APIView):
+    """Como ``/comunidad/notificaciones/`` del sitio: solo las propias."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Notificaciones de la comunidad",
+        description="Respuestas de otras personas a publicaciones propias, "
+                    "la más nueva primero, 20 por página. Las respuestas "
+                    "ocultas por el equipo no aparecen.",
+        parameters=[OpenApiParameter("page", int)],
+        responses=PaginaNotificacionesSerializer,
+    )
+    def get(self, request):
+        paginador = PaginacionNotificaciones()
+        pagina = paginador.paginate_queryset(
+            selectors.notificaciones(request.user), request, view=self
+        )
+        return paginador.get_paginated_response(
+            NotificacionSerializer(pagina, many=True).data
+        )
+
+
+class NotificacionesSinLeerView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Notificaciones sin leer",
+        description="El mismo número llega en `perfil/` como "
+                    "`comunidad_sin_leer`.",
+        responses=SinLeerSerializer,
+    )
+    def get(self, request):
+        return Response({"sin_leer": _sin_leer(request.user)})
+
+
+class NotificacionLeidaView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Marcar una notificación como leída",
+        description="Al abrirla. También marca las otras de esa "
+                    "publicación. 404 si no es propia o ya no está a la "
+                    "vista.",
+        request=None,
+        responses={200: NotificacionLeidaSerializer, 404: OpenApiResponse(
+            description="No es propia o ya no está a la vista.")},
+    )
+    def post(self, request, pk):
+        notificacion = services.marcar_notificacion_leida(request.user, pk)
+        if notificacion is None:
+            raise Http404("Notificación no disponible.")
+        return Response({
+            "publicacion_id": notificacion.publicacion_id,
+            "sin_leer": _sin_leer(request.user),
+        })
+
+
+class NotificacionesLeidasView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=ETIQUETA,
+        summary="Marcar todas las notificaciones como leídas",
+        request=None,
+        responses=SinLeerSerializer,
+    )
+    def post(self, request):
+        services.marcar_notificaciones_leidas(request.user)
+        return Response({"sin_leer": _sin_leer(request.user)})
 
 
 class VotoView(APIView):
