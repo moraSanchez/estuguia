@@ -562,13 +562,6 @@ private fun Contexto(cuestionario: Cuestionario, estado: TestUiState, viewModel:
         Column {
             EtiquetaCampo("¿Cómo te gustaría cursar?", abajo = 8.dp)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CampoTexto(
-                    valor = estado.zona,
-                    onCambio = viewModel::cambiarZona,
-                    placeholder = "Zona o localidad (ej.: Morón, CABA)",
-                    lineas = 1,
-                    descripcion = "Zona o localidad",
-                )
                 GrupoChips("Turno", cuestionario.turnos, estado.turno, viewModel::elegirTurno)
                 GrupoChips("Modalidad", cuestionario.modalidades, estado.modalidad, viewModel::elegirModalidad)
             }

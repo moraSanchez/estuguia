@@ -40,7 +40,6 @@ const val PRESENTACION = -1
 
 /** Máximos de los campos de "Contanos un poco de vos" (`maxlength`). */
 const val MAXIMO_TEXTO_LARGO = 500
-const val MAXIMO_ZONA = 80
 
 /** Textos de la pantalla de carga, cambian cada 1,8 s. */
 val TEXTOS_CARGA = listOf(
@@ -82,7 +81,6 @@ data class TestUiState(
     val respuestas: List<Int> = emptyList(),
     val gusta: String = "",
     val evitar: String = "",
-    val zona: String = "",
     val turno: String = "",
     val modalidad: String = "",
     /** Esperando el resultado (pantalla "Analizando tu perfil…"). */
@@ -108,7 +106,6 @@ class TestViewModel(
             respuestas = guardado.get<IntArray>(CLAVE_RESPUESTAS)?.toList().orEmpty(),
             gusta = guardado[CLAVE_GUSTA] ?: "",
             evitar = guardado[CLAVE_EVITAR] ?: "",
-            zona = guardado[CLAVE_ZONA] ?: "",
             turno = guardado[CLAVE_TURNO] ?: "",
             modalidad = guardado[CLAVE_MODALIDAD] ?: "",
         ),
@@ -171,7 +168,6 @@ class TestViewModel(
 
     fun cambiarGusta(texto: String) = actualizar { it.copy(gusta = texto.take(MAXIMO_TEXTO_LARGO)) }
     fun cambiarEvitar(texto: String) = actualizar { it.copy(evitar = texto.take(MAXIMO_TEXTO_LARGO)) }
-    fun cambiarZona(texto: String) = actualizar { it.copy(zona = texto.take(MAXIMO_ZONA)) }
     fun elegirTurno(valor: String) = actualizar { it.copy(turno = valor) }
     fun elegirModalidad(valor: String) = actualizar { it.copy(modalidad = valor) }
 
@@ -193,7 +189,6 @@ class TestViewModel(
                         respuestas = estado.respuestas,
                         gusta = estado.gusta,
                         evitar = estado.evitar,
-                        zona = estado.zona,
                         turno = estado.turno,
                         modalidad = estado.modalidad,
                     ),
@@ -250,7 +245,6 @@ class TestViewModel(
         guardado[CLAVE_RESPUESTAS] = estado.respuestas.toIntArray()
         guardado[CLAVE_GUSTA] = estado.gusta
         guardado[CLAVE_EVITAR] = estado.evitar
-        guardado[CLAVE_ZONA] = estado.zona
         guardado[CLAVE_TURNO] = estado.turno
         guardado[CLAVE_MODALIDAD] = estado.modalidad
     }
@@ -260,7 +254,6 @@ class TestViewModel(
         private const val CLAVE_RESPUESTAS = "respuestas"
         private const val CLAVE_GUSTA = "gusta"
         private const val CLAVE_EVITAR = "evitar"
-        private const val CLAVE_ZONA = "zona"
         private const val CLAVE_TURNO = "turno"
         private const val CLAVE_MODALIDAD = "modalidad"
 
